@@ -136,7 +136,7 @@ begin
       when h.score >= (v_th ->> 'risk')::int then 'risk' else 'high_risk' end, h.score is not null, h.ev_pct,
     (h.score is not null and h.score < (v_th ->> 'watch')::int), h.factors
   from y cross join lateral (
-    select case when sum(wt) filter (where ev) is null or sum(wt) filter (where ev) < 0.4 * (select sum(je.value::numeric) from jsonb_each_text(v_w) je) or not y.is_open or y.sk = 'hold' then null
+    select case when sum(wt) filter (where ev) is null or sum(wt) filter (where ev) < 0.4 * (select sum(je.value::numeric) from jsonb_each_text(v_w) je) or not y.is_open or y.sk = 'hold' or (y.lact is null and (v_today - y.created_at::date) < 2) then null
                 else round(sum(sc * wt) filter (where ev) / sum(wt) filter (where ev))::int end score,
       round(coalesce(sum(wt) filter (where ev), 0) / nullif((select sum(je.value::numeric) from jsonb_each_text(v_w) je), 0) * 100)::int ev_pct,
       jsonb_agg(jsonb_build_object('key', f ->> 'key', 'label', f ->> 'label', 'score', case when ev then sc end, 'weight', wt, 'evaluable', ev,
