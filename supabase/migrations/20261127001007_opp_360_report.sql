@@ -134,8 +134,27 @@ begin
   return v_res;
 end $$;
 
+
+-- Quy tắc tự động của Cơ hội: quyền riêng opportunities.automation, chỉ nhận các loại opp_*
+create or replace function public.save_opp_automation_rule(p_kind text, p_enabled boolean, p_params jsonb default '{}'::jsonb, p_recipients text default 'owner') returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_org uuid := app.current_org_id(); k text; v numeric;
+begin
+  if v_org is null or not app.has_permission('opportunities.automation') then raise exception 'Bạn không có quyền cấu hình tự động hóa cơ hội' using errcode = '42501'; end if;
+  if p_kind not like 'opp\_%' or p_kind = 'opp_tick' then raise exception 'Loại quy tắc không hợp lệ' using errcode = '22023'; end if;
+  if p_recipients not in ('owner', 'managers', 'both') then raise exception 'Người nhận không hợp lệ' using errcode = '22023'; end if;
+  for k in select jsonb_object_keys(coalesce(p_params, '{}'::jsonb)) loop
+    if k not in ('days', 'hours', 'min_pct') then raise exception 'Tham số "%" không hợp lệ', k using errcode = '22023'; end if;
+    v := (p_params ->> k)::numeric;
+    if v < 0 or v > 3650 then raise exception 'Tham số "%" phải từ 0 đến 3650', k using errcode = '22023'; end if;
+  end loop;
+  insert into public.automation_rules (org_id, kind, enabled, params, recipients, updated_by) values (v_org, p_kind, coalesce(p_enabled, false), coalesce(p_params, '{}'::jsonb), p_recipients, auth.uid())
+  on conflict (org_id, kind) do update set enabled = excluded.enabled, params = excluded.params, recipients = excluded.recipients, updated_by = auth.uid(), updated_at = now();
+  perform app.write_audit(v_org, 'opportunity.automation_rule', 'opportunity_automation', null, jsonb_build_object('kind', p_kind, 'enabled', coalesce(p_enabled, false), 'params', p_params, 'recipients', p_recipients));
+end $$;
+
 do $$ declare r record; begin
-  for r in select p.oid::regprocedure sig from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any (array['run_opportunity_automations', 'opportunity_report']) loop
+  for r in select p.oid::regprocedure sig from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any (array['run_opportunity_automations', 'opportunity_report', 'save_opp_automation_rule']) loop
     execute format('revoke all on function %s from public, anon', r.sig);
     execute format('grant execute on function %s to authenticated, service_role', r.sig);
   end loop;

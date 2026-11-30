@@ -132,6 +132,9 @@ begin
           'cards', coalesce((select jsonb_agg(to_jsonb(c) - 'score_factors' order by c.value desc, c.created_at desc) from (select * from f where f.stage_id = s.id order by f.value desc, f.created_at desc limit $8) c), '[]'::jsonb)) order by s.position), '[]'::jsonb)
         from public.pipeline_stages s left join (select stage_id, count(*) n, sum(value) v, sum(weighted) w, count(*) filter (where overdue) od, count(*) filter (where risk) rk from f group by 1) g on g.stage_id = s.id
         where s.org_id = $9 and s.is_active and s.pipeline_id = coalesce($6, (select id from public.sales_pipelines where org_id = $9 and is_default))) end,
+      'stages', (select coalesce(jsonb_agg(jsonb_build_object('stage_id', s.id, 'name', s.name, 'color', s.color, 'kind', s.kind, 'position', s.position, 'count', coalesce(g.n, 0), 'value', coalesce(g.v, 0), 'weighted', coalesce(g.w, 0)) order by s.position), '[]'::jsonb)
+        from public.pipeline_stages s left join (select stage_id, count(*) n, sum(value) v, sum(weighted) w from f group by 1) g on g.stage_id = s.id
+        where s.org_id = $9 and s.is_active and s.pipeline_id = coalesce($6, (select id from public.sales_pipelines where org_id = $9 and is_default))),
       'counts', (select jsonb_build_object('all', count(*), 'open', count(*) filter (where f.stage_kind in ('open', 'hold')), 'mine', count(*) filter (where f.owner_id = %L::uuid),
           'new_month', count(*) filter (where f.created_at::date >= %L::date), 'won', count(*) filter (where f.stage_kind = 'won'), 'lost', count(*) filter (where f.stage_kind = 'lost'), 'hold', count(*) filter (where f.stage_kind = 'hold'),
           'overdue', count(*) filter (where f.overdue), 'stale', count(*) filter (where f.stale), 'at_risk', count(*) filter (where f.health_class in ('risk', 'high_risk')),

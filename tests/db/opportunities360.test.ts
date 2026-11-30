@@ -27,10 +27,10 @@ async function scenario(fn: (q: Q, as: (u: string | null) => Promise<void>) => P
 }
 const list = async (q: Q, over: Record<string, unknown> = {}): Promise<J> => {
   const p = { q: null, view: null, f: {}, mode: "and", archived: false, ids: null, sort: "created", dir: "desc", limit: 50, offset: 0, board: false, pipeline: null, ...over };
-  return (await q("select opportunity_list($1, $2, $3::jsonb, $4, $5, $6::uuid[], $7, $8, $9, $10, $11, $12) j", [p.q, p.view, JSON.stringify(p.f), p.mode, p.archived, p.ids, p.sort, p.dir, p.limit, p.offset, p.board, p.pipeline]))[0]!.j;
+  return (await q("select opportunity_list($1, $2, $3::jsonb, $4, $5, $6::uuid[], $7, $8, $9, $10, $11, $12) j", [p.q, p.view, JSON.stringify(p.f), p.mode, p.archived, p.ids, p.sort, p.dir, p.limit, p.offset, p.board, p.pipeline]))[0]!.j as J;
 };
 const rows = (j: J) => j.rows as J[];
-const detail = async (q: Q, id: string): Promise<J> => (await q("select opportunity_detail($1) j", [id]))[0]!.j;
+const detail = async (q: Q, id: string): Promise<J> => (await q("select opportunity_detail($1) j", [id]))[0]!.j as J;
 const stageId = async (q: Q, name: string) => (await q("select id from public.pipeline_stages where name = $1 and org_id = $2", [name, ORG]))[0]!.id as string;
 const newOpp = async (q: Q, name: string, o: Record<string, unknown> = {}) =>
   (await q("select save_opportunity(null, $1::jsonb) id", [JSON.stringify({ name, account_id: A1, ...o })]))[0]!.id as string;
@@ -264,7 +264,7 @@ describe("KPI đối soát với CSDL, danh sách, lọc, hiệu năng", () => {
       const direct = (await q(`select count(*) filter (where ps.kind = 'open')::int open_n, coalesce(sum(o.expected_revenue) filter (where ps.kind = 'open'), 0) open_v,
           coalesce(sum(o.expected_revenue * o.win_probability / 100) filter (where ps.kind = 'open'), 0) weighted, count(*) filter (where ps.kind = 'won' and o.closed_on >= date_trunc('month', current_date))::int won,
           count(*) filter (where ps.kind = 'lost' and o.closed_on >= date_trunc('month', current_date))::int lost, count(*) filter (where ps.kind = 'open' and o.expected_close_date < current_date)::int overdue
-        from public.opportunities o join public.pipeline_stages ps on ps.id = o.stage_id where o.deleted_at is null`))[0]!;
+        from public.opportunities o join public.pipeline_stages ps on ps.id = o.stage_id where o.deleted_at is null`))[0]! as J;
       expect(k.open).toBe(direct.open_n);
       expect(Number(k.open_value)).toBe(Number(direct.open_v));
       expect(Number(k.weighted)).toBeCloseTo(Number(direct.weighted), 2);
@@ -616,9 +616,9 @@ describe("Chuyển cơ hội thành dự án, tự động hóa", () => {
       const id = await newOpp(q, "Cơ hội quá hạn", { expected_close_date: "2020-01-01", owner_id: U.leader });
       await q("select save_automation_rule('opp_overdue', true, '{}'::jsonb, 'owner')");
       await q("select save_automation_rule('opp_snapshot', true, '{}'::jsonb, 'owner')");
-      const before = (await q("select count(*)::int n from public.notifications where user_id = $1", [U.leader]))[0]!.n;
+      const before = Number((await q("select count(*)::int n from public.notifications where user_id = $1", [U.leader]))[0]!.n);
       await q("select run_opportunity_automations(true)");
-      const mid = (await q("select count(*)::int n from public.notifications where user_id = $1", [U.leader]))[0]!.n;
+      const mid = Number((await q("select count(*)::int n from public.notifications where user_id = $1", [U.leader]))[0]!.n);
       expect(mid).toBeGreaterThan(before);
       await q("select run_opportunity_automations(true)");
       expect((await q("select count(*)::int n from public.notifications where user_id = $1", [U.leader]))[0]!.n).toBe(mid); // không trùng
@@ -653,7 +653,7 @@ describe("Báo cáo và xuất dữ liệu", () => {
       expect((rp.win_loss.lost_reasons as J[]).find((x) => x.code === "budget")!.count).toBeGreaterThanOrEqual(1);
       expect(rp.funnel).toHaveLength(12);
       const direct = (await q(`select count(*) filter (where ps.kind = 'won' and o.closed_on between current_date - 340 and current_date)::int won, count(*) filter (where ps.kind = 'lost' and o.closed_on between current_date - 340 and current_date)::int lost
-        from public.opportunities o join public.pipeline_stages ps on ps.id = o.stage_id where o.deleted_at is null`))[0]!;
+        from public.opportunities o join public.pipeline_stages ps on ps.id = o.stage_id where o.deleted_at is null`))[0]! as J;
       expect(rp.win_loss.won).toBe(direct.won);
       expect(rp.win_loss.lost).toBe(direct.lost);
       expect(rp.profit).not.toBeNull();
