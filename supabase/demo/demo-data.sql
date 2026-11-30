@@ -729,6 +729,53 @@ begin
   insert into public.import_runs (id, org_id, kind, file_name, total, inserted, updated, skipped, errors, detail, created_by) values
     (pg_temp.did(71, 1), v_org, 'contacts', 'lien-he-quy-3.xlsx', 40, 32, 3, 3, 2, '{"demo": true}'::jsonb, usr[1]), (pg_temp.did(71, 2), v_org, 'accounts', 'khach-hang-moi.xlsx', 12, 12, 0, 0, 0, '{"demo": true}'::jsonb, usr[1]) on conflict (id) do nothing;
 
+  -- ---------------- Cơ hội 360: Deal Room, đối thủ, checklist, phê duyệt, chi phí, dự báo, chỉ tiêu, hoa hồng -----------------
+  insert into public.opportunity_settings (org_id, updated_by) values (v_org, usr[1]) on conflict (org_id) do nothing;
+  insert into public.opportunity_members (id, org_id, opportunity_id, user_id, role, responsibility)
+  select pg_temp.did(78, gs.kk * 10 + r.rr), v_org, pg_temp.did(9, gs.kk), usr[1 + r.rr], (array['technical', 'sales_manager', 'finance'])[r.rr], (array['Tư vấn giải pháp sản xuất', 'Theo dõi đàm phán', 'Rà soát điều khoản thanh toán'])[r.rr]
+  from generate_series(1, 14) as gs(kk) cross join generate_series(1, 3) as r(rr) where gs.kk % 3 = 1 and r.rr <= 1 + gs.kk % 3 and exists (select 1 from public.opportunities o where o.id = pg_temp.did(9, gs.kk)) on conflict (id) do nothing;
+  insert into public.opportunity_competitors (id, org_id, opportunity_id, name, product, verified_price, strengths, weaknesses, our_advantage, risk_level, customer_feedback, source, strategy)
+  select pg_temp.did(79, gs.kk), v_org, pg_temp.did(9, gs.kk), (array['Studio Ánh Sáng', 'Viral Media', 'Cinema One'])[1 + gs.kk % 3], 'Gói video chiến dịch', 38000000 + gs.kk * 1000000,
+    'Giá cạnh tranh, giao nhanh', 'Ít kinh nghiệm quay thiên nhiên', 'Đội ngũ hậu kỳ mạnh và quy trình duyệt rõ ràng', (array['low', 'medium', 'high'])[1 + gs.kk % 3],
+    'Khách hỏi thêm về tiến độ và bản quyền', 'Báo giá khách cung cấp trong buổi họp', 'Nhấn mạnh chất lượng hậu kỳ và cam kết tiến độ'
+  from generate_series(1, 14) as gs(kk) where gs.kk in (2, 3, 5, 8, 10) and exists (select 1 from public.opportunities o where o.id = pg_temp.did(9, gs.kk)) on conflict (id) do nothing;
+  insert into public.opportunity_checklist_items (id, org_id, opportunity_id, stage_id, key, label, required, done, done_by, done_at)
+  select pg_temp.did(81, o.n * 10 + c.cc), v_org, o.id, o.stage_id, 'demo' || c.cc, (array['Xác nhận ngân sách với khách', 'Gửi tài liệu giới thiệu', 'Chốt phạm vi sản phẩm'])[c.cc], c.cc <= 2,
+    c.cc = 1 or o.n % 2 = 0, case when c.cc = 1 or o.n % 2 = 0 then usr[1] end, case when c.cc = 1 or o.n % 2 = 0 then now() - interval '2 days' end
+  from (select o2.id, o2.stage_id, row_number() over (order by o2.id)::int n from public.opportunities o2 where o2.id::text like 'dede%' and o2.org_id = v_org and o2.stage_id is not null) o cross join generate_series(1, 3) as c(cc)
+  on conflict (id) do nothing;
+  insert into public.opportunity_approvals (id, org_id, opportunity_id, kind, status, level, levels_required, payload, reason, requested_by, requested_at, decided_by, decided_at, comment)
+  select pg_temp.did(77, gs.kk), v_org, pg_temp.did(9, gs.kk), (array['discount', 'payment_terms', 'low_margin'])[1 + gs.kk % 3], (array['pending', 'approved', 'rejected'])[1 + gs.kk % 3], 1, 1, '{}'::jsonb,
+    (array['Khách yêu cầu chiết khấu theo gói dài hạn', 'Thanh toán 2 đợt 50/50', 'Biên lợi nhuận thấp do chi phí outsource'])[1 + gs.kk % 3], usr[3], now() - (gs.kk || ' days')::interval,
+    case when gs.kk % 3 <> 0 then usr[1] end, case when gs.kk % 3 <> 0 then now() - ((gs.kk - 1) || ' days')::interval end, case when gs.kk % 3 = 2 then 'Chưa phù hợp, đề nghị điều chỉnh giá' when gs.kk % 3 = 1 then 'Đồng ý' end
+  from generate_series(1, 14) as gs(kk) where gs.kk in (3, 4, 5, 6, 9) and exists (select 1 from public.opportunities o where o.id = pg_temp.did(9, gs.kk)) on conflict (id) do nothing;
+  insert into public.opportunity_costs (id, org_id, opportunity_id, category, basis, amount, note)
+  select pg_temp.did(80, gs.kk * 10 + r.rr), v_org, pg_temp.did(9, gs.kk), (array['production', 'freelancer', 'equipment'])[r.rr], case when r.rr = 3 then 'actual' else 'estimate' end, 3000000 * r.rr + gs.kk * 100000, 'Chi phí dự toán demo'
+  from generate_series(1, 14) as gs(kk) cross join generate_series(1, 3) as r(rr) where gs.kk % 2 = 0 and exists (select 1 from public.opportunities o where o.id = pg_temp.did(9, gs.kk)) on conflict (id) do nothing;
+  insert into public.opportunity_label_links (org_id, opportunity_id, label_id)
+  select v_org, pg_temp.did(9, gs.kk), pg_temp.did(63, 1 + gs.kk % 4) from generate_series(1, 14) as gs(kk) where gs.kk % 3 <> 0 and exists (select 1 from public.opportunities o where o.id = pg_temp.did(9, gs.kk)) on conflict do nothing;
+  insert into public.sales_targets (id, org_id, scope_type, scope_id, period_type, period_start, amount, note, created_by)
+  values (pg_temp.did(73, 1), v_org, 'org', null, 'month', date_trunc('month', v_today)::date, 600000000, 'Chỉ tiêu doanh số tháng (demo)', usr[1]),
+    (pg_temp.did(73, 2), v_org, 'user', usr[2], 'month', date_trunc('month', v_today)::date, 250000000, 'Chỉ tiêu cá nhân (demo)', usr[1]),
+    (pg_temp.did(73, 3), v_org, 'org', null, 'quarter', date_trunc('quarter', v_today)::date, 1800000000, 'Chỉ tiêu quý (demo)', usr[1]) on conflict (id) do nothing;
+  insert into public.forecast_adjustments (id, org_id, scope_type, scope_id, period_start, period_type, amount, category, reason, created_by)
+  values (pg_temp.did(74, 1), v_org, 'org', null, date_trunc('month', v_today)::date, 'month', 20000000, 'commit', 'Khách lớn đã xác nhận miệng, chờ ký hợp đồng', usr[1]) on conflict (id) do nothing;
+  insert into public.forecast_snapshots (id, org_id, taken_on, label, kind, totals, taken_by)
+  select pg_temp.did(72, gs.kk), v_org, v_today - gs.kk * 7, case when gs.kk = 1 then 'Chốt tuần trước' else 'Đầu tháng' end, 'manual', '{}'::jsonb, usr[1] from generate_series(1, 2) as gs(kk) on conflict (id) do nothing;
+  insert into public.forecast_snapshot_lines (snapshot_id, opportunity_id, org_id, value, probability, category, expected_close_date, owner_id, stage_name, account_id)
+  select pg_temp.did(72, gs.kk), o.id, v_org, o.expected_revenue, o.win_probability, o.forecast, o.expected_close_date + gs.kk * 3, o.owner_id, st.name, o.account_id
+  from public.opportunities o join public.pipeline_stages st on st.id = o.stage_id cross join generate_series(1, 2) as gs(kk)
+  where o.org_id = v_org and o.id::text like 'dede%' and st.kind = 'open' and o.deleted_at is null on conflict do nothing;
+  update public.forecast_snapshots s set totals = (select jsonb_build_object('count', count(*), 'open_value', coalesce(sum(l.value), 0), 'weighted', coalesce(sum(l.value * l.probability / 100), 0),
+      'commit', coalesce(sum(l.value) filter (where l.category = 'commit'), 0), 'best_case', coalesce(sum(l.value) filter (where l.category = 'best_case'), 0), 'pipeline', coalesce(sum(l.value) filter (where l.category = 'pipeline'), 0))
+    from public.forecast_snapshot_lines l where l.snapshot_id = s.id) where s.id::text like 'dede%' and s.totals = '{}'::jsonb;
+  insert into public.commission_rules (id, org_id, name, kind, params, pay_condition, created_by)
+  values (pg_temp.did(75, 1), v_org, 'Hoa hồng 3% doanh số (demo)', 'rate', '{"pct": 3}'::jsonb, 'contract_active', usr[1]) on conflict (id) do nothing;
+  insert into public.commission_records (id, org_id, opportunity_id, user_id, rule_id, split_pct, basis_value, expected_amount, eligible_amount, status, created_by)
+  select pg_temp.did(76, gs.kk), v_org, pg_temp.did(9, gs.kk), coalesce(o.owner_id, usr[1]), pg_temp.did(75, 1), 100, o.expected_revenue, round(o.expected_revenue * 0.03, 2), round(o.expected_revenue * 0.03, 2), 'eligible', usr[1]
+  from generate_series(1, 14) as gs(kk) join public.opportunities o on o.id = pg_temp.did(9, gs.kk) where gs.kk in (4, 7) on conflict (id) do nothing;
+  insert into public.automation_rules (org_id, kind, enabled, params, recipients, updated_by) values (v_org, 'opp_stale', true, '{"days": 14}'::jsonb, 'owner', usr[1]), (v_org, 'opp_snapshot', true, '{}'::jsonb, 'owner', usr[1]) on conflict (org_id, kind) do nothing;
+
   -- cấu hình chấm điểm (đánh dấu bằng người cập nhật là tài khoản demo để gỡ đúng phần của demo) và cấu hình KPI của quản lý demo
   insert into public.account_score_settings (org_id, updated_by) values (v_org, usr[1]) on conflict (org_id) do nothing;
   insert into public.user_prefs (user_id, org_id, key, value) values (usr[1], v_org, 'account.kpis', '["total", "customers", "active", "vip", "churn_risk", "contract_value", "revenue", "debt"]'::jsonb)

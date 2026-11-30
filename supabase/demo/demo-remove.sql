@@ -25,6 +25,11 @@ begin
   delete from public.orders where id::text like 'dede%';
   delete from public.contracts where id::text like 'dede%';
   delete from public.quotes where id::text like 'dede%';                    -- kéo theo dòng báo giá
+  delete from public.forecast_snapshots where id::text like 'dede%';        -- kéo theo dòng snapshot
+  delete from public.forecast_adjustments where id::text like 'dede%';
+  delete from public.sales_targets where id::text like 'dede%';
+  delete from public.commission_rules where id::text like 'dede%';
+  delete from public.opportunity_settings where updated_by::text like 'dede%';
   delete from public.opportunities where id::text like 'dede%';             -- kéo theo dòng sản phẩm
   delete from public.leads where id::text like 'dede%';
   delete from public.crm_files where id::text like 'dede%';                 -- kéo theo nội dung tệp
@@ -50,6 +55,7 @@ begin
   delete from public.user_departments_positions where user_id::text like 'dede%';
   delete from auth.users where id::text like 'dede%';
   delete from public.departments where id::text like 'dede%';
+  delete from public.audit_logs where entity_id::text like 'dede%';        -- nhật ký do trigger ghi cho cơ hội / báo giá / dự báo demo
   raise notice 'Đã gỡ dữ liệu demo';
 end
 $rm$;

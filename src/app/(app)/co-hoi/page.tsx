@@ -123,7 +123,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
       ) : q.display === "kanban" ? (
         <>
           <p className="text-xs text-muted-foreground">Kéo thẻ sang cột khác để đổi giai đoạn — hệ thống kiểm tra quyền, điều kiện, trường bắt buộc và phê duyệt; nếu không đạt thẻ sẽ trở về và hiển thị lý do. Thắng / Thua cần nhập thông tin trong chi tiết cơ hội.</p>
-          <OppBoard key={`${q.q}|${list.total}|${(list.board ?? []).map((b) => b.count).join(",")}`} columns={list.board ?? []} openHref={(id) => openHref(id, selectedTab)} canWrite={canWrite && !q.archived} today={ctx.today} />
+          <OppBoard key={`${q.q}|${list.total}|${(list.board ?? []).map((b) => b.count).join(",")}`} columns={list.board ?? []} hrefs={Object.fromEntries((list.board ?? []).flatMap((b) => b.cards.map((c) => [c.id, openHref(c.id, selectedTab)])))} canWrite={canWrite && !q.archived} today={ctx.today} />
         </>
       ) : q.display === "lich" ? (
         <CalendarView rows={rows} month={month} hrefFor={(m) => P({ display: "lich" }, { thang: m })} openHref={(id) => openHref(id, selectedTab)} />

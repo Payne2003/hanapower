@@ -15,7 +15,7 @@ import { moveStageAction } from "@/app/(app)/co-hoi/actions";
  * điều kiện chuyển giai đoạn, trường bắt buộc, checklist và phê duyệt. Không đủ điều kiện → hiện lý do và thẻ trở về vị trí cũ.
  * Đóng Thắng / Thua cần nhập thông tin nên không kéo thả được: dùng nút "Đánh dấu thắng / thua" trong Opportunity 360.
  */
-export function OppBoard({ columns: initial, openHref, canWrite, today }: { columns: BoardStage[]; openHref: (id: string) => string; canWrite: boolean; today: string }) {
+export function OppBoard({ columns: initial, hrefs, canWrite, today }: { columns: BoardStage[]; hrefs: Record<string, string>; canWrite: boolean; today: string }) {
   const [cols, setCols] = useState(initial);
   const [over, setOver] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -57,7 +57,7 @@ export function OppBoard({ columns: initial, openHref, canWrite, today }: { colu
               {c.overdue || c.risk ? <p className="flex gap-2 text-xs">{c.overdue ? <span className="text-red-700">{c.overdue} quá hạn</span> : null}{c.risk ? <span className="text-orange-700">{c.risk} rủi ro</span> : null}</p> : null}
             </header>
             <ul className="flex max-h-[70vh] flex-col gap-2 overflow-y-auto" role="list">
-              {c.cards.map((r) => <Card key={r.id} r={r} href={openHref(r.id)} canWrite={canWrite && !lockedKind(c.kind)} stages={cols} onMove={move} today={today} />)}
+              {c.cards.map((r) => <Card key={r.id} r={r} href={hrefs[r.id] ?? "#"} canWrite={canWrite && !lockedKind(c.kind)} stages={cols} onMove={move} today={today} />)}
               {c.cards.length === 0 ? <li className="rounded-lg border border-dashed p-3 text-center text-xs text-muted-foreground">Chưa có cơ hội</li> : null}
               {c.count > c.cards.length ? <li className="px-1 text-xs text-muted-foreground">Hiển thị {c.cards.length}/{c.count} cơ hội giá trị lớn nhất — lọc để xem thêm.</li> : null}
             </ul>
