@@ -631,6 +631,35 @@ begin
   select v_org, usr[1 + g % 3], 'demo.seed', 'organization', v_org, jsonb_build_object('note', 'Dữ liệu demo #' || g) from generate_series(1, 6) g;
   end if;
 
+  -- ---------------- Khách hàng 360: vòng đời suy từ dữ liệu thật, phân khúc, khu vực, tương tác -----------------
+  update public.accounts a set stage = case
+      when exists (select 1 from public.projects p where p.customer_id = a.id and p.deleted_at is null and p.stage in ('planning', 'in_progress', 'acceptance')) then 'implementing'::public.account_stage
+      when exists (select 1 from public.contracts c join public.opportunities o on o.id = c.opportunity_id where o.account_id = a.id and c.deleted_at is null and c.status in ('active', 'expired')) then 'signed'
+      when exists (select 1 from public.opportunities o where o.account_id = a.id and o.deleted_at is null and o.stage = 'negotiation') then 'negotiating'
+      when exists (select 1 from public.quotes q join public.opportunities o on o.id = q.opportunity_id where o.account_id = a.id and q.deleted_at is null and q.status in ('sent', 'accepted', 'approved')) then 'quoted'
+      when exists (select 1 from public.opportunities o where o.account_id = a.id and o.deleted_at is null) then 'consulting'
+      else a.stage end
+    where a.org_id = v_org and a.type = 'customer' and a.stage = 'prospect' and a.id::text like 'dede%';
+  update public.accounts a set
+      segment = coalesce(a.segment, (array['enterprise', 'sme', 'sme', 'startup', 'government', 'individual'])[1 + (abs(hashtext(a.name)) % 6)]),
+      province = coalesce(a.province, (array['Hà Nội', 'TP. Hồ Chí Minh', 'Đà Nẵng', 'Cần Thơ', 'Hải Phòng'])[1 + (abs(hashtext(a.name)) % 5)]),
+      priority = (array['normal', 'high', 'normal', 'low'])[1 + (abs(hashtext(a.code)) % 4)],
+      representative = coalesce(a.representative, 'Giám đốc ' || split_part(a.name, ' ', 1)),
+      next_care_date = coalesce(a.next_care_date, (current_date + (abs(hashtext(a.code)) % 21) - 5)::date)
+    where a.org_id = v_org and a.id::text like 'dede%';
+  insert into public.account_activities (org_id, account_id, kind, summary, occurred_at, created_by)
+  select v_org, a.id, (array['call', 'meeting', 'email', 'care'])[1 + (g + abs(hashtext(a.code))) % 4],
+    (array['Gọi hỏi thăm tình hình sử dụng dịch vụ', 'Họp trao đổi kế hoạch quý tới', 'Gửi tài liệu giới thiệu dịch vụ mới', 'Chăm sóc định kỳ, nhắc lịch thanh toán'])[1 + (g + abs(hashtext(a.code))) % 4],
+    now() - ((g * 9 + abs(hashtext(a.code)) % 40) || ' days')::interval, usr[1 + (abs(hashtext(a.code)) % 3)]
+  from public.accounts a cross join generate_series(1, 3) g
+  where a.org_id = v_org and a.id::text like 'dede%' and a.type = 'customer' and (abs(hashtext(a.code)) % 4) > 0 and g <= 1 + (abs(hashtext(a.code)) % 3)
+    and not exists (select 1 from public.account_activities x where x.account_id = a.id);
+
+  -- cấu hình chấm điểm (đánh dấu bằng người cập nhật là tài khoản demo để gỡ đúng phần của demo) và cấu hình KPI của quản lý demo
+  insert into public.account_score_settings (org_id, updated_by) values (v_org, usr[1]) on conflict (org_id) do nothing;
+  insert into public.user_prefs (user_id, org_id, key, value) values (usr[1], v_org, 'account.kpis', '["total", "customers", "active", "vip", "churn_risk", "contract_value", "revenue", "debt"]'::jsonb)
+    on conflict (user_id, key) do nothing;
+
   raise notice 'Đã nạp dữ liệu demo cho doanh nghiệp %', v_org;
 end
 $demo$;

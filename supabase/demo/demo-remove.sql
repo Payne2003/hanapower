@@ -28,7 +28,9 @@ begin
   delete from public.opportunities where id::text like 'dede%';             -- kéo theo dòng sản phẩm
   delete from public.leads where id::text like 'dede%';
   delete from public.contacts where id::text like 'dede%';
-  delete from public.accounts where id::text like 'dede%';
+  delete from public.audit_logs where entity_type = 'account' and entity_id::text like 'dede%';   -- nhật ký tạo / sửa khách hàng demo
+  delete from public.account_score_settings where updated_by::text like 'dede%';
+  delete from public.accounts where id::text like 'dede%';                     -- kéo theo lịch sử vòng đời, tương tác
   delete from public.price_books where id::text like 'dede%';               -- kéo theo giá trong bảng giá
   delete from public.products where id::text like 'dede%';
   delete from public.freelancers where id::text like 'dede%';               -- kéo theo thông tin thanh toán

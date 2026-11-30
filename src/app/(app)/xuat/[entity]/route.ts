@@ -20,6 +20,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ enti
   const me = ctx as { permissions?: string[] } | null;
   if (!me) return new NextResponse("Chưa đăng nhập", { status: 401 });
   if (!me.permissions?.includes(e.view)) return new NextResponse("Bạn không có quyền xuất dữ liệu này", { status: 403 });
+  // Tài khoản khách hàng: xuất dữ liệu là quyền riêng (crm.export) và được ghi nhật ký
+  if (e.key === "account" && !me.permissions?.includes("crm.export")) return new NextResponse("Bạn không có quyền xuất dữ liệu khách hàng", { status: 403 });
 
   const sp = req.nextUrl.searchParams;
   let q = supabase.from(e.table).select("*").order(e.order[0], { ascending: e.order[1] }).limit(5000);
@@ -47,6 +49,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ enti
     ...extra.map((x) => x[1](r)),
     formatDate(String(r.created_at ?? "").slice(0, 10)),
   ]);
+  if (e.key === "account") await supabase.rpc("log_account_export", { p_count: rows.length, p_note: "đường xuất cũ /xuat/tai-khoan" });
   const csv = "﻿" + [header, ...rows].map((r) => r.map((x) => (typeof x === "number" ? String(x) : csvCell(x))).join(",")).join("\r\n");
   return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${slug}-${new Date().toISOString().slice(0, 10)}.csv"`, "Cache-Control": "no-store" } });
 }
