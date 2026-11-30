@@ -734,6 +734,17 @@ begin
   insert into public.import_runs (id, org_id, kind, file_name, total, inserted, updated, skipped, errors, detail, created_by) values
     (pg_temp.did(71, 1), v_org, 'contacts', 'lien-he-quy-3.xlsx', 40, 32, 3, 3, 2, '{"demo": true}'::jsonb, usr[1]), (pg_temp.did(71, 2), v_org, 'accounts', 'khach-hang-moi.xlsx', 12, 12, 0, 0, 0, '{"demo": true}'::jsonb, usr[1]) on conflict (id) do nothing;
 
+  -- ---------------- Báo giá 360: cấu hình, lịch thanh toán, phê duyệt theo phiên bản -----------------
+  insert into public.sales_settings (org_id, updated_by) values (v_org, usr[1]) on conflict (org_id) do nothing;
+  insert into public.quote_payment_lines (id, org_id, quote_id, position, label, percent, due_rule, due_days)
+  select pg_temp.did(82, gs.kk * 10 + r.rr), v_org, pg_temp.did(10, gs.kk), r.rr, (array['Đặt cọc khi ký hợp đồng', 'Thanh toán sau nghiệm thu'])[r.rr], (array[30, 70])[r.rr], (array['on_signing', 'after_acceptance'])[r.rr], (array[null, 15])[r.rr]
+  from generate_series(2, 13) as gs(kk) cross join generate_series(1, 2) as r(rr) where exists (select 1 from public.quotes where id = pg_temp.did(10, gs.kk)) on conflict (id) do nothing;
+  insert into public.quote_approvals (id, org_id, quote_id, level, perm, label, status, reasons, fingerprint, requested_by, requested_at, decided_by, decided_at, comment)
+  select pg_temp.did(83, gs.kk), v_org, q.id, 1, 'quotes.approve_l1', 'Trưởng nhóm kinh doanh', case when q.status = 'pending_approval' then 'pending' else 'approved' end, array['Bắt buộc theo quy trình'], app.quote_fingerprint(q.id), usr[2],
+    now() - (gs.kk || ' days')::interval, case when q.status <> 'pending_approval' then usr[1] end, case when q.status <> 'pending_approval' then now() - ((gs.kk - 1) || ' days')::interval end, case when q.status <> 'pending_approval' then 'Đồng ý' end
+  from generate_series(2, 13) as gs(kk) join public.quotes q on q.id = pg_temp.did(10, gs.kk) where q.status in ('pending_approval', 'approved', 'sent', 'accepted') on conflict (id) do nothing;
+  update public.quotes set submitted_at = now() - interval '3 days', approved_at = case when status <> 'pending_approval' then now() - interval '2 days' end where id::text like 'dede%' and status in ('pending_approval', 'approved', 'sent', 'accepted') and submitted_at is null;
+
   -- ---------------- Cơ hội 360: Deal Room, đối thủ, checklist, phê duyệt, chi phí, dự báo, chỉ tiêu, hoa hồng -----------------
   insert into public.opportunity_settings (org_id, updated_by) values (v_org, usr[1]) on conflict (org_id) do nothing;
   insert into public.opportunity_members (id, org_id, opportunity_id, user_id, role, responsibility)
