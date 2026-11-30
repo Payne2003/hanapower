@@ -141,16 +141,6 @@ export async function renewalAction(id: string, kind: "opportunity" | "amendment
   if (r.ok && kind === "contract" && r.data) redirect(`/hop-dong/${r.data}`);
   return plain(r);
 }
-export async function createOrderFromContractAction(id: string): Promise<ActionResult> {
-  await requireContext();
-  if (!UUID_RE.test(id)) return bad();
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.rpc("create_order", { p_contract: id, p_total: null, p_note: null });
-  if (error) return { ok: false, error: toUserMessage(error) };
-  refresh();
-  return { ok: true, message: "Đã tạo đơn hàng." };
-}
-
 // ----- Mẫu hợp đồng & điều khoản -----
 export async function saveTemplateAction(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
   await requireContext();

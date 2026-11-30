@@ -777,6 +777,30 @@ begin
   insert into public.contract_clauses (id, org_id, code, title, body, version, status, approved_by, approved_at, created_by) values
     (pg_temp.did(91, 1), v_org, 'BQ-01', 'Bản quyền sản phẩm (demo)', 'Bản quyền thuộc bên A sau khi thanh toán đủ giá trị hợp đồng.', 1, 'approved', usr[1], now() - interval '30 days', usr[1]) on conflict (id) do nothing;
 
+  -- ---------------- Đơn hàng 360: kế hoạch (WBS), nguồn lực, QC, chỉnh sửa, bàn giao -----------------
+  update public.orders set start_date = activated_at::date, due_date = v_today + 10 + (abs(hashtext(code)) % 30), priority = (array['normal', 'high', 'normal'])[1 + abs(hashtext(code)) % 3], production_lead_id = usr[2], confirmed_at = activated_at
+  where id::text like 'dede%' and due_date is null;
+  update public.order_items i set status = (array['in_production', 'planned', 'delivered'])[k.kk], owner_id = usr[2], due_date = o.due_date
+  from generate_series(1, 3) k(kk) join public.orders o on o.id = pg_temp.did(12, k.kk) where i.order_id = o.id;
+  update public.orders set status = 'in_production' where id = pg_temp.did(12, 1); update public.orders set status = 'active' where id = pg_temp.did(12, 2); update public.orders set status = 'delivered', delivered_at = now() - interval '3 days' where id = pg_temp.did(12, 3);
+  insert into public.order_wbs (id, org_id, order_id, order_item_id, position, name, kind, weight, owner_id, planned_start, planned_end, status)
+  select pg_temp.did(92, k.kk * 10 + s.ss), v_org, o.id, i.id, s.ss, (array['Tiếp nhận brief & kịch bản', 'Quay / thu thập tư liệu', 'Dựng & hậu kỳ', 'Duyệt nội bộ & QC', 'Bàn giao cho khách'])[s.ss],
+    (array['preproduction', 'production', 'post', 'qc', 'delivery'])[s.ss], (array[1, 3, 3, 1, 1])[s.ss], usr[2], v_today - 25 + s.ss * 5, v_today - 21 + s.ss * 5,
+    case when k.kk = 3 or s.ss <= k.kk + 1 then 'done' else 'todo' end
+  from generate_series(1, 3) k(kk) join public.orders o on o.id = pg_temp.did(12, k.kk) join public.order_items i on i.order_id = o.id cross join generate_series(1, 5) s(ss) on conflict (id) do nothing;
+  insert into public.order_resources (id, org_id, order_id, user_id, role, planned_hours, start_date, end_date)
+  select pg_temp.did(93, k.kk * 10 + r.rr), v_org, o.id, usr[1 + r.rr], (array['Quản lý sản xuất', 'Dựng phim'])[r.rr], (array[16, 60])[r.rr], v_today - 5, v_today + 20
+  from generate_series(1, 3) k(kk) join public.orders o on o.id = pg_temp.did(12, k.kk) cross join generate_series(1, 2) r(rr) on conflict (id) do nothing;
+  insert into public.order_qc_checks (id, org_id, order_id, order_item_id, label, required, result, checked_by, checked_at)
+  select pg_temp.did(94, k.kk * 10 + q.qq), v_org, o.id, i.id, (array['Hình ảnh / âm thanh đạt chuẩn', 'Đúng brief và kịch bản đã duyệt'])[q.qq], true, case when k.kk = 3 then 'passed' else 'pending' end, case when k.kk = 3 then usr[1] end, case when k.kk = 3 then now() - interval '5 days' end
+  from generate_series(1, 3) k(kk) join public.orders o on o.id = pg_temp.did(12, k.kk) join public.order_items i on i.order_id = o.id cross join generate_series(1, 2) q(qq) on conflict (id) do nothing;
+  insert into public.order_revisions (id, org_id, order_id, order_item_id, seq, requested_on, requested_by_name, content, status, chargeable, resolution, resolved_at)
+  select pg_temp.did(95, 1), v_org, o.id, i.id, 1, v_today - 8, 'Đại diện khách hàng', 'Chỉnh màu và đổi nhạc nền đoạn mở đầu', 'done', false, 'Đã chỉnh theo yêu cầu', now() - interval '6 days'
+  from public.orders o join public.order_items i on i.order_id = o.id where o.id = pg_temp.did(12, 1) on conflict (id) do nothing;
+  insert into public.order_deliveries (id, org_id, order_id, order_item_id, quantity, delivered_on, method, url, note, status, delivered_by)
+  select pg_temp.did(96, 1), v_org, o.id, i.id, i.quantity, v_today - 3, 'link', 'https://example.com/demo-ban-giao', 'Bàn giao bản chính thức (demo)', 'delivered', usr[2]
+  from public.orders o join public.order_items i on i.order_id = o.id where o.id = pg_temp.did(12, 3) on conflict (id) do nothing;
+
   -- ---------------- Cơ hội 360: Deal Room, đối thủ, checklist, phê duyệt, chi phí, dự báo, chỉ tiêu, hoa hồng -----------------
   insert into public.opportunity_settings (org_id, updated_by) values (v_org, usr[1]) on conflict (org_id) do nothing;
   insert into public.opportunity_members (id, org_id, opportunity_id, user_id, role, responsibility)
