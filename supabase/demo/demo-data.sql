@@ -655,6 +655,80 @@ begin
   where a.org_id = v_org and a.id::text like 'dede%' and a.type = 'customer' and (abs(hashtext(a.code)) % 4) > 0 and g <= 1 + (abs(hashtext(a.code)) % 3)
     and not exists (select 1 from public.account_activities x where x.account_id = a.id);
 
+  -- ---------------- Contact 360: trạng thái, quan hệ, Buying Committee, hỗ trợ, tệp, trùng lặp, gộp, cấu hình, automation -----------------
+  insert into public.contacts (id, org_id, salutation, first_name, last_name, account_id, job_title, phones, emails, owner_id)
+  values (pg_temp.did(5, 25), v_org, 'Anh', 'Đăng', 'Phạm Hải', pg_temp.did(4, 2), 'Giám đốc kinh doanh', array['0911555001'], array['hai.dang@khach2.demo.vn'], usr[2]),
+         (pg_temp.did(5, 26), v_org, 'Anh', 'Đăng', 'Phạm Hải', pg_temp.did(4, 2), 'GĐ kinh doanh', array['0911555001'], array['hdang@khach2.demo.vn'], usr[2]),
+         (pg_temp.did(5, 27), v_org, 'Chị', 'Hà', 'Nguyễn Thu', pg_temp.did(4, 3), 'Phó phòng', array['0911555777'], (select emails from public.contacts where id = pg_temp.did(5, 3)), usr[3]) on conflict (id) do nothing;
+  update public.contacts set deleted_at = now(), status = 'archived', merged_into_id = pg_temp.did(5, 25) where id = pg_temp.did(5, 26) and deleted_at is null;
+  insert into public.contact_merges (id, org_id, kept_id, merged_id, picks, moved, kept_before, merged_before, merged_by)
+  select pg_temp.did(61, 1), v_org, pg_temp.did(5, 25), pg_temp.did(5, 26), '{"requested": {}, "diff": {}}'::jsonb, '{}'::jsonb, to_jsonb(kc), to_jsonb(mc), usr[1]
+  from public.contacts kc, public.contacts mc where kc.id = pg_temp.did(5, 25) and mc.id = pg_temp.did(5, 26) on conflict (id) do nothing;
+  update public.contacts c set
+      department = (array['Marketing', 'Truyền thông', 'Ban giám đốc', 'Kinh doanh', 'Mua hàng'])[1 + (abs(hashtext(c.code)) % 5)],
+      management_level = (array['executive', 'director', 'manager', 'lead', 'staff'])[1 + (abs(hashtext(c.code || 'm')) % 5)],
+      preferred_channel = (array['phone', 'email', 'zalo', 'meeting'])[1 + (abs(hashtext(c.code || 'c')) % 4)],
+      province = (array['Hà Nội', 'TP. Hồ Chí Minh', 'Đà Nẵng'])[1 + (abs(hashtext(c.code || 'p')) % 3)],
+      source_id = (select ls.id from public.lead_sources ls where ls.org_id = v_org order by ls.id limit 1 offset (abs(hashtext(c.code)) % 3)),
+      priority = (array['normal', 'high', 'normal', 'low'])[1 + (abs(hashtext(c.code || 'r')) % 4)],
+      is_decision_maker = (abs(hashtext(c.code)) % 5 = 0), consent_status = (array['opted_in', 'unknown', 'opted_in'])[1 + (abs(hashtext(c.code || 'k')) % 3)],
+      consent_source = 'Biểu mẫu đăng ký demo', next_care_date = current_date + (abs(hashtext(c.code)) % 20) - 4,
+      status = case when exists (select 1 from public.opportunities o where o.contact_id = c.id) then 'interacting'::public.contact_status when abs(hashtext(c.code)) % 4 = 0 then 'caring' else 'verified' end
+    where c.org_id = v_org and c.id::text like 'dede%' and c.deleted_at is null;
+  insert into public.contact_labels (id, org_id, name, color) values (pg_temp.did(63, 1), v_org, 'Người ra quyết định', '#7a5ac8'), (pg_temp.did(63, 2), v_org, 'Đối tác truyền thông', '#2f8fb8'),
+    (pg_temp.did(63, 3), v_org, 'VIP', '#e0a22a'), (pg_temp.did(63, 4), v_org, 'Cần xác minh', '#b4513f') on conflict (id) do nothing;
+  insert into public.contact_label_links (org_id, contact_id, label_id)
+  select v_org, pg_temp.did(5, gs.kk), pg_temp.did(63, 1 + gs.kk % 4) from generate_series(1, 24) as gs(kk) where gs.kk % 2 = 0 on conflict do nothing;
+  insert into public.contact_affiliations (org_id, contact_id, account_id, job_title, department, started_on, is_current)
+  select v_org, c.id, c.account_id, c.job_title, c.department, current_date - 200 - (abs(hashtext(c.code)) % 500), true from public.contacts c where c.org_id = v_org and c.id::text like 'dede%' and c.account_id is not null and c.deleted_at is null
+    and not exists (select 1 from public.contact_affiliations x where x.contact_id = c.id and x.is_current);
+  insert into public.contact_affiliations (org_id, contact_id, account_id, job_title, department, started_on, ended_on, is_current)
+  select v_org, pg_temp.did(5, gs.kk), pg_temp.did(4, 13 + gs.kk % 3), 'Chuyên viên', 'Marketing', current_date - 900, current_date - 400, false from generate_series(1, 4) as gs(kk)
+    where not exists (select 1 from public.contact_affiliations x where x.contact_id = pg_temp.did(5, gs.kk) and not x.is_current);
+  insert into public.contact_relationships (id, org_id, from_contact_id, to_contact_id, kind, verified, source)
+  select pg_temp.did(64, gs.kk), v_org, pg_temp.did(5, 12 + gs.kk), pg_temp.did(5, gs.kk), (array['reports_to', 'influences', 'referred_by'])[1 + gs.kk % 3], gs.kk % 2 = 0, case when gs.kk % 2 = 0 then 'Xác nhận trong buổi họp' end
+  from generate_series(1, 11) as gs(kk) on conflict (id) do nothing;
+  insert into public.opportunity_contacts (id, org_id, opportunity_id, contact_id, role, influence, verified, verification_source)
+  select pg_temp.did(65, gs.kk * 10 + r.rr), v_org, pg_temp.did(9, gs.kk), pg_temp.did(5, case when r.rr = 1 then 1 + (gs.kk - 1) % 12 else 12 + (gs.kk - 1) % 12 + 1 end),
+    (array['decision_maker', 'champion', 'technical_buyer'])[r.rr], (array['high', 'medium', 'low'])[r.rr], r.rr = 1, case when r.rr = 1 then 'Xác nhận bằng email' end
+  from generate_series(1, 12) as gs(kk) cross join generate_series(1, 3) as r(rr) where exists (select 1 from public.opportunities o where o.id = pg_temp.did(9, gs.kk)) and (r.rr = 1 or gs.kk % 2 = 0)
+    and exists (select 1 from public.contacts c where c.id = pg_temp.did(5, case when r.rr = 1 then 1 + (gs.kk - 1) % 12 else 12 + (gs.kk - 1) % 12 + 1 end)) on conflict (id) do nothing;
+  insert into public.opportunity_contact_history (org_id, opportunity_id, contact_id, role, action, details, changed_by)
+  select m.org_id, m.opportunity_id, m.contact_id, m.role, 'added', jsonb_build_object('verified', m.verified, 'demo', true), usr[1] from public.opportunity_contacts m where m.id::text like 'dede%'
+    and not exists (select 1 from public.opportunity_contact_history h where h.contact_id = m.contact_id and h.opportunity_id = m.opportunity_id and h.role = m.role);
+  insert into public.document_contacts (id, org_id, doc_type, doc_id, contact_id, role)
+  select pg_temp.did(66, (row_number() over ())::int), v_org, 'contract', c.id, o.contact_id, 'signer' from public.contracts c join public.opportunities o on o.id = c.opportunity_id where c.id::text like 'dede%' and o.contact_id is not null on conflict (id) do nothing;
+  insert into public.document_contacts (id, org_id, doc_type, doc_id, contact_id, role)
+  select pg_temp.did(67, (row_number() over ())::int), v_org, 'quote', q.id, o.contact_id, 'quote_recipient' from public.quotes q join public.opportunities o on o.id = q.opportunity_id where q.id::text like 'dede%' and o.contact_id is not null on conflict (id) do nothing;
+  insert into public.project_contacts (id, org_id, project_id, contact_id, role)
+  select pg_temp.did(68, (row_number() over ())::int), v_org, p.id, o.contact_id, 'Đầu mối nghiệm thu' from public.projects p join public.opportunities o on o.id = p.opportunity_id where p.id::text like 'dede%' and o.contact_id is not null on conflict (id) do nothing;
+  insert into public.support_tickets (id, org_id, code, account_id, contact_id, kind, subject, description, priority, status, assignee_id, due_at, first_response_at, resolved_at, resolution, satisfaction, created_by, created_at)
+  select pg_temp.did(62, gs.kk), v_org, 'TKD' || lpad(gs.kk::text, 3, '0'), pg_temp.did(4, 1 + (gs.kk - 1) % 12), pg_temp.did(5, gs.kk), (array['support', 'complaint', 'feedback'])[1 + gs.kk % 3],
+    (array['Không tải được bản dựng', 'Khiếu nại chậm tiến độ', 'Góp ý về chất lượng âm thanh', 'Cần thêm tài khoản xem', 'Hỏi về hóa đơn', 'Yêu cầu chỉnh sửa lần 3'])[gs.kk], 'Yêu cầu demo do khách gửi qua hotline',
+    (array['normal', 'high', 'low', 'urgent', 'normal', 'high'])[gs.kk], (array['open', 'in_progress', 'resolved', 'closed', 'waiting', 'resolved'])[gs.kk], usr[2],
+    now() + interval '6 hours', case when gs.kk <> 1 then now() - interval '1 day' end, case when gs.kk in (3, 4, 6) then now() - interval '12 hours' end,
+    case when gs.kk in (3, 4, 6) then 'Đã xử lý và xác nhận với khách' end, case when gs.kk in (3, 4, 6) then 3 + gs.kk % 3 end, usr[1], now() - (gs.kk || ' days')::interval
+  from generate_series(1, 6) as gs(kk) on conflict (id) do nothing;
+  insert into public.crm_files (id, org_id, entity_type, entity_id, kind, name, mime, size_bytes, uploaded_by)
+  select pg_temp.did(69, gs.kk), v_org, 'contact', pg_temp.did(5, gs.kk), (array['business_card', 'meeting_minutes', 'profile'])[gs.kk], (array['danh-thiep.pdf', 'bien-ban-hop.pdf', 'ho-so-nang-luc.pdf'])[gs.kk], 'application/pdf', 29, usr[1]
+  from generate_series(1, 3) as gs(kk) on conflict (id) do nothing;
+  insert into public.crm_file_blobs (file_id, content) select f.id, decode('JVBERi0xLjQKMSAwIG9iago8PD4+CmVuZG9iagoK', 'base64') from public.crm_files f where f.id::text like 'dede%' on conflict do nothing;
+  insert into public.contact_dup_decisions (id, org_id, contact_a, contact_b, decision, note, decided_by)
+  values (pg_temp.did(70, 1), v_org, least(pg_temp.did(5, 7), pg_temp.did(5, 19)), greatest(pg_temp.did(5, 7), pg_temp.did(5, 19)), 'not_duplicate', 'Hai người khác nhau cùng họ tên', usr[1]) on conflict (id) do nothing;
+  insert into public.account_activities (org_id, account_id, contact_id, kind, summary, occurred_at, direction, result, created_by)
+  select v_org, c.account_id, c.id, (array['call', 'meeting', 'email', 'message'])[1 + gs.kk % 4], (array['Gọi hỏi nhu cầu quý tới', 'Họp trao đổi kịch bản', 'Gửi báo giá điều chỉnh', 'Nhắn Zalo xác nhận lịch'])[1 + gs.kk % 4],
+    now() - ((gs.kk * 4 + abs(hashtext(c.code)) % 25) || ' days')::interval, case when gs.kk % 2 = 0 then 'outbound' else 'inbound' end, (array['responded', 'positive', 'no_answer', 'neutral'])[1 + gs.kk % 4], usr[1 + gs.kk % 3]
+  from public.contacts c cross join generate_series(1, 4) as gs(kk) where c.org_id = v_org and c.id::text like 'dede%' and c.deleted_at is null and abs(hashtext(c.code)) % 3 <> 0 and gs.kk <= 1 + abs(hashtext(c.code)) % 4
+    and not exists (select 1 from public.account_activities x where x.contact_id = c.id and x.direction is not null);
+  insert into public.contact_score_settings (org_id, updated_by) values (v_org, usr[1]) on conflict (org_id) do nothing;
+  insert into public.automation_rules (org_id, kind, enabled, params, recipients, updated_by) values (v_org, 'uncared', true, '{"days": 30}'::jsonb, 'owner', usr[1]), (v_org, 'duplicate_suspect', true, '{}'::jsonb, 'managers', usr[1]),
+    (v_org, 'periodic_care_task', false, '{"days": 45}'::jsonb, 'owner', usr[1]) on conflict (org_id, kind) do nothing;
+  insert into public.automation_runs (org_id, rule_kind, entity_type, entity_id, dedup_key, status, message) select v_org, 'uncared', 'contact', pg_temp.did(5, gs.kk), 'demo-uncared:' || gs.kk, 'ok', 'Nhắc chăm sóc (demo)' from generate_series(1, 3) as gs(kk)
+    on conflict (org_id, rule_kind, dedup_key) do nothing;
+  insert into public.automation_state (org_id, last_run_at) values (v_org, now()) on conflict (org_id) do nothing;
+  insert into public.import_runs (id, org_id, kind, file_name, total, inserted, updated, skipped, errors, detail, created_by) values
+    (pg_temp.did(71, 1), v_org, 'contacts', 'lien-he-quy-3.xlsx', 40, 32, 3, 3, 2, '{"demo": true}'::jsonb, usr[1]), (pg_temp.did(71, 2), v_org, 'accounts', 'khach-hang-moi.xlsx', 12, 12, 0, 0, 0, '{"demo": true}'::jsonb, usr[1]) on conflict (id) do nothing;
+
   -- cấu hình chấm điểm (đánh dấu bằng người cập nhật là tài khoản demo để gỡ đúng phần của demo) và cấu hình KPI của quản lý demo
   insert into public.account_score_settings (org_id, updated_by) values (v_org, usr[1]) on conflict (org_id) do nothing;
   insert into public.user_prefs (user_id, org_id, key, value) values (usr[1], v_org, 'account.kpis', '["total", "customers", "active", "vip", "churn_risk", "contract_value", "revenue", "debt"]'::jsonb)

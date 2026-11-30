@@ -167,6 +167,9 @@ const RATING: Record<string, string> = { nong: "hot", hot: "hot", am: "warm", wa
 // ---------------------------------------------------------------------------------------------
 // Kế hoạch nhập
 // ---------------------------------------------------------------------------------------------
+/** Khóa so khớp số điện thoại: chỉ giữ chữ số, +84 / 84 đầu về 0 — dùng chung cho dữ liệu đã có và dữ liệu nhập. */
+export const phoneKey = (p: string): string => p.replace(/\D/g, "").replace(/^84/, "0");
+
 export type ImportCtx = {
   people: { id: string; full_name: string }[];
   industries: [string, string][];
@@ -176,7 +179,7 @@ export type ImportCtx = {
   accounts: { id: string; name: string; tax_code: string | null }[];
   existing: {
     accountNames: Set<string>; accountTax: Set<string>;
-    contactEmails: Set<string>; contactNameAcc: Set<string>;
+    contactEmails: Set<string>; contactNameAcc: Set<string>; contactPhones?: Set<string>;
     leadEmails: Set<string>; leadPhones: Set<string>; leadNameCompany: Set<string>;
     productCodes: Set<string>; productNames: Set<string>;
   };
@@ -251,7 +254,7 @@ export function planCrmImport(kind: ImportKind, raw: RawRow[], ctx: ImportCtx): 
           if (accId) row.account_id = accId; else { row.account_name = c.company; warnings.push(`Chưa có tài khoản "${c.company}" — ${"tạo mới nếu bạn chọn bên dưới, nếu không liên hệ sẽ không gắn công ty"}`); }
         }
         const nk = `${norm(`${first} ${last}`)}|${accId ?? ""}`;
-        if (emails.some((e) => ctx.existing.contactEmails.has(e)) || ctx.existing.contactNameAcc.has(nk)) dupe = "Đã có trong hệ thống (trùng email hoặc họ tên + công ty)";
+        if (emails.some((e) => ctx.existing.contactEmails.has(e)) || ctx.existing.contactNameAcc.has(nk) || phones.some((p) => ctx.existing.contactPhones?.has(phoneKey(p)))) dupe = "Đã có trong hệ thống (trùng email, điện thoại hoặc họ tên + công ty)";
         else if (emails.some((e) => seen.has(`e:${e}`)) || seen.has(`n:${nk}`)) dupe = "Trùng với một dòng khác trong tệp";
         emails.forEach((e) => seen.add(`e:${e}`)); seen.add(`n:${nk}`);
       } else {

@@ -5,7 +5,7 @@ import { requireContext, can } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { toUserMessage } from "@/lib/errors";
 import { norm } from "@/lib/sheet-import";
-import { KIND_BY_SLUG, SLUG_BY_KIND, parseCrmFile, planCrmImport, type ImportCtx, type ImportKind, type PlanLine } from "@/lib/crm-import";
+import { KIND_BY_SLUG, SLUG_BY_KIND, parseCrmFile, phoneKey, planCrmImport, type ImportCtx, type ImportKind, type PlanLine } from "@/lib/crm-import";
 import type { ActionResult } from "@/lib/types";
 
 export type CrmPreview = { kind: ImportKind; lines: PlanLine[]; sheet: string; fileName: string; recognized: string[]; unknown: string[] };
@@ -41,7 +41,8 @@ async function buildCtx(supabase: SB, kind: ImportKind): Promise<ImportCtx> {
     for (const p of await fetchAll(supabase, "products", "id, name, code")) { ex.productNames.add(norm(p.name)); if (p.code) ex.productCodes.add(norm(p.code)); }
   }
   if (kind === "contacts" || kind === "leads") {
-    for (const c of await fetchAll(supabase, "contacts", "id, first_name, last_name, account_id, emails")) {
+    for (const c of await fetchAll(supabase, "contacts", "id, first_name, last_name, account_id, emails, phones")) {
+      if (kind === "contacts") { ex.contactPhones ??= new Set(); for (const p of (c.phones as string[]) ?? []) ex.contactPhones.add(phoneKey(p)); }
       for (const e of (c.emails as string[]) ?? []) ex.contactEmails.add(e.toLowerCase());
       ex.contactNameAcc.add(`${norm(`${c.first_name} ${c.last_name}`)}|${c.account_id ?? ""}`);
     }
@@ -102,6 +103,11 @@ export async function runCrmImport(_p: ActionResult<CrmImportResult> | null, fd:
   const { data, error } = await supabase.rpc("import_crm", { p_kind: kind, p_rows: parsed.data, p_create_accounts: fd.get("create_accounts") === "on" });
   if (error) return { ok: false, error: toUserMessage(error) };
   const r = data as CrmImportResult;
+  if (kind === "contacts") {
+    // Lịch sử nhập (hiện ở Liên hệ → Cấu hình); lỗi ghi lịch sử không làm hỏng lần nhập đã xong
+    const n = (k: string) => Math.max(0, Math.floor(Number(fd.get(k)) || 0));
+    await supabase.rpc("log_import_run", { p_kind: "contacts", p_file: String(fd.get("file_name") ?? "").slice(0, 160) || null, p_total: Math.max(n("total"), parsed.data.length), p_inserted: r.inserted, p_updated: 0, p_skipped: n("skipped") + (r.skipped ?? 0), p_errors: n("errors"), p_detail: { accounts_created: r.accounts_created ?? 0 } });
+  }
   revalidatePath(`/${SLUG_BY_KIND[kind]}`);
   if (r.accounts_created) revalidatePath("/tai-khoan");
   if (r.lookups_created) { revalidatePath("/danh-muc"); revalidatePath("/don-vi"); }
