@@ -240,7 +240,7 @@ begin
   select * into o from public.opportunities where id = c.opportunity_id; select * into a from public.accounts where id = o.account_id; select * into f from app.contract_finance(p_id);
   select to_jsonb(r) into v_row from app.contract_rows(array[p_id]) r; v_status := c.status::text;
   select * into v_pend from public.contract_approvals where contract_id = c.id and status = 'pending' order by level limit 1;
-  if v_pend.id is not null then v_can_decide := app.has_permission(v_pend.perm); end if;
+  if v_pend.id is not null then v_can_decide := app.has_permission(v_pend.perm) and (v_pend.requested_by is distinct from auth.uid() or app.has_permission('contracts.approve_exec')); end if; -- người gửi không tự duyệt (trừ quyền giám đốc)
   return jsonb_build_object('row', v_row, 'cost_ok', v_cost, 'fin_ok', v_fin,
     'c', jsonb_build_object('stamp', c.updated_at, 'customer_legal_name', c.customer_legal_name, 'customer_tax_code', c.customer_tax_code, 'customer_address', c.customer_address, 'customer_rep_name', c.customer_rep_name, 'customer_rep_title', c.customer_rep_title,
       'customer_authorized_by', c.customer_authorized_by, 'company_rep_title', c.company_rep_title, 'company_authorized_by', c.company_authorized_by, 'company_signed_by_id', c.company_signed_by_id,
@@ -276,6 +276,8 @@ begin
     'renewals', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'code', x.code, 'status', x.status)) from public.contracts x where x.renewal_of = c.id and x.deleted_at is null), '[]'::jsonb),
     'checks', jsonb_build_object('submit', to_jsonb(app.contract_checks(c.id, 'submit')), 'activate', to_jsonb(app.contract_checks(c.id, 'activate')), 'complete', to_jsonb(app.contract_checks(c.id, 'complete')), 'liquidate', to_jsonb(app.contract_checks(c.id, 'liquidate'))),
     'can', jsonb_build_object('write', v_write and v_status in ('draft'), 'edit', v_write and v_status = 'draft' and c.legal_stage in ('draft', 'drafting', 'legal_review', 'negotiating'), 'legal', app.has_permission('contracts.legal'), 'sign', app.has_permission('contracts.sign_record') and v_status in ('draft', 'pending'),
+      'sign_amend', app.has_permission('contracts.sign_record') and v_status in ('active', 'suspended'),
+      'amend_effective', app.has_permission('contracts.activate') and v_status in ('active', 'suspended'),
       'activate', app.has_permission('contracts.activate') and v_status in ('draft', 'pending'), 'amend', app.has_permission('contracts.amend') and v_status in ('active', 'suspended'), 'decide', v_can_decide and v_status = 'draft', 'decide_step', v_pend.label,
       'accept', app.has_permission('orders.accept') and v_status = 'active', 'obligations', v_write and v_status in ('draft', 'pending', 'active', 'suspended'), 'terminate', app.has_permission('contracts.terminate') and v_status in ('active', 'suspended', 'disputed'),
       'files', app.has_permission('crm.files'), 'manage', v_write, 'view_cost', v_cost, 'audit', app.has_permission('crm.audit')));

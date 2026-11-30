@@ -651,10 +651,32 @@ begin
   perform app.write_audit(v_org, 'sales.settings', 'sales_settings', null, jsonb_build_object('strict_contract_activation', coalesce(p_on, false)));
 end $$;
 
+-- Cấu hình chuỗi phê duyệt hợp đồng (quyền sales.config): tối đa 5 bước, tăng dần, chỉ dùng các quyền duyệt hợp lệ
+create or replace function public.save_contract_settings(p jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_org uuid := app.current_org_id(); v_steps jsonb := p -> 'contract_approval'; s jsonb; v_prev int := 0; k text;
+begin
+  if v_org is null or not app.has_permission('sales.config') then raise exception 'Bạn không có quyền cấu hình bán hàng' using errcode = '42501'; end if;
+  if jsonb_typeof(v_steps) <> 'array' or jsonb_array_length(v_steps) not between 1 and 5 then raise exception 'Cần từ 1 đến 5 bước phê duyệt hợp đồng' using errcode = '22023'; end if;
+  for s in select * from jsonb_array_elements(v_steps) loop
+    if (s ->> 'level')::int <= v_prev then raise exception 'Các bước phê duyệt phải tăng dần' using errcode = '22023'; end if;
+    v_prev := (s ->> 'level')::int;
+    if (s ->> 'step') not in ('business', 'production', 'legal', 'finance', 'executive') then raise exception 'Bước phê duyệt "%" không hợp lệ', s ->> 'step' using errcode = '22023'; end if;
+    if (s ->> 'perm') not in ('contracts.approve', 'orders.manage', 'contracts.legal', 'contracts.approve_finance', 'contracts.approve_exec') then raise exception 'Quyền duyệt của bước % không hợp lệ', v_prev using errcode = '22023'; end if;
+    for k in select jsonb_object_keys(s) loop
+      if k not in ('level', 'step', 'perm', 'label', 'always', 'total_above', 'changed_terms') then raise exception 'Tham số "%" không hợp lệ', k using errcode = '22023'; end if;
+    end loop;
+    if s ? 'total_above' and (s ->> 'total_above')::numeric < 0 then raise exception 'Ngưỡng giá trị không được âm' using errcode = '22023'; end if;
+  end loop;
+  insert into public.sales_settings (org_id, contract_approval, updated_by) values (v_org, v_steps, auth.uid())
+  on conflict (org_id) do update set contract_approval = excluded.contract_approval, updated_by = auth.uid(), updated_at = now();
+  perform app.write_audit(v_org, 'sales.settings', 'sales_settings', null, jsonb_build_object('contract_steps', jsonb_array_length(v_steps)));
+end $$;
+
 do $$ declare r record; begin
   for r in select p.oid::regprocedure sig from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any (array['create_contract', 'save_contract', 'contract_send_to_legal', 'contract_legal_review', 'submit_contract', 'decide_contract_approval',
     'withdraw_contract_approval', 'record_contract_signature', 'verify_contract_signature', 'activate_contract', 'set_contract_status', 'save_contract_amendment', 'decide_contract_amendment', 'save_contract_obligation', 'set_contract_obligation_status',
-    'record_contract_acceptance', 'update_contract_payment', 'contract_lifecycle', 'expire_contracts', 'contract_renewal', 'save_contract_template', 'approve_contract_template', 'save_contract_clause', 'approve_contract_clause', 'apply_contract_template', 'set_contract_strict']) loop
+    'record_contract_acceptance', 'update_contract_payment', 'contract_lifecycle', 'expire_contracts', 'contract_renewal', 'save_contract_template', 'approve_contract_template', 'save_contract_clause', 'approve_contract_clause', 'apply_contract_template', 'set_contract_strict', 'save_contract_settings']) loop
     execute format('revoke all on function %s from public, anon', r.sig);
     execute format('grant execute on function %s to authenticated, service_role', r.sig);
   end loop;

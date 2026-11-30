@@ -6,8 +6,11 @@ export type ContractPdfData = {
   org: OrgInfo;
   contract: {
     code: string; status: string; created_at: string; effective_date?: string | null; expiry_date?: string | null; duration_months?: number | null;
-    current_value: number; customer_signed_date?: string | null; company_signed_date?: string | null; note?: string | null;
+    current_value: number; initial_value?: number; customer_signed_date?: string | null; company_signed_date?: string | null; note?: string | null;
+    scope_of_work?: string | null; acceptance_criteria?: string | null; payment_terms?: string | null; ip_terms?: string | null; termination_terms?: string | null; confidentiality_terms?: string | null;
+    warranty_months?: number | null; delivery_days?: number | null; version?: number;
   };
+  amendments?: { no: number; title: string; delta_value: number; effective_date?: string | null }[];
   customer: { name: string; tax_code?: string | null; address?: string | null; representative?: string | null; rep_title?: string | null };
   company_rep?: { name?: string | null; title?: string | null };
   quote_code?: string | null;
@@ -61,6 +64,8 @@ export function renderContractPdf(d: ContractPdfData): Promise<Buffer> {
     paragraph(doc, null, "Tiến độ thanh toán:");
     table(doc, PAY_COLS, d.payments.map((p, i) => ({ stt: String(i + 1), name: p.name, due: dmy(p.due_date), amt: vnd(p.amount) })));
     totals(doc, [["Tổng các đợt", vnd(d.payments.reduce((s, p) => s + p.amount, 0)), true]]);
+  } else if (c.payment_terms) {
+    paragraph(doc, null, c.payment_terms);
   } else {
     paragraph(doc, null, "Tiến độ và hình thức thanh toán do hai bên thỏa thuận bằng văn bản. Bên A thanh toán qua chuyển khoản vào tài khoản của Bên B nêu trên.");
   }
@@ -70,12 +75,13 @@ export function renderContractPdf(d: ContractPdfData): Promise<Buffer> {
     ? `Hợp đồng có hiệu lực từ ${dmy(c.effective_date)}${c.expiry_date ? ` đến hết ngày ${dmy(c.expiry_date)}` : ""}${c.duration_months ? ` (khoảng ${c.duration_months} tháng)` : ""}. Tiến độ chi tiết của từng hạng mục do hai bên thống nhất khi triển khai.`
     : "Thời hạn thực hiện do hai bên thỏa thuận khi triển khai.";
   paragraph(doc, "Điều 3. Thời hạn thực hiện", term);
+  if (d.amendments?.length) paragraph(doc, null, `Giá trị trên đã gồm các phụ lục có hiệu lực: ${d.amendments.map((a) => `Phụ lục ${a.no} (${a.title}) ${a.delta_value >= 0 ? "+" : "−"}${vnd(Math.abs(a.delta_value))}`).join("; ")}. Giá trị ban đầu: ${vnd(c.initial_value ?? c.current_value)}.`);
   paragraph(doc, "Điều 4. Trách nhiệm của Bên B", "Thực hiện công việc đúng nội dung, chất lượng và thời hạn đã thỏa thuận; thông báo kịp thời cho Bên A về mọi khó khăn ảnh hưởng đến tiến độ; chỉnh sửa sản phẩm theo góp ý hợp lý của Bên A trong phạm vi hạng mục đã ký.");
   paragraph(doc, "Điều 5. Trách nhiệm của Bên A", "Cung cấp đầy đủ, kịp thời thông tin, tư liệu và phản hồi cần thiết; thanh toán đúng hạn theo Điều 2; chịu trách nhiệm về tính hợp pháp của tư liệu do Bên A cung cấp.");
-  paragraph(doc, "Điều 6. Nghiệm thu", "Bên B bàn giao sản phẩm theo từng hạng mục hoặc từng đợt. Bên A xem xét và xác nhận nghiệm thu hoặc nêu yêu cầu chỉnh sửa bằng văn bản / tin nhắn trong thời hạn hai bên thống nhất. Khoản thanh toán của đợt tương ứng phát sinh khi sản phẩm được nghiệm thu.");
-  paragraph(doc, "Điều 7. Quyền sở hữu và sử dụng sản phẩm", "Sau khi Bên A thanh toán đầy đủ, Bên A được quyền sử dụng sản phẩm bàn giao cho mục đích đã thỏa thuận. Bên B được quyền giữ lại bản sao để lưu trữ và giới thiệu năng lực, trừ khi hai bên có thỏa thuận khác. Tư liệu thuộc bản quyền của bên thứ ba (nhạc, hình ảnh…) được sử dụng theo giấy phép tương ứng.");
-  paragraph(doc, "Điều 8. Bảo mật", "Hai bên cam kết giữ bí mật thông tin kinh doanh, tài liệu và nội dung hợp đồng, không tiết lộ cho bên thứ ba khi chưa có sự đồng ý bằng văn bản của bên kia, trừ trường hợp pháp luật yêu cầu.");
-  paragraph(doc, "Điều 9. Sửa đổi, chấm dứt hợp đồng", "Mọi sửa đổi, bổ sung phải lập bằng văn bản và có chữ ký của hai bên. Mỗi bên có quyền chấm dứt hợp đồng khi bên kia vi phạm nghiêm trọng nghĩa vụ và không khắc phục trong thời hạn hợp lý sau khi được thông báo; các khoản công việc đã thực hiện được thanh toán tương ứng.");
+  paragraph(doc, "Điều 6. Nghiệm thu", (c.acceptance_criteria ? `Tiêu chí nghiệm thu: ${c.acceptance_criteria}\n` : "") + (c.scope_of_work ? `Phạm vi công việc: ${c.scope_of_work}\n` : "") + (c.delivery_days ? `Thời gian thực hiện: ${c.delivery_days} ngày.\n` : "") + (c.warranty_months ? `Bảo hành: ${c.warranty_months} tháng kể từ ngày nghiệm thu.\n` : "") + "Bên B bàn giao sản phẩm theo từng hạng mục hoặc từng đợt. Bên A xem xét và xác nhận nghiệm thu hoặc nêu yêu cầu chỉnh sửa bằng văn bản / tin nhắn trong thời hạn hai bên thống nhất. Khoản thanh toán của đợt tương ứng phát sinh khi sản phẩm được nghiệm thu.");
+  paragraph(doc, "Điều 7. Quyền sở hữu và sử dụng sản phẩm", (c.ip_terms ? `${c.ip_terms}\n` : "") + "Sau khi Bên A thanh toán đầy đủ, Bên A được quyền sử dụng sản phẩm bàn giao cho mục đích đã thỏa thuận. Bên B được quyền giữ lại bản sao để lưu trữ và giới thiệu năng lực, trừ khi hai bên có thỏa thuận khác. Tư liệu thuộc bản quyền của bên thứ ba (nhạc, hình ảnh…) được sử dụng theo giấy phép tương ứng.");
+  paragraph(doc, "Điều 8. Bảo mật", (c.confidentiality_terms ? `${c.confidentiality_terms}\n` : "") + "Hai bên cam kết giữ bí mật thông tin kinh doanh, tài liệu và nội dung hợp đồng, không tiết lộ cho bên thứ ba khi chưa có sự đồng ý bằng văn bản của bên kia, trừ trường hợp pháp luật yêu cầu.");
+  paragraph(doc, "Điều 9. Sửa đổi, chấm dứt hợp đồng", (c.termination_terms ? `${c.termination_terms}\n` : "") + "Mọi sửa đổi, bổ sung phải lập bằng văn bản và có chữ ký của hai bên. Mỗi bên có quyền chấm dứt hợp đồng khi bên kia vi phạm nghiêm trọng nghĩa vụ và không khắc phục trong thời hạn hợp lý sau khi được thông báo; các khoản công việc đã thực hiện được thanh toán tương ứng.");
   paragraph(doc, "Điều 10. Giải quyết tranh chấp", "Tranh chấp phát sinh được giải quyết trước hết bằng thương lượng. Nếu không đạt thỏa thuận, các bên đưa ra Tòa án có thẩm quyền theo quy định của pháp luật Việt Nam.");
   paragraph(doc, "Điều 11. Điều khoản chung", "Hợp đồng được lập thành hai (02) bản có giá trị pháp lý như nhau, mỗi bên giữ một (01) bản, có hiệu lực kể từ ngày hai bên ký.");
   if (c.note) paragraph(doc, "Điều khoản bổ sung", c.note);
