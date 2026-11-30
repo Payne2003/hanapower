@@ -401,8 +401,12 @@ async function FinanceTab({ d }: { d: AccountDetail }) {
         <Tile label="Lợi nhuận gộp" value={profit === null ? "Chưa đủ dữ liệu" : vnd(profit, true)} tone={profit !== null && profit < 0 ? "red" : undefined} />
       </div>
       <Sec title="Doanh thu 12 tháng gần nhất" testId="rev-chart">
-        <div className="flex h-32 items-end gap-1" role="img" aria-label="Biểu đồ doanh thu theo tháng">
-          {f.by_month.map((m) => <div key={m.month} className="flex flex-1 flex-col items-center justify-end gap-1" title={`${m.month}: ${vnd(m.amount)}`}><div className="w-full rounded-t bg-primary/80" style={{ height: `${Math.max(2, (Number(m.amount) / max) * 100)}%` }} /><span className="text-[10px] text-muted-foreground">{m.month.slice(5)}</span></div>)}
+        <div className="flex h-36 items-stretch gap-1" role="img" aria-label="Biểu đồ doanh thu theo tháng" data-testid="rev-bars">
+          {f.by_month.map((m) => (
+            <div key={m.month} className="flex min-w-0 flex-1 flex-col items-center gap-1" title={`${m.month}: ${vnd(m.amount)}`}>
+              <div className="flex w-full flex-1 items-end"><div className="w-full rounded-t bg-primary/80" style={{ height: `${Number(m.amount) > 0 ? Math.max(4, (Number(m.amount) / max) * 100) : 0}%` }} data-amount={m.amount} /></div>
+              <span className="text-[10px] text-muted-foreground">{m.month.slice(5)}/{m.month.slice(2, 4)}</span>
+            </div>))}
         </div>
         {f.by_year.length ? <p className="mt-2 text-xs text-muted-foreground">Theo năm: {f.by_year.map((y) => `${y.year}: ${vnd(y.amount, true)}`).join(" · ")}</p> : null}
       </Sec>
