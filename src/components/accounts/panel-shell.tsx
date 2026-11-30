@@ -22,7 +22,7 @@ export function PanelShell({ id, closeHref, fullHref, title, children, kind = "a
 
   useEffect(() => {
     try { const s = Number(localStorage.getItem(storeKey)); if (s >= MIN) setW(s); } catch { /* không có localStorage: dùng mặc định */ }
-  }, []);
+  }, [storeKey]);
   useEffect(() => { ref.current?.focus({ preventScroll: true }); }, [id]);
 
   const close = useCallback(() => {

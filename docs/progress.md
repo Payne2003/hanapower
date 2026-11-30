@@ -206,3 +206,8 @@ Xem `docs/video-san-xuat.md`. Trưởng nhóm mở `/video` và trả lời ngay
 ## Tài khoản khách hàng → Customer 360 (2026-11-30)
 
 Xem `docs/khach-hang-360.md` (chức năng, bảng quyền, schema trước / sau, API, kiểm thử, triển khai, rollback, **phần chưa làm và lý do**). Điểm chính: `/tai-khoan` có KPI bấm để lọc, bộ lọc AND / OR, danh sách / Kanban / thẻ phân trang phía máy chủ, cột và góc nhìn riêng từng người; thanh Customer 360 bên phải với 10 tab dữ liệu thật; vòng đời 10 giai đoạn có quy tắc và lịch sử; chấm điểm cấu hình được (thiếu dữ liệu thì “Chưa đủ dữ liệu”); báo cáo có drill-down; xuất CSV theo quyền; quyền mới `crm.view_all / assign / export / archive / audit / settings` (RLS giới hạn “khách của tôi”). Migration `20261127000990` / `000991` (chưa lên cloud). Kiểm thử: 18 bài CSDL mới, 11 bài E2E mới; tổng vitest 180, Playwright 76.
+
+## Liên hệ → Contact 360 (2026-11-30)
+
+Xem `docs/lien-he-360.md` (chức năng, bảng quyền, schema trước / sau, ERD, API, kiểm thử, triển khai, rollback, **phần chưa làm và lý do**). Điểm chính: `/lien-he` có KPI từ CSDL, tìm không dấu, lọc AND/OR, 5 kiểu xem (bảng / thẻ / Kanban / tổ chức / sơ đồ quan hệ), thanh Contact 360 bên phải + trang đầy đủ với 12 tab thật (công ty & lịch sử công tác, Relationship Map, Buying Committee 10 vai trò, chứng từ, dự án, công việc, tương tác, tài liệu có phiên bản, ticket + SLA, nhật ký), phát hiện trùng + so sánh + gộp trong giao dịch + khôi phục, chấm điểm tách ảnh hưởng / tương tác (thiếu dữ liệu thì không điểm), automation cấu hình được (chỉ thông báo trong ứng dụng), xuất CSV / Excel chống chèn công thức, báo cáo, cấu hình. Migration `0995`–`0997`.
+
