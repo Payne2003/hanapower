@@ -64,12 +64,19 @@ test("cơ hội → báo giá → hợp đồng → kích hoạt → dự án", 
   await expect(p.getByRole("heading", { name: "Kênh YouTube du lịch Mặt Trời" })).toBeVisible();
   await p.getByTestId("act-quote").click();
   await expect(p).toHaveURL(/\/bao-gia\//);
-  await expect(p.getByText("Nháp").first()).toBeVisible();
-  await p.getByRole("button", { name: "Gửi duyệt" }).click();
-  await p.getByRole("button", { name: "Duyệt báo giá" }).click();
-  await p.getByRole("button", { name: "Đã gửi cho khách" }).click();
-  await p.getByRole("button", { name: "Khách chấp nhận" }).click();
-  await p.getByRole("button", { name: "Tạo hợp đồng" }).click();
+  await expect(p.getByTestId("panel-status")).toContainText("Nháp");
+  await p.getByTestId("act-submit").click();
+  await expect(p.getByTestId("panel-status")).toContainText("Chờ duyệt");
+  await p.getByTestId("decide-form").getByRole("button", { name: "Phê duyệt" }).click();
+  await expect(p.getByTestId("panel-status")).toContainText("Đã duyệt");
+  await p.getByTestId("act-release").click();
+  await expect(p.getByTestId("panel-status")).toContainText("Đã gửi khách");
+  await p.getByTestId("tab-phan-hoi").click();
+  await p.getByTestId("respond-form").getByLabel("Người xác nhận (phía khách)").fill("Đại diện khách hàng");
+  await p.getByTestId("respond-form").getByRole("button", { name: "Ghi nhận phản hồi" }).click();
+  await expect(p.getByTestId("acceptance-list")).toContainText("Chấp nhận");
+  await p.getByTestId("tab-hop-dong").click();
+  await p.getByTestId("contract-form").getByRole("button", { name: /Tạo hợp đồng/ }).click();
   await expect(p).toHaveURL(/\/hop-dong\//);
   await p.getByRole("button", { name: "Gửi chờ hiệu lực" }).click();
   await p.getByRole("button", { name: "Kích hoạt hợp đồng" }).click();
@@ -173,8 +180,10 @@ test("lương: nhân sự tính & kiểm tra → kế toán duyệt & chi trả 
 test("báo giá PDF: người có quyền tải được tệp PDF hợp lệ, người không có quyền CRM không thấy", async ({ browser }) => {
   const l = await login(browser, "leader@hanamedia.local");
   await l.goto("/bao-gia");
-  await l.getByRole("link", { name: /BG0001/ }).click();
-  await expect(l.getByRole("link", { name: "Tải PDF" })).toBeVisible();
+  await l.getByRole("link", { name: /BG0001/ }).first().click();
+  await l.getByTestId("panel-full").click();
+  await expect(l).toHaveURL(/\/bao-gia\/[0-9a-f-]{36}$/);
+  await expect(l.getByTestId("act-pdf")).toBeVisible();
   const url = new URL(l.url()).pathname;
   const res = await l.request.get(`${url}/pdf`);
   expect(res.status()).toBe(200);
