@@ -121,7 +121,7 @@ export function AccountTable({ rows, cols, moneyOk, archived, sortLinks, sort, d
           {msg.ok && msg.skipped.length ? <ul className="mt-1 list-disc pl-5 text-xs">{msg.skipped.slice(0, 8).map((s) => <li key={s.id}>{s.code ?? s.id}: {s.reason}</li>)}</ul> : null}
         </Alert>
       ) : null}
-      <div className="relative overflow-x-auto rounded-xl border bg-card shadow-[var(--shadow-card)]">
+      <div className="relative overflow-x-auto rounded-xl border bg-card shadow-[var(--shadow-card)]" data-testid="list-account">
         <table className="w-full min-w-[900px] border-collapse text-sm" data-testid="account-table">
           <thead className="border-b bg-muted/50 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
             <tr>

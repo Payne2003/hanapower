@@ -41,10 +41,11 @@ test("quản trị mở được mọi trang của hệ thống mà không lỗi
 test("danh mục CRM: tạo tài khoản rồi sửa; lead chuyển đổi thành khách + cơ hội", async ({ browser }) => {
   const p = await login(browser, "leader@hanamedia.local");
   await p.goto("/tai-khoan");
-  await p.getByText("Thêm tài khoản").click();
-  await p.getByLabel("Tên công ty *").fill("Công ty Thử Nghiệm E2E");
-  await p.getByRole("button", { name: "Thêm mới" }).click();
+  await p.getByTestId("create-account").click();
+  await p.getByLabel("Tên doanh nghiệp *").fill("Công ty Thử Nghiệm E2E");
+  await p.getByRole("button", { name: "Tạo tài khoản" }).click();
   await expect(p.getByRole("heading", { name: "Công ty Thử Nghiệm E2E" })).toBeVisible();
+  await p.getByTestId("tab-chinh-sua").click();
   await p.getByLabel("Mã số thuế").fill("0101010101");
   await p.getByRole("button", { name: "Lưu thay đổi" }).click();
   await expect(p.getByText("Đã lưu.")).toBeVisible();

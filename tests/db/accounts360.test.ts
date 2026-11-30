@@ -113,10 +113,10 @@ describe("Quyền và phạm vi dữ liệu", () => {
       expect((await q("select account_finance($1) j", [A1]))[0]!.j).toBeNull();
       const d = (await q("select account_detail($1) j", [A1]))[0]!.j as J;
       expect(d.score_factors.find((f: J) => f.key === "revenue").value).toBeNull();
-      expect((await q("select account_report() j"))[0]!.j.top_revenue).toEqual([]);
+      expect(((await q("select account_report() j"))[0]!.j as J).top_revenue).toEqual([]);
       await as(U.leader);
       expect(rowsOf(await list(q, { ids: [A1] }))[0]!.money_ok).toBe(true);
-      expect(Number((await q("select account_finance($1) j", [A1]))[0]!.j.revenue)).toBeGreaterThan(0);
+      expect(Number(((await q("select account_finance($1) j", [A1]))[0]!.j as J).revenue)).toBeGreaterThan(0);
     });
   });
 
@@ -182,8 +182,9 @@ describe("Tạo / sửa tài khoản", () => {
       await as(U.admin);
       const log = (await q("select action, details from public.audit_logs where entity_id = $1 and action like 'account.%' order by id desc limit 1", [a]))[0]!;
       expect(log.action).toBe("account.owner_change");
-      expect(log.details.changes.owner_id).toEqual({ from: U.truongnhom, to: U.hoa });
-      expect(log.details.changes.name).toEqual({ from: "Công ty Gamma", to: "Công ty Gamma 2" });
+      const ch = (log.details as J).changes as J;
+      expect(ch.owner_id).toEqual({ from: U.truongnhom, to: U.hoa });
+      expect(ch.name).toEqual({ from: "Công ty Gamma", to: "Công ty Gamma 2" });
       await as(U.leader);
       await q("select save_account($1, $2::jsonb)", [a, JSON.stringify({ province: "Huế" })]);
       await as(U.admin);
