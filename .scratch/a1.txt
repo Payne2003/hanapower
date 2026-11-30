@@ -1,4 +1,0 @@
-account.create|account|2
-contact.create|contact|2
-opportunity.create|opportunity|2
-opportunity.value_change|opportunity|2

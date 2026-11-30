@@ -97,7 +97,10 @@ erDiagram
 - Danh sách đầy đủ 25 KPI kèm chú giải trong `src/lib/opp-ui.ts` (`KPIS`).
 
 ## 7. Kiểm thử (kết quả thật)
-KẾT_QUẢ_KIỂM_THỬ
+- `tests/db/opportunities360.test.ts`: **21 bài** — pipeline + backfill, tạo / sửa + khóa phiên bản, chặn đổi giai đoạn (trường bắt buộc, checklist), thắng / thua / mở lại, tính dòng (chiết khấu / phí / thuế), phê duyệt (chặn báo giá, hết hiệu lực khi đổi điều kiện, báo giá bất biến), che chi phí / lợi nhuận theo quyền, đối soát KPI với danh sách, lọc AND / OR + Kanban, Deal Health, dự báo / chỉ tiêu / snapshot / điều chỉnh, hoa hồng, phạm vi Deal Room, đối thủ, tệp, thao tác hàng loạt, cổng phê duyệt Kanban, chuyển dự án idempotent, tự động hóa idempotent, báo cáo / xuất. Hiệu năng 3.000 cơ hội (máy kiểm thử): danh sách một trang ≈ 0,9 s, tìm kiếm ≈ 1,2 s, KPI ≈ 1,8–2,2 s, Kanban ≈ 1,1 s.
+- `tests/e2e/opportunities360.spec.ts`: **7 bài** — KPI + tìm không dấu + 6 kiểu xem, tạo cơ hội + dòng sản phẩm tính đúng + 15 tab + tạo báo giá, đổi giai đoạn bị chặn + ghi nhận hoạt động + thua → mở lại, dự báo (snapshot, điều chỉnh bắt buộc lý do), xuất CSV chống formula injection + cấu hình + kiểm tra ngưỡng, quyền (CTV / kế toán / trưởng nhóm), giao diện hẹp 390 px không tràn ngang. Đã cập nhật 3 bài cũ (erp: luồng cơ hội → báo giá, Kanban; pricing) theo giao diện mới; dữ liệu demo (`zz-demo`) phủ mọi bảng mới và gỡ sạch.
+- Toàn bộ: vitest **226/226** (39 unit + 187 CSDL), `tsc` / `eslint` / `next build` sạch. Playwright: một lần chạy toàn bộ sạch **97/97**; lần chạy cuối **96/97** do bài `work-board` (không thuộc phân hệ này) quá thời gian một lần và **chạy riêng đạt 8/8** — các bài HR / hồ sơ đôi khi chập chờn khi chạy lại không reset CSDL.
+- Chưa có kiểm thử riêng cho: tải tệp lớn song song, tranh chấp ghi đồng thời nhiều phiên (chỉ có test khóa phiên bản), kéo thả bằng chuột thật (E2E dùng menu “Chuyển đến” cùng RPC), và ảnh chụp tự động so sánh giao diện.
 
 ## 8. Triển khai
 1. Gộp nhánh vào `main` → workflow “Cập nhật cơ sở dữ liệu cloud” tự áp dụng 8 migration (hoặc chạy tay workflow đó). Cần extension `unaccent` (đã có từ Contact 360). Migration `…001000` thêm giá trị enum `on_hold` — chạy trong transaction riêng nên không ảnh hưởng các migration sau.

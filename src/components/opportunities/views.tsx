@@ -53,7 +53,7 @@ export async function ForecastView({ sp, canView, canAdjust, people }: { sp: Rec
         <span className="text-xs text-muted-foreground">{formatDate(f.from)} – {formatDate(f.to)}</span>
       </div>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="forecast-tiles">
-        {[["Closed Won trong kỳ", vnd(f.closed), "fc-closed"], ["Dự báo cơ sở (Closed + kỳ vọng)", vnd(base + adj), "fc-base"], ["Thận trọng (Closed + Commit)", vnd(cons), "fc-cons"], ["Lạc quan (Closed + Best + Pipeline)", vnd(opt), "fc-opt"],
+        {[["Closed Won trong kỳ", vnd(f.closed), "fc-closed"], ["Dự báo cơ sở (Closed + kỳ vọng, chưa gồm điều chỉnh)", vnd(base), "fc-base"], ["Thận trọng (Closed + Commit)", vnd(cons), "fc-cons"], ["Lạc quan (Closed + Best + Pipeline)", vnd(opt), "fc-opt"],
           ["Chỉ tiêu", f.target !== null ? vnd(f.target) : "Chưa đặt", "fc-target"], ["Khoảng cách tới chỉ tiêu", f.gap !== null ? vnd(f.gap) : "—", "fc-gap"], ["Coverage (pipeline đủ điều kiện / còn thiếu)", f.coverage !== null ? `${f.coverage}x` : "Không áp dụng", "fc-coverage"], ["Điều chỉnh của quản lý", vnd(adj), "fc-adj"]]
           .map(([l, v, id]) => <div key={id} className="rounded-xl border bg-card p-3"><p className="text-xs text-muted-foreground">{l}</p><p className="mt-0.5 text-lg font-semibold tabular-nums" data-testid={id}>{v}</p></div>)}
       </div>

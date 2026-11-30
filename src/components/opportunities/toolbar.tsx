@@ -33,7 +33,7 @@ export function SearchBox({ defaultValue }: { defaultValue: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v]);
   return (
-    <label className="relative block min-w-0 flex-1">
+    <label className="relative block min-w-[16rem] flex-1">
       <span className="sr-only">Tìm theo tên cơ hội, mã, khách hàng, người liên hệ, sản phẩm (có hoặc không dấu)</span>
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
       <input type="search" value={v} onChange={(e) => setV(e.target.value)} placeholder="Tìm tên cơ hội, mã, khách hàng, sản phẩm (có/không dấu)…" data-testid="opp-search"

@@ -82,7 +82,7 @@ begin
       (x.lsub > 0 and x.cst > 0) cost_known, case when x.lsub > 0 then round((x.lsub - x.cst) / x.lsub * 100, 1) end mgn,
       -- các yếu tố điểm sức khỏe: (khóa, nhãn, điểm, có đánh giá được, giá trị, hành động đề xuất)
       array[
-        jsonb_build_object('key', 'activity', 'label', 'Tương tác gần đây', 'evaluable', x.sk = 'open' and x.created_at::date <= v_today - 2,
+        jsonb_build_object('key', 'activity', 'label', 'Tương tác gần đây', 'evaluable', x.sk = 'open' and (x.lact is not null or x.created_at::date <= v_today - 2),
           'score', case when coalesce(v_today - x.lact::date, v_today - x.created_at::date) <= v_stale / 2.0 then 100 when coalesce(v_today - x.lact::date, v_today - x.created_at::date) <= v_stale then 70
                         when coalesce(v_today - x.lact::date, v_today - x.created_at::date) <= v_stale * 2 then 40 else 10 end,
           'value', coalesce(v_today - x.lact::date, v_today - x.created_at::date), 'action', 'Gọi hoặc gặp khách để cập nhật tình hình và ghi nhận tương tác'),
