@@ -265,7 +265,7 @@ async function ContactsTab({ d, canWrite }: { d: AccountDetail; canWrite: boolea
               <li key={c.id} className="rounded-xl border bg-card p-3" data-testid="contact-item">
                 <div className="flex items-start gap-3"><Avatar name={full} className="size-9 text-xs" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium">{full}{c.is_primary ? <span className={cn(chip, "ml-2 bg-emerald-50 text-emerald-700")}>Liên hệ chính</span> : null}{c.is_decision_maker ? <span className={cn(chip, "ml-1 bg-violet-50 text-violet-700")}>Ra quyết định</span> : null}</p>
+                    <p className="font-medium"><Link href={`/lien-he/${c.id}`} className="text-primary hover:underline" data-testid="contact-360-link">{full}</Link>{c.is_primary ? <span className={cn(chip, "ml-2 bg-emerald-50 text-emerald-700")}>Liên hệ chính</span> : null}{c.is_decision_maker ? <span className={cn(chip, "ml-1 bg-violet-50 text-violet-700")}>Ra quyết định</span> : null}</p>
                     <p className="text-sm text-muted-foreground">{[c.job_title, c.department].filter(Boolean).join(" · ") || "—"}</p>
                     <p className="mt-1 text-sm">{c.phones.length ? c.phones.join(", ") : "—"} · <span className="break-all">{c.emails.length ? c.emails.join(", ") : "—"}</span></p>
                   </div></div>

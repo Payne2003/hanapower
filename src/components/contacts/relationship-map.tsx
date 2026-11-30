@@ -60,8 +60,14 @@ export function RelationshipMap({ focus, nodes, edges, departments, opportunitie
 
   const selNode = sel?.type === "node" ? byId.get(sel.id) : null;
   const selEdge = sel?.type === "edge" ? edges.find((e) => e.id === sel.id) : null;
-  const toggleVerified = (e: MapEdge) => start(async () => {
-    const fd = new FormData(); fd.set("from", e.from); fd.set("to", e.to); fd.set("kind", e.kind); if (!e.verified) fd.set("verified", "on"); fd.set("source", e.source ?? ""); fd.set("note", e.note ?? "");
+  const toggleVerified = (e: MapEdge) => {
+    // Đánh dấu "đã xác minh" bắt buộc có nguồn xác minh (CSDL cũng kiểm tra)
+    let source = e.source ?? "";
+    if (!e.verified) { const v = window.prompt("Nguồn xác minh quan hệ này (VD: khách gửi sơ đồ tổ chức, họp ngày…):", source); if (v === null) return; source = v.trim(); }
+    save(e, source);
+  };
+  const save = (e: MapEdge, source: string) => start(async () => {
+    const fd = new FormData(); fd.set("from", e.from); fd.set("to", e.to); fd.set("kind", e.kind); if (!e.verified) fd.set("verified", "on"); fd.set("source", source); fd.set("note", e.note ?? "");
     const r = await saveRelationshipAction(null, fd); setMsg(r.ok ? (e.verified ? "Đã bỏ đánh dấu xác minh." : "Đã đánh dấu xác minh.") : r.error); if (r.ok) router.refresh();
   });
 

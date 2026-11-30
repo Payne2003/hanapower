@@ -9,7 +9,7 @@ import { formatDate, formatDateTime } from "@/lib/dates";
 import type { MyContext } from "@/lib/types";
 import { getContactDetail } from "@/lib/contacts";
 import {
-  ACTIVITY_KIND, CHANNELS, CLASS, CONSENT, DETAIL_TABS, DOC_ROLES, FILE_KIND, INFLUENCE, LEVELS, PRIORITY, REL_KINDS, ROLES, STATUS, TICKET_KIND, TICKET_PRIORITY, TICKET_STATUS, fileHref,
+  CHANNELS, CLASS, CONSENT, DETAIL_TABS, DOC_ROLES, FILE_KIND, INFLUENCE, LEVELS, PRIORITY, ROLES, STATUS, TICKET_KIND, TICKET_PRIORITY, TICKET_STATUS, fileHref,
   type ContactDetail, type ScoreFactor,
 } from "@/lib/contact-ui";
 import { Avatar } from "@/components/ui/page-header";
@@ -69,6 +69,7 @@ export async function Contact360({ id, tab, tabHref, variant, ctx, sp = {} }: { 
     <div className="flex flex-col gap-4 p-4 sm:p-5" data-testid="contact360" data-contact-id={id}>
       <header className="flex flex-col gap-3">
         <div className="flex items-start gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           {d.avatar_file_id ? <img src={fileHref(d.avatar_file_id, false)!} alt="" className="size-12 rounded-full object-cover" /> : <Avatar name={d.full_name} className="size-12 text-base" />}
           <div className="min-w-0 flex-1">
             <H className="break-words text-xl font-semibold leading-tight tracking-tight" data-testid="panel-title">{d.full_name}</H>

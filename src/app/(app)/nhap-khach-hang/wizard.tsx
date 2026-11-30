@@ -73,6 +73,8 @@ export function CrmImportWizard({ slug, label }: { slug: string; label: string }
             <form action={importAction} className="flex flex-col gap-3 border-t pt-4">
               <input type="hidden" name="kind" value={slug} />
               <input type="hidden" name="rows" value={JSON.stringify(fresh.map((l) => l.row))} />
+              <input type="hidden" name="file_name" value={preview.data.fileName} /><input type="hidden" name="total" value={lines.length} />
+              <input type="hidden" name="skipped" value={counts.exists} /><input type="hidden" name="errors" value={counts.error} />
               {needAccounts ? (
                 <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="create_accounts" defaultChecked className="mt-0.5 size-4 accent-[var(--primary)]" /> Tự tạo tài khoản công ty cho các liên hệ chưa có công ty trong hệ thống</label>
               ) : null}

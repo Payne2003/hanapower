@@ -83,7 +83,7 @@ export async function getContactKpis(): Promise<Kpis> {
 export async function getContactDetail(id: string): Promise<ContactDetail | null> {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc("contact_detail", { p_id: id });
-  if (error) throw new Error(`Không tải được liên hệ: ${error.message}`);
+  if (error) throw new Error(`Không tải được liên hệ: ${error.message || error.code || error.details || "lỗi không rõ"}`);
   return (data as ContactDetail | null) ?? null;
 }
 
