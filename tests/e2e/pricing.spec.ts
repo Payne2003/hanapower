@@ -91,7 +91,8 @@ test("so sánh giá, ước tính 3 × 4.500.000 = 13.500.000 và thêm vào cơ
   await l.getByRole("button", { name: "Xác nhận thêm" }).click();
   await expect(l.getByText(/Đã thêm 3 × Dịch vụ DV001/)).toBeVisible();
   await l.getByTestId("open-opp").click();
-  const line = l.locator("tr", { hasText: "Dịch vụ DV001" }).first();
+  await l.getByTestId("tab-san-pham").click();
+  const line = l.getByTestId("line-row").filter({ hasText: "Dịch vụ DV001" }).first();
   await expect(line).toContainText("4.500.000");
   await expect(line).toContainText("Video");
   await expect(line).toContainText("13.500.000");
@@ -136,7 +137,7 @@ test("đề nghị tăng giá: người lập không tự duyệt; +200.000 / +4
   await expect(l.getByTestId("request-status")).toContainText("Đang áp dụng");
   await expect(l.getByTestId("request-events")).toContainText("Có hiệu lực");
   // báo giá mới của cơ hội đã có dòng giá cũ → hiện chênh lệch để xác nhận, không tự đổi
-  await l.goto(`/co-hoi/${opp}`);
+  await l.goto(`/co-hoi/${opp}?tab=san-pham`);
   await expect(l.getByTestId("price-diff")).toBeVisible();
 });
 

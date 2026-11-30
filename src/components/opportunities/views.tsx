@@ -35,7 +35,7 @@ export async function ForecastView({ sp, canView, canAdjust, people }: { sp: Rec
   const supabase = await createSupabaseServerClient();
   const [{ data, error }, { data: snaps }] = await Promise.all([
     supabase.rpc("forecast_view", { p_period: period, p_start: start, p_group: group }),
-    supabase.from("forecast_snapshots").select("id, taken_on, label, kind, totals").order("taken_on", { ascending: false }).order("created_at", { ascending: false }).limit(12),
+    supabase.from("forecast_snapshots").select("id, taken_on, label, kind, totals").order("taken_on", { ascending: false }).order("taken_at", { ascending: false }).limit(12),
   ]);
   if (error) return <Alert tone="error">Không tải được dự báo: {error.message}</Alert>;
   const f = data as FView;
