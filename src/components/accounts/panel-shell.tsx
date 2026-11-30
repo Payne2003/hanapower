@@ -6,20 +6,22 @@ import { Expand, Maximize2, Minimize2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const KEY = "hana.account.panelWidth";
+const KEY_CONTACT = "hana.contact.panelWidth";
 const MIN = 420;
 
 /**
  * Thanh Customer 360 bên phải: không tải lại trang; kéo mép trái để đổi kích thước, nút thu gọn / mở rộng, mở thành trang đầy đủ.
  * Esc đóng (ưu tiên đóng cửa sổ con đang mở) và trả tiêu điểm về dòng khách hàng vừa xem. Trên màn hình hẹp là ngăn trượt phủ toàn chiều ngang.
  */
-export function PanelShell({ id, closeHref, fullHref, title, children }: { id: string; closeHref: string; fullHref: string; title: string; children: React.ReactNode }) {
+export function PanelShell({ id, closeHref, fullHref, title, children, kind = "account" }: { id: string; closeHref: string; fullHref: string; title: string; children: React.ReactNode; kind?: "account" | "contact" }) {
+  const storeKey = kind === "contact" ? KEY_CONTACT : KEY;
   const router = useRouter();
   const [w, setW] = useState<number | null>(null);
   const ref = useRef<HTMLElement>(null);
   const drag = useRef(false);
 
   useEffect(() => {
-    try { const s = Number(localStorage.getItem(KEY)); if (s >= MIN) setW(s); } catch { /* không có localStorage: dùng mặc định */ }
+    try { const s = Number(localStorage.getItem(storeKey)); if (s >= MIN) setW(s); } catch { /* không có localStorage: dùng mặc định */ }
   }, []);
   useEffect(() => { ref.current?.focus({ preventScroll: true }); }, [id]);
 
@@ -34,7 +36,7 @@ export function PanelShell({ id, closeHref, fullHref, title, children }: { id: s
     return () => document.removeEventListener("keydown", onKey);
   }, [close]);
 
-  const setWidth = (n: number) => { const v = Math.min(Math.max(n, MIN), Math.round(window.innerWidth * 0.95)); setW(v); try { localStorage.setItem(KEY, String(v)); } catch { /* bỏ qua */ } };
+  const setWidth = (n: number) => { const v = Math.min(Math.max(n, MIN), Math.round(window.innerWidth * 0.95)); setW(v); try { localStorage.setItem(storeKey, String(v)); } catch { /* bỏ qua */ } };
   const onDown = (e: React.PointerEvent) => { drag.current = true; (e.target as HTMLElement).setPointerCapture(e.pointerId); };
   const onMove = (e: React.PointerEvent) => { if (drag.current) setWidth(window.innerWidth - e.clientX); };
   const onUp = () => { drag.current = false; };
@@ -43,7 +45,7 @@ export function PanelShell({ id, closeHref, fullHref, title, children }: { id: s
   return (
     <>
       <div className="fixed inset-0 z-30 bg-black/25 xl:hidden" onClick={close} aria-hidden />
-      <aside ref={ref} tabIndex={-1} role="dialog" aria-label={`Chi tiết khách hàng ${title}`} data-testid="account-panel-shell"
+      <aside ref={ref} tabIndex={-1} role="dialog" aria-label={`Chi tiết ${kind === "contact" ? "liên hệ" : "khách hàng"} ${title}`} data-testid={`${kind}-panel-shell`}
         style={w ? { width: `min(${w}px, 100vw)` } : undefined}
         className={cn("fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l bg-background shadow-[var(--shadow-pop)] outline-none sm:w-[min(640px,100vw)]")}>
         <div role="separator" aria-orientation="vertical" aria-label="Kéo để đổi độ rộng" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
@@ -55,7 +57,7 @@ export function PanelShell({ id, closeHref, fullHref, title, children }: { id: s
           <Link href={fullHref} aria-label="Mở thành trang chi tiết toàn màn hình" className="grid size-8 place-items-center rounded-lg hover:bg-muted" data-testid="panel-full"><Expand className="size-4" aria-hidden /></Link>
           <button type="button" onClick={close} aria-label="Đóng (Esc)" className="grid size-8 place-items-center rounded-lg hover:bg-muted" data-testid="panel-close"><X className="size-4" aria-hidden /></button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto" data-testid="account-panel">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto" data-testid={`${kind}-panel`}>{children}</div>
       </aside>
     </>
   );

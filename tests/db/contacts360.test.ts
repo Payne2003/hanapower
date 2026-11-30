@@ -329,7 +329,7 @@ describe("Tương tác, hỗ trợ, tệp", () => {
       const row = (await q("select code, due_at, created_at, account_id from public.support_tickets where id = $1", [t]))[0]!;
       expect(row.code).toMatch(/^TK\d+$/);
       expect(row.account_id).toBe(A1); // lấy từ công ty của liên hệ
-      expect(Math.round((new Date(row.due_at).getTime() - new Date(row.created_at).getTime()) / 3600000)).toBe(4);
+      expect(Math.round((new Date(row.due_at as string).getTime() - new Date(row.created_at as string).getTime()) / 3600000)).toBe(4);
       await expectError(q("select save_ticket($1, $2::jsonb)", [t, JSON.stringify({ satisfaction: 5 })]), "Chỉ đánh giá mức hài lòng khi yêu cầu đã xử lý xong");
       await expectError(q("select save_ticket($1, $2::jsonb)", [t, JSON.stringify({ status: "resolved" })]), "Nhập kết quả xử lý");
       await q("select save_ticket($1, $2::jsonb)", [t, JSON.stringify({ status: "in_progress" })]);
@@ -412,10 +412,10 @@ describe("Phát hiện trùng, gộp và khôi phục", () => {
       expect((await list(q, { view: "duplicate" })).total).toBeGreaterThanOrEqual(5);
       expect(((await q("select contact_duplicates(null, $1::jsonb) j", [JSON.stringify({ first_name: "Ha", last_name: "Nguyen Thu", emails: ["x@y.vn"] })]))[0]!.j as J[]).length).toBeGreaterThanOrEqual(3);
       await q("select dismiss_contact_dup($1, $2, 'not_duplicate', 'Hai người khác nhau')", [d, f]);
-      expect(pair((await q("select contact_dup_list() j"))[0]!.j.pairs ? d : d, f)).toBeDefined(); // (kiểm tra hàm không lỗi)
+      expect(pair(d, f)).toBeDefined(); // (kiểm tra hàm không lỗi)
       const after = (await q("select contact_dup_list() j"))[0]!.j as J;
       expect((after.pairs as J[]).some((p) => [p.a.id, p.b.id].sort().join() === [d, f].sort().join())).toBe(false);
-      expect(((await q("select contact_dup_list('strong') j"))[0]!.j.pairs as J[]).every((p) => p.level === "strong")).toBe(true);
+      expect((((await q("select contact_dup_list('strong') j"))[0]!.j as J).pairs as J[]).every((p) => p.level === "strong")).toBe(true);
     });
   });
 
@@ -459,7 +459,7 @@ describe("Phát hiện trùng, gộp và khôi phục", () => {
       expect(kept.job_title).toBe("Trưởng phòng"); // chọn giá trị của hồ sơ bị gộp
       expect(kept.department).toBe("Marketing");
       expect((await q("select emails, phones, note, is_decision_maker from public.contacts where id = $1", [keep]))[0]).toMatchObject({ emails: ["kien@a.vn", "kien@b.vn"], note: "Ghi chú của bản trùng", is_decision_maker: true });
-      expect((await q("select phones from public.contacts where id = $1", [keep]))[0]!.phones.sort()).toEqual(["0911000111", "0911000222"]);
+      expect(((await q("select phones from public.contacts where id = $1", [keep]))[0]!.phones as string[]).sort()).toEqual(["0911000111", "0911000222"]);
       expect(kept.activity_count).toBe(2);
       expect((await q("select contact_id from public.opportunities where id = $1", [o2]))[0]!.contact_id).toBe(keep);
       expect((await q("select related_id from public.tasks where id = $1", [task]))[0]!.related_id).toBe(keep);
