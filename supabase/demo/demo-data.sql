@@ -745,6 +745,38 @@ begin
   from generate_series(2, 13) as gs(kk) join public.quotes q on q.id = pg_temp.did(10, gs.kk) where q.status in ('pending_approval', 'approved', 'sent', 'accepted') on conflict (id) do nothing;
   update public.quotes set submitted_at = now() - interval '3 days', approved_at = case when status <> 'pending_approval' then now() - interval '2 days' end where id::text like 'dede%' and status in ('pending_approval', 'approved', 'sent', 'accepted') and submitted_at is null;
 
+  -- ---------------- Hợp đồng 360: lịch thanh toán, phê duyệt, chữ ký, nghĩa vụ, nghiệm thu, phụ lục, mẫu & điều khoản -----------------
+  update public.contracts c set legal_stage = case c.status when 'active' then 'effective' when 'expired' then 'effective' else 'pending_signature' end, legal_reviewed_at = now() - interval '40 days', legal_reviewed_by = usr[1],
+    customer_address = coalesce(c.customer_address, 'Tầng 5, 12 Nguyễn Huệ, Quận 1, TP.HCM'), customer_rep_name = coalesce(c.customer_rep_name, 'Đại diện khách hàng'), activated_at = case when c.status in ('active', 'expired') then now() - interval '60 days' end
+  where c.id::text like 'dede%';
+  insert into public.contract_payment_lines (id, org_id, contract_id, position, label, percent, amount, trigger, due_date, status, paid_on, paid_amount)
+  select pg_temp.did(84, k.kk * 10 + r.rr), v_org, c.id, r.rr, (array['Đặt cọc khi ký hợp đồng', 'Thanh toán sau nghiệm thu'])[r.rr], 50,
+    case when r.rr = 1 then round(c.initial_value / 2, 2) else c.initial_value - round(c.initial_value / 2, 2) end, (array['on_signing', 'after_acceptance'])[r.rr], v_today - 30 + r.rr * 40,
+    case when r.rr = 1 and c.status in ('active', 'expired') then 'paid' else 'planned' end, case when r.rr = 1 and c.status in ('active', 'expired') then v_today - 55 end,
+    case when r.rr = 1 and c.status in ('active', 'expired') then round(c.initial_value / 2, 2) else 0 end
+  from generate_series(1, 5) as k(kk) join public.contracts c on c.id = pg_temp.did(11, k.kk) cross join generate_series(1, 2) as r(rr) on conflict (id) do nothing;
+  insert into public.contract_approvals (id, org_id, contract_id, level, step, perm, label, status, reasons, fingerprint, requested_by, requested_at, decided_by, decided_at, comment)
+  select pg_temp.did(85, k.kk * 10 + r.rr), v_org, c.id, r.rr, (array['business', 'production', 'legal'])[r.rr], (array['contracts.approve', 'orders.manage', 'contracts.legal'])[r.rr], (array['Kinh doanh', 'Quản lý sản xuất', 'Pháp chế'])[r.rr],
+    'approved', array['Bắt buộc theo quy trình'], app.contract_fingerprint(c.id), usr[2], now() - interval '75 days', usr[1], now() - ((70 - r.rr) || ' days')::interval, 'Đồng ý'
+  from generate_series(1, 5) as k(kk) join public.contracts c on c.id = pg_temp.did(11, k.kk) cross join generate_series(1, 3) as r(rr) where c.status in ('active', 'expired') on conflict (id) do nothing;
+  insert into public.contract_signatures (id, org_id, contract_id, party, signer_name, signer_title, signed_on, method, status, recorded_by, note)
+  select pg_temp.did(86, k.kk * 10 + r.rr), v_org, c.id, (array['customer', 'company'])[r.rr], (array[coalesce(c.customer_rep_name, 'Đại diện khách hàng'), 'Đại diện công ty'])[r.rr], 'Giám đốc', v_today - 70, 'wet', 'recorded', usr[1], 'Dữ liệu demo — chưa đính kèm bản scan'
+  from generate_series(1, 5) as k(kk) join public.contracts c on c.id = pg_temp.did(11, k.kk) cross join generate_series(1, 2) as r(rr) where c.status in ('active', 'expired') on conflict (id) do nothing;
+  insert into public.contract_obligations (id, org_id, contract_id, party, owner_id, kind, title, due_date, priority, status)
+  select pg_temp.did(87, k.kk * 10 + r.rr), v_org, c.id, (array['customer', 'company', 'company'])[r.rr], usr[1 + r.rr % 3], (array['brief', 'production', 'delivery'])[r.rr], (array['Khách gửi brief và tài liệu gốc', 'Hoàn thành bản dựng đầu tiên', 'Bàn giao sản phẩm cuối'])[r.rr],
+    v_today - 20 + r.rr * 25 + k.kk, (array['normal', 'high', 'normal'])[r.rr], case when r.rr = 1 then 'done' else 'open' end
+  from generate_series(1, 5) as k(kk) join public.contracts c on c.id = pg_temp.did(11, k.kk) cross join generate_series(1, 3) as r(rr) where c.status in ('active', 'expired') on conflict (id) do nothing;
+  insert into public.contract_acceptances (id, org_id, contract_id, scope, subject, quantity, value, status, accepted_on, confirmed_by_name, recorded_by, note)
+  select pg_temp.did(88, k.kk), v_org, c.id, 'stage', 'Nghiệm thu đợt 1 (demo)', 0, round(c.current_value / 4, 2), 'accepted', v_today - 20, coalesce(c.customer_rep_name, 'Đại diện khách hàng'), usr[1], 'Biên bản demo'
+  from generate_series(1, 5) as k(kk) join public.contracts c on c.id = pg_temp.did(11, k.kk) where c.status in ('active', 'expired') and k.kk <> 3 on conflict (id) do nothing;
+  insert into public.contract_amendments (id, org_id, contract_id, no, kind, title, description, delta_value, status, requested_by, effective_date, effective_at, signed_on, signed_by_name)
+  select pg_temp.did(89, 1), v_org, c.id, 1, 'price', 'Bổ sung gói video ngắn (demo)', 'Phụ lục điều chỉnh giá theo phạm vi bổ sung', 5000000, 'draft', usr[2], null, null, null, null
+  from public.contracts c where c.id = pg_temp.did(11, 1) on conflict (id) do nothing;
+  insert into public.contract_templates (id, org_id, kind, name, body, version, status, approved_by, approved_at, created_by) values
+    (pg_temp.did(90, 1), v_org, 'video_production', 'Mẫu hợp đồng sản xuất video (demo)', 'Điều khoản chung về phạm vi, nghiệm thu, bản quyền và thanh toán.', 1, 'approved', usr[1], now() - interval '30 days', usr[1]) on conflict (id) do nothing;
+  insert into public.contract_clauses (id, org_id, code, title, body, version, status, approved_by, approved_at, created_by) values
+    (pg_temp.did(91, 1), v_org, 'BQ-01', 'Bản quyền sản phẩm (demo)', 'Bản quyền thuộc bên A sau khi thanh toán đủ giá trị hợp đồng.', 1, 'approved', usr[1], now() - interval '30 days', usr[1]) on conflict (id) do nothing;
+
   -- ---------------- Cơ hội 360: Deal Room, đối thủ, checklist, phê duyệt, chi phí, dự báo, chỉ tiêu, hoa hồng -----------------
   insert into public.opportunity_settings (org_id, updated_by) values (v_org, usr[1]) on conflict (org_id) do nothing;
   insert into public.opportunity_members (id, org_id, opportunity_id, user_id, role, responsibility)

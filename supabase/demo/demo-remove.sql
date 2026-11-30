@@ -30,6 +30,8 @@ begin
   delete from public.sales_targets where id::text like 'dede%';
   delete from public.commission_rules where id::text like 'dede%';
   delete from public.opportunity_settings where updated_by::text like 'dede%';
+  delete from public.contract_templates where id::text like 'dede%';
+  delete from public.contract_clauses where id::text like 'dede%';
   delete from public.sales_settings where updated_by::text like 'dede%';
   delete from public.opportunities where id::text like 'dede%';             -- kéo theo dòng sản phẩm
   delete from public.sales_pipelines sp where sp.org_id = v_org and sp.description = 'Dữ liệu demo' and not exists (select 1 from public.opportunities o where o.pipeline_id = sp.id);   -- kéo theo giai đoạn
