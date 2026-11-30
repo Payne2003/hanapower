@@ -62,7 +62,7 @@ test("cơ hội → báo giá → hợp đồng → kích hoạt → dự án", 
   await p.goto("/co-hoi");
   await p.getByRole("link", { name: /Kênh YouTube du lịch Mặt Trời/ }).click();
   await expect(p.getByRole("heading", { name: "Kênh YouTube du lịch Mặt Trời" })).toBeVisible();
-  await p.getByRole("button", { name: "Tạo báo giá từ các dòng trên" }).click();
+  await p.getByTestId("act-quote").click();
   await expect(p).toHaveURL(/\/bao-gia\//);
   await expect(p.getByText("Nháp").first()).toBeVisible();
   await p.getByRole("button", { name: "Gửi duyệt" }).click();
@@ -352,22 +352,26 @@ test("Phòng ban chứa nhân viên: xem cơ cấu, thêm / đặt quản lý / 
   await expect(l.getByRole("button", { name: "Thêm vào phòng" })).toHaveCount(0);
 });
 
-test("Kanban cơ hội và lead: chuyển cột lưu lại; cột 'Thắng' tự động nên không chuyển tay", async ({ browser }) => {
+test("Kanban cơ hội và lead: chuyển cột lưu lại; thiếu điều kiện thì thẻ trở về kèm lý do; Thắng / Thua không kéo tay", async ({ browser }) => {
   const l = await login(browser, "leader@hanamedia.local");
-  await l.goto("/co-hoi");
-  await l.getByText("Thêm cơ hội").click();
+  await l.goto("/co-hoi?tao=1");
   await l.getByLabel("Tên cơ hội *").fill("Cơ hội Kanban E2E");
   await l.getByLabel("Khách hàng *").selectOption({ index: 1 });
-  await l.getByRole("button", { name: "Thêm mới" }).click();
+  await l.getByRole("button", { name: "Tạo cơ hội" }).click();
   await expect(l.getByRole("heading", { name: "Cơ hội Kanban E2E" })).toBeVisible();
-  await l.goto("/co-hoi?view=kanban");
-  const col = (v: string) => l.locator(`[data-column="${v}"]`);
-  await expect(col("needs_analysis")).toContainText("Cơ hội Kanban E2E");
-  await l.getByLabel("Chuyển Cơ hội Kanban E2E đến").selectOption({ label: "Trình bày giải pháp" });
-  await expect(col("presentation")).toContainText("Cơ hội Kanban E2E");
+  await l.goto("/co-hoi?bd=kanban");
+  const col = (name: string) => l.locator("[data-column]").filter({ has: l.getByRole("heading", { name }) });
+  await expect(col("Cơ hội mới")).toContainText("Cơ hội Kanban E2E");
+  // chưa có người liên hệ → backend từ chối, thẻ trở về cột cũ và hiện lý do
+  await l.getByLabel("Chuyển Cơ hội Kanban E2E đến").selectOption({ label: "Xác định đủ điều kiện" });
+  await expect(l.getByTestId("board-error")).toContainText("liên hệ");
+  await expect(col("Cơ hội mới")).toContainText("Cơ hội Kanban E2E");
+  // giai đoạn không có điều kiện: chuyển được và lưu lại sau khi tải lại trang
+  await l.getByLabel("Chuyển Cơ hội Kanban E2E đến").selectOption({ label: "Tạm hoãn" });
+  await expect(col("Tạm hoãn")).toContainText("Cơ hội Kanban E2E");
   await l.reload();
-  await expect(col("presentation")).toContainText("Cơ hội Kanban E2E");
-  expect(await l.getByLabel("Chuyển Cơ hội Kanban E2E đến").locator("option", { hasText: "Thắng" }).evaluate((o) => (o as HTMLOptionElement).disabled)).toBe(true);
+  await expect(col("Tạm hoãn")).toContainText("Cơ hội Kanban E2E");
+  for (const n of ["Đã thắng", "Đã thua"]) expect(await l.getByLabel("Chuyển Cơ hội Kanban E2E đến").locator("option", { hasText: n }).evaluate((o) => (o as HTMLOptionElement).disabled)).toBe(true);
 
   await l.goto("/lead?view=kanban");
   await expect(l.locator('[data-column="new"]')).toContainText("Lan Phạm");

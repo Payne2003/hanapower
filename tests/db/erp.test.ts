@@ -123,7 +123,7 @@ describe("CRM: lead → cơ hội → báo giá → hợp đồng → đơn hàn
       await as(U.truongnhom);
       await expectError(q("select set_opportunity_stage($1, 'lost')", [ID.opp2]), "lý do");
       await q("select set_opportunity_stage($1, 'presentation')", [ID.opp2]);
-      expect((await one<{ win_probability: string }>(q, "select win_probability from opportunities where id = $1", [ID.opp2])).win_probability).toBe("40.00");
+      expect((await one<{ win_probability: string }>(q, "select win_probability from opportunities where id = $1", [ID.opp2])).win_probability).toBe("50.00"); // xác suất mặc định của giai đoạn "Trình bày giải pháp" (Pipeline 360)
       await as(U.hieu);
       await expectError(q("select set_opportunity_stage($1, 'presentation')", [ID.opp2]), "quyền");
     });
@@ -539,7 +539,7 @@ describe("Ghi chú, lịch sử hoạt động và đổi trạng thái lead", (
       expect(new Set(t.map((x) => x.kind))).toEqual(new Set(["note", "audit", "task"]));
       const a = t.find((x) => x.kind === "audit")!;
       expect(a.title).toBe("opportunity.stage");
-      expect(a.detail).toMatchObject({ from: "negotiation", to: "presentation" });
+      expect(a.detail).toMatchObject({ from: "Thương lượng", to: "Trình bày giải pháp" });
       await as(U.ctv);
       expect(await q("select * from record_timeline('opportunity', $1)", [ID.opp2])).toHaveLength(0);
     });

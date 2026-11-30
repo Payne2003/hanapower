@@ -281,13 +281,14 @@ export function AssignForm({ contact, owner, people }: { contact: string; owner:
 
 type Up = { name: string; pct: number; state: "up" | "ok" | "err"; msg?: string };
 /** Tải nhiều tệp (kéo-thả hoặc chọn), có tiến độ từng tệp. Máy chủ kiểm tra phần mở rộng, chữ ký tệp, kích thước và quyền. */
-export function FileUploader({ entity, type = "contact", kind: defaultKind = "other", kinds }: { entity: string; type?: "contact" | "account"; kind?: string; kinds?: string[] }) {
+export function FileUploader({ entity, type = "contact", kind: defaultKind = "other", kinds, labels, endpoint = "/lien-he/tep/tai-len" }: { entity: string; type?: "contact" | "account" | "opportunity"; kind?: string; kinds?: string[]; labels?: Record<string, string>; endpoint?: string }) {
   const router = useRouter();
   const [items, setItems] = useState<Up[]>([]);
   const [kind, setKind] = useState(defaultKind);
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const opts = kinds ?? Object.keys(FILE_KIND).filter((k) => k !== "avatar");
+  const L = labels ?? FILE_KIND;
+  const opts = kinds ?? Object.keys(L).filter((k) => k !== "avatar");
   const upload = (files: File[]) => {
     const base = items.length;
     setItems((l) => [...l, ...files.map((f): Up => ({ name: f.name, pct: 0, state: "up" }))]);
@@ -296,7 +297,7 @@ export function FileUploader({ entity, type = "contact", kind: defaultKind = "ot
       const idx = base + i;
       const fd = new FormData(); fd.set("entity", entity); fd.set("type", type); fd.set("kind", kind); fd.set("file", f);
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/lien-he/tep/tai-len");
+      xhr.open("POST", endpoint);
       xhr.upload.onprogress = (e) => { if (e.lengthComputable) setItems((l) => l.map((x, n) => (n === idx ? { ...x, pct: Math.round((e.loaded / e.total) * 100) } : x))); };
       xhr.onload = () => {
         let r: { ok?: boolean; error?: string } = {};
@@ -312,7 +313,7 @@ export function FileUploader({ entity, type = "contact", kind: defaultKind = "ot
     <div className="flex flex-col gap-3" data-testid="file-uploader">
       <div className="flex flex-wrap items-center gap-2">
         <label className="text-sm text-muted-foreground" htmlFor="up-kind">Phân loại</label>
-        <Select id="up-kind" value={kind} onChange={(e) => setKind(e.target.value)} className="w-56">{opts.map((k) => <option key={k} value={k}>{FILE_KIND[k]}</option>)}</Select>
+        <Select id="up-kind" value={kind} onChange={(e) => setKind(e.target.value)} className="w-56">{opts.map((k) => <option key={k} value={k}>{L[k]}</option>)}</Select>
       </div>
       <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); const f = [...e.dataTransfer.files]; if (f.length) upload(f); }}
         className={`flex flex-col items-center gap-2 rounded-xl border-2 border-dashed p-6 text-center text-sm ${over ? "border-primary bg-primary-soft" : "border-input bg-muted/30"}`} data-testid="dropzone">
