@@ -27,6 +27,16 @@ begin
   delete from public.quotes where id::text like 'dede%';                    -- kéo theo dòng báo giá
   delete from public.opportunities where id::text like 'dede%';             -- kéo theo dòng sản phẩm
   delete from public.leads where id::text like 'dede%';
+  delete from public.crm_files where id::text like 'dede%';                 -- kéo theo nội dung tệp
+  delete from public.support_tickets where id::text like 'dede%';
+  delete from public.opportunity_contact_history where opportunity_id::text like 'dede%';
+  delete from public.import_runs where detail ->> 'demo' = 'true';
+  delete from public.automation_runs where dedup_key like 'demo-%';
+  delete from public.automation_rules where updated_by::text like 'dede%';
+  delete from public.contact_score_settings where updated_by::text like 'dede%';
+  delete from public.automation_state where org_id = v_org;
+  delete from public.audit_logs where entity_type = 'contact' and entity_id::text like 'dede%';
+  delete from public.contact_labels where id::text like 'dede%';
   delete from public.contacts where id::text like 'dede%';
   delete from public.audit_logs where entity_type = 'account' and entity_id::text like 'dede%';   -- nhật ký tạo / sửa khách hàng demo
   delete from public.account_score_settings where updated_by::text like 'dede%';
