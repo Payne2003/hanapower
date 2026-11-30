@@ -26,7 +26,6 @@ const mine = `select id from public.opportunities where name like 'E2E360%' or n
 
 test.describe.configure({ mode: "serial" });
 let oppId = "";
-let injId = "";
 
 test.afterAll(async () => {
   await sql(`delete from public.tasks where related_type = 'opportunity' and related_id in (${mine})`);
@@ -158,7 +157,6 @@ test("xuất CSV chống formula injection và ghi nhật ký; cấu hình lưu 
   await l.getByLabel("Khách hàng *").selectOption({ index: 1 });
   await l.getByRole("button", { name: "Tạo cơ hội" }).click();
   await expect(l).toHaveURL(/\/co-hoi\/[0-9a-f-]{36}$/);
-  injId = l.url().match(/co-hoi\/([0-9a-f-]{36})/)![1]!;
   const res = await l.request.get("/co-hoi/xuat?q=E2E360%20inject");
   expect(res.status()).toBe(200);
   expect(res.headers()["content-type"]).toContain("csv");

@@ -199,6 +199,11 @@ begin
   end loop;
 
   -- ---------------- Cơ hội, báo giá, hợp đồng, đơn hàng -----------------
+  -- quy trình bán hàng mặc định (nếu doanh nghiệp chưa có): đánh dấu để gỡ demo trả về đúng trạng thái ban đầu
+  if not exists (select 1 from public.sales_pipelines where org_id = v_org) then
+    perform app.ensure_pipeline(v_org);
+    update public.sales_pipelines set description = 'Dữ liệu demo' where org_id = v_org;
+  end if;
   for i in 1..14 loop
     o_id := pg_temp.did(9, i); o_stage := o_stages[i]; o_acc := 1 + (i - 1) % 12;
     insert into public.opportunities (id, org_id, name, account_id, contact_id, price_book_id, stage, win_probability, forecast, expected_close_date, lost_reason, needs, owner_id)
