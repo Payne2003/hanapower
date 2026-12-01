@@ -83,13 +83,15 @@ describe("Đầu việc video tự đồng bộ", () => {
 });
 
 describe("Không bỏ qua quy trình bằng thao tác công việc", () => {
-  it("đầu việc video không đổi trạng thái / sửa / xóa trực tiếp, kể cả Leader và quản trị", async () => {
+  it("đầu việc video không đổi trạng thái / sửa trực tiếp; chỉ quản lý sản xuất được xóa", async () => {
     await scenario(async (q, as) => {
       await as(U.leader);
       const t = (await vt(q, V(2), "edit"))!;
       await expectError(q("select set_task_status($1, 'completed')", [t.id]), "bước sản xuất");
       await expectError(q("select save_task($1, 'đổi tên', 'to_do', 'normal', null, null, null, null, null, '{}')", [t.id]), "Đầu việc của video");
-      await expectError(q("select delete_task($1)", [t.id]), "không xóa được");
+      await as(U.duy);
+      await expectError(q("select delete_task($1)", [t.id]), "Chỉ quản lý sản xuất"); // chỉ quản lý sản xuất được xóa đầu việc video
+      await as(U.leader);
       await expectError(q("select set_task_assignees($1, $2)", [t.id, [U.tien]]), "trang Video");
       await as(U.duy); // Editor được giao cũng không tự đóng việc
       await expectError(q("select set_task_status($1, 'completed')", [t.id]), "bước sản xuất");
