@@ -219,3 +219,6 @@ Xem `docs/co-hoi-360.md` (chức năng, bảng quyền, schema trước / sau, E
 ## Báo giá · Hợp đồng · Đơn hàng · Báo cáo bán hàng → Enterprise Sales 360 (2026-12-01)
 
 Xem `docs/ban-hang-360.md` (chức năng, ma trận quyền, schema, state machine, công thức KPI, kiểm thử, rollback) và `docs/ban-hang-360-audit.md`. Đã làm: nền tảng dùng chung (Metric Registry, cấu hình, tệp, lưới), Quotation 360 & CPQ, Contract 360 & CLM, Order 360, Sales Intelligence + trình tạo báo cáo. **Chưa làm** (nêu rõ ở mục 5): automation engine dùng chung, đo hiệu năng, E2E 25 bước liền mạch, ảnh chụp màn hình.
+
+## HANA Connect (Trò chuyện doanh nghiệp) — giai đoạn nền tảng
+Xem `docs/hana-connect.md` và `docs/hana-connect-audit.md`. Đã có: nhắn trực tiếp/nhóm/kênh, thread, reaction, ghim, lưu, tạo công việc từ tin, tìm kiếm có kiểm quyền, chưa đọc theo con trỏ, gửi lại không trùng. Chưa có (nêu rõ, không giả lập): gọi/họp, AI, tệp đính kèm, thăm dò ý kiến, hiện diện/đang gõ, màn hình quản trị, Realtime phía trình duyệt, kiểm thử tải.

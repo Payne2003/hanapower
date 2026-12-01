@@ -9,9 +9,10 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createSupabaseServerClient();
   // Chạy song song: ngữ cảnh người dùng và số thông báo chưa đọc
-  const [ctx, { count: unread }] = await Promise.all([
+  const [ctx, { count: unread }, { data: chatUnread }] = await Promise.all([
     requireContext(),
     supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+    supabase.rpc("chat_unread_total"),
   ]);
 
   const crm = can(ctx, "crm.view");
@@ -48,7 +49,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     hr.push({ href: "/phong-ban", label: "Phòng ban", icon: "department" }, { href: "/chuc-vu", label: "Chức vụ", icon: "position" });
     groups.push({ label: "Nhân sự", items: hr });
     groups.push({ label: "Hệ thống", items: [
-      { href: "/thong-bao", label: "Thông báo", icon: "bell", badge: unread ?? undefined }, { href: "/tro-chuyen", label: "Trò chuyện", icon: "chat" },
+      { href: "/thong-bao", label: "Thông báo", icon: "bell", badge: unread ?? undefined }, { href: "/tro-chuyen", label: "Trò chuyện", icon: "chat", badge: chatUnread ? Number(chatUnread) : undefined },
       { href: "/cai-dat", label: "Cài đặt", icon: "settings" },
     ] });
   }
