@@ -8,7 +8,7 @@ async function openDirect(a: Page, who: string) {
   await a.goto("/tro-chuyen");
   await a.getByRole("button", { name: "Cuộc trò chuyện mới" }).click();
   await a.getByLabel("Tìm người").fill(who);
-  await a.getByRole("button", { name: new RegExp(who) }).first().click();
+  await a.getByRole("dialog").getByRole("button", { name: new RegExp(who) }).first().click();
   await a.getByRole("button", { name: "Mở cuộc trò chuyện" }).click();
   await expect(a.getByLabel("Soạn tin nhắn")).toBeVisible();
 }
