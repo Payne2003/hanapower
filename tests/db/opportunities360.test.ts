@@ -376,7 +376,8 @@ describe("Dự báo, chỉ tiêu, snapshot", () => {
         return id;
       };
       const month = (await q("select to_char(current_date, 'YYYY-MM-15') d"))[0]!.d as string;
-      const base0 = Number((((await q("select forecast_view('month', null, 'none') j"))[0]!.j as J).rows as J[])[0]?.closed ?? 0); // Closed Won có sẵn trong tháng
+      const b = (((await q("select forecast_view('month', null, 'none') j"))[0]!.j as J).rows as J[])[0] ?? {}; // dữ liệu mẫu có sẵn trong tháng (phụ thuộc ngày chạy)
+      const base0 = Number(b.closed ?? 0), baseC = Number(b.commit ?? 0), baseB = Number(b.best_case ?? 0);
       await mk("FC commit", 10000000, "commit", 90, month);
       await mk("FC best", 20000000, "best_case", 50, month);
       await mk("FC pipe", 40000000, "pipeline", 10, month);
@@ -384,12 +385,12 @@ describe("Dự báo, chỉ tiêu, snapshot", () => {
       await makeWon(q, "FC won", 7000000, { expected_close_date: month });
       const f = (await q("select forecast_view('month', null, 'none') j"))[0]!.j as J;
       const row = (f.rows as J[])[0]!;
-      expect(Number(row.commit)).toBe(10000000);
-      expect(Number(row.best_case)).toBe(20000000);
+      expect(Number(row.commit)).toBe(baseC + 10000000);
+      expect(Number(row.best_case)).toBe(baseB + 20000000);
       expect(Number(row.pipeline)).toBeGreaterThanOrEqual(40000000);
       expect(Number(row.closed)).toBe(base0 + 7000000);
       expect(Number(row.conservative)).toBe(Number(row.closed) + Number(row.commit));
-      expect(Number(row.commit)).toBe(10000000);
+      expect(Number(row.commit)).toBe(baseC + 10000000);
       expect(Number(row.base)).toBeCloseTo(Number(row.closed) + Number(row.weighted), 2);
       expect(Number(row.conservative)).toBeLessThanOrEqual(Number(row.base) + Number(row.pipeline));
       expect(Number(row.optimistic)).toBeGreaterThanOrEqual(Number(row.base));

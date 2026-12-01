@@ -12,10 +12,10 @@ quyền kiểm ở CSDL (RLS + RPC `security definer`), giao diện chỉ ẩn /
 | Nền tảng dùng chung (Metric Registry, cấu hình bán hàng, quyền, tệp, lưới dữ liệu, view đã lưu) | Xong | migration `…001010`–`…001016` |
 | **Báo giá — Quotation 360 & CPQ** | Xong (có kiểm thử) | mục 1 |
 | **Hợp đồng — Contract 360 & CLM** | Xong (có kiểm thử) | mục 2 |
-| Đơn hàng — Order Management 360 | Chưa làm | — |
+| **Đơn hàng — Order Management 360** | Xong (có kiểm thử) | mục 3 |
 | Tích hợp Finance / đối soát | Đã có đối soát hợp đồng ↔ lịch thanh toán ↔ mốc ↔ thu tiền (chỉ đọc) | mục 2.7 |
-| Báo cáo bán hàng — Sales Intelligence Center | Chưa làm | — |
-| Automation engine, bảo mật / hiệu năng, E2E 25 bước | Chưa làm | — |
+| **Báo cáo bán hàng — Sales Intelligence Center** | Xong phần phân tích + trình tạo báo cáo (có kiểm thử) | mục 4 |
+| Automation engine dùng chung, đo hiệu năng trước / sau, E2E 25 bước liền mạch, ảnh chụp màn hình 4 phân hệ | **Chưa làm** (xem mục 5) | — |
 
 ---
 
@@ -106,3 +106,42 @@ Migration chỉ **thêm** (cột / bảng / enum / hàm); dữ liệu cũ giữ 
 - “Kích hoạt nghiêm ngặt” mặc định **tắt** để giữ tương thích dữ liệu / luồng cũ — quản trị bật ở Cấu hình hợp đồng.
 - Mẫu hợp đồng là văn bản điều khoản do pháp chế nhập; chưa có trình soạn văn bản có định dạng / đối chiếu phiên bản từng điều khoản.
 - Công việc không có phụ thuộc; không có gửi nhắc ra ngoài ứng dụng (chỉ thông báo trong ứng dụng).
+
+
+---
+
+## 3. Đơn hàng (Order Management 360)
+
+Migration `…001030_order_360` (cấu trúc), `…001031_order_360_read` (đọc / KPI / chi tiết / tải công việc), `…001032_order_360_write` (ghi). Giao diện `/don-hang`, `src/components/orders/*`. Kiểm thử: `tests/db/orders360.test.ts` (11), `tests/e2e/orders360.spec.ts` (9).
+
+- **Phân bổ từ hợp đồng**: `create_order_from_contract` chọn dòng + số lượng; tổng phân bổ các đơn **không vượt** số lượng cam kết (trigger khóa dòng hợp đồng, chặn cả khi hai người cùng tạo); **idempotent** theo khóa yêu cầu (bấm lại không tạo trùng); hủy đơn giải phóng số lượng. `create_order` / `set_order_status` cũ vẫn dùng được (phân bổ toàn bộ phần còn lại).
+- **Trạng thái đơn do hệ thống suy ra từ trạng thái các dòng** (chờ sản xuất → đang sản xuất → QC → chờ khách duyệt → chỉnh sửa → bàn giao từng phần / hoàn tất → nghiệm thu); người dùng chỉ xác nhận / tạm dừng (có lý do) / hủy (có lý do, chặn khi đã bàn giao / nghiệm thu) / hoàn thành.
+- **WBS ↔ công việc**: lập kế hoạch mặc định (idempotent, kèm bảng kiểm QC chuẩn), đầu việc có người phụ trách tạo công việc liên kết; hoàn thành công việc → đầu việc hoàn thành; tiến độ = tỷ trọng đầu việc xong. Không chuyển QC khi còn đầu việc sản xuất; không gửi khách duyệt khi mục QC bắt buộc chưa đạt; QC không đạt quay lại sản xuất.
+- **Video / dự án dùng lại mô-đun hiện có**: tạo video từ dòng (`create_video`) hoặc gắn video có sẵn (mỗi video một dòng); dự án liên kết theo hợp đồng.
+- **Chỉnh sửa**: đếm theo dòng so với số lần cam kết trong hợp đồng; vượt cam kết đánh dấu “phát sinh” (không tự tính thêm tiền — cần phụ lục); xử lý xong phải QC lại.
+- **Bàn giao → nghiệm thu**: bàn giao theo số lượng; nghiệm thu không vượt số đã bàn giao, ghi vào **sổ nghiệm thu chung** `contract_acceptances` (kèm `order_item_id`) nên hợp đồng và đơn hàng thấy cùng một số, không cộng trùng.
+- **Chi phí / lợi nhuận**: chi phí thực tế = chi phí đã duyệt gắn trực tiếp video của đơn; chi phí cấp dự án chưa gắn video **không chia vào đơn** (hiển thị riêng). Thiếu dữ liệu → “Chưa có dữ liệu”.
+- **Nguồn lực**: giờ kế hoạch theo người; tải công việc trải đều ngày làm việc, năng lực chuẩn 8 giờ/ngày (chưa trừ nghỉ phép / ngày lễ).
+- **Kiểu xem**: danh sách (lưới dùng chung), bảng trạng thái (chỉ đọc vì trạng thái do hệ thống suy ra), lịch theo hạn giao, dòng thời gian; trang riêng: Bảng sản xuất, Trung tâm bàn giao, Tải công việc.
+- 19 KPI trong Metric Registry (`order.*`); xuất CSV / Excel có ghi nhật ký; ẩn giá vốn / chi phí / lợi nhuận khi không có `orders.view_cost`.
+- Dữ liệu cũ: mỗi đơn hàng cũ có một dòng “dữ liệu cũ” (không tính vào phân bổ hợp đồng). Kích hoạt hợp đồng **không** tự tạo đơn (tạo đơn là thao tác có chủ đích).
+- Rollback: chỉ thêm bảng / cột / hàm; gỡ bằng `drop table order_deliveries, order_revisions, order_qc_checks, order_resources, order_wbs, order_items cascade` rồi bỏ các cột mới của `orders` (cần sao lưu; nghiệm thu đã ghi vào `contract_acceptances` giữ nguyên).
+
+## 4. Báo cáo bán hàng (Sales Intelligence Center)
+
+Migration `…001040_sales_bi`, `…001041_sales_bi_builder`; giao diện `/bao-cao-ban-hang`; kiểm thử `tests/db/sales-bi.test.ts` (6), `tests/e2e/sales-bi.spec.ts` (7). Báo cáo **chỉ đọc**, không tạo / sửa bút toán.
+
+- **Ba khái niệm tách bạch, không cộng với nhau**: *Doanh số ký* (hợp đồng kích hoạt trong kỳ; phụ lục có hiệu lực tính riêng) · *Giá trị nghiệm thu* (sổ nghiệm thu chung) · *Thực thu* (phiếu thu đã xác nhận ở Finance, cần `sales.view_finance`). Không phải doanh thu kế toán.
+- **Điều hành**: 12 chỉ số có chú giải (Metric Registry domain `sales`), so sánh kỳ trước / cùng kỳ năm trước (cùng số ngày), chuỗi 12 tháng; kỳ tùy chọn ≤ 800 ngày, kỳ sai bị CSDL từ chối.
+- **Phễu cohort + dự báo kịch bản** (tái dùng `opportunity_report`, `forecast_view`): cohort = cơ hội tạo trong kỳ, bước đếm theo lịch sử chuyển giai đoạn; kịch bản Thận trọng / Cơ sở / Lạc quan; snapshot và điều chỉnh có lý do làm ở trang Cơ hội.
+- **Khách hàng** (top, mức tập trung, khách mới / quay lại), **nhân viên** (doanh số, thắng / thua, chu kỳ, pipeline, chỉ tiêu), **sản phẩm** (giá trị, biên lợi nhuận khi có quyền giá vốn), **sản xuất** (đúng hạn, chu kỳ, chỉnh sửa, tồn đọng).
+- **Công nợ** (nhóm tuổi nợ khớp tổng) và **dòng tiền 13 tuần** tách *có căn cứ* (mốc đã nghiệm thu chưa thu) / *theo lịch* (đợt thanh toán chưa nghiệm thu) / *giả định* (cơ hội cam kết × xác suất) — không cộng lẫn.
+- **Trình tạo báo cáo có kiểm soát**: chỉ chọn nguồn (hợp đồng / đơn hàng / báo cáo giá / cơ hội), tối đa 2 chiều, tối đa 6 chỉ số trong **danh sách trắng**; câu lệnh ghép từ biểu thức cố định, giá trị lọc truyền qua tham số (đã kiểm thử chống chèn SQL); chỉ số giá vốn / tài chính bị chặn khi thiếu quyền; chạy và xuất đều ghi nhật ký (`report.run`, `report.export`). Cần `sales.report_builder`.
+- **Không có “AI insights”**: hệ thống chưa có dịch vụ AI nên không sinh nhận định / số liệu nào ngoài dữ liệu; trang nêu rõ điều này.
+
+## 5. Chưa làm (nói rõ, không đánh dấu xong)
+- **Automation engine dùng chung** (trigger / điều kiện / hành động, nhật ký thực thi, thử lại) cho báo giá / hợp đồng / đơn hàng: mới có các tự động riêng đã nêu (nhắc hết hạn hợp đồng ở Trung tâm gia hạn, thông báo khi duyệt / xác nhận); chưa có engine cấu hình được.
+- **Đo hiệu năng trước / sau** và báo cáo tải: chưa thực hiện, chưa tuyên bố ngưỡng nào.
+- **E2E 25 bước liền mạch** từ cơ hội đến thu tiền trong một kịch bản: mới có E2E theo từng phân hệ (báo giá 6, hợp đồng 10, đơn hàng 9, báo cáo 7) + luồng cũ.
+- **Ảnh chụp màn hình** 4 phân hệ và hướng dẫn người dùng chi tiết: chưa chụp.
+- Trình tạo báo cáo chưa lưu cấu hình riêng (chia sẻ bằng URL); chưa có hóa đơn riêng, đa tiền tệ, chi nhánh, combo / bậc số lượng.

@@ -15,7 +15,7 @@ export type FilterDef = { name: string; label: string; type: "select" | "date" |
 export type KpiDef = { code: string; key: string; label: string; kind: "count" | "money" | "pct" | "days" | "hours" | "ratio"; definition: string; formula: string; source: string; period: string; permission: string | null; exclusions: string; link?: string; to?: string };
 export type QuickView = { key: string; label: string };
 export type ListCfg = {
-  module: "quote" | "contract" | "order"; path: string; title: string; unit: string; prefix: string;           // prefix: khóa cấu hình riêng (quote | contract | order)
+  module: "quote" | "contract" | "order" | "report"; path: string; title: string; unit: string; prefix: string;           // prefix: khóa cấu hình riêng (quote | contract | order)
   cols: ColDef[]; defaultCols: string[]; fixedCol: string; filters: FilterDef[]; quick: QuickView[]; sorts: string[]; defaultSort: string; searchHint: string;
   badges: Record<string, Record<string, Tone>>; defaultKpis: string[]; exportPath: string; fileKinds: Record<string, string>; costPerm: string | null;
 };

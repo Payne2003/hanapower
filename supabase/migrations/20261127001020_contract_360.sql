@@ -204,6 +204,7 @@ create or replace function app.trg_contract_defaults() returns trigger language 
 begin
   if auth.uid() is not null then return null; end if;
   update public.contracts c set legal_stage = case when c.status = 'active' then 'effective' when c.status = 'pending' then 'signed' else c.legal_stage end,
+    activated_at = case when c.status in ('active', 'expired', 'completed', 'liquidated', 'suspended', 'disputed', 'terminated') then coalesce(c.activated_at, c.company_signed_date::timestamptz, c.created_at) else c.activated_at end,
     customer_legal_name = coalesce(c.customer_legal_name, a.name), customer_tax_code = coalesce(c.customer_tax_code, a.tax_code), customer_address = coalesce(c.customer_address, a.billing_address), customer_rep_name = coalesce(c.customer_rep_name, a.representative)
   from public.opportunities o join public.accounts a on a.id = o.account_id where o.id = c.opportunity_id and c.id = new.id;
   insert into public.contract_items (org_id, contract_id, position, product_id, description, unit, quantity, unit_price, discount_percent, fee_percent, tax_percent, amount, unit_cost, source_quote_item_id)

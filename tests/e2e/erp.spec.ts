@@ -325,9 +325,10 @@ test("Dashboard có biểu đồ thống kê theo quyền; báo cáo bán hàng 
   }
   await l.getByRole("link", { name: "Báo cáo bán hàng →" }).click();
   await expect(l.getByRole("heading", { name: "Báo cáo bán hàng" })).toBeVisible();
-  await expect(l.getByText("Tỷ lệ thắng")).toBeVisible();
-  await expect(l.getByRole("heading", { name: "Dự báo doanh thu theo tháng dự kiến chốt" })).toBeVisible();
-  await expect(l.getByRole("heading", { name: "Phễu cơ hội" })).toBeVisible();
+  await expect(l.getByTestId("bi-kpi-win_rate")).toBeVisible();
+  await l.getByTestId("bi-tab-pipeline").click();
+  await expect(l.getByTestId("bi-funnel")).toBeVisible();
+  await expect(l.getByTestId("bi-forecast")).toBeVisible();
 
   const h = await login(browser, "hieu@hanamedia.local");
   await expect(h.getByRole("heading", { name: "Biểu đồ thống kê" })).toBeVisible();
