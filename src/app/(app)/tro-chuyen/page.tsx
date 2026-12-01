@@ -1,18 +1,29 @@
 import type { Metadata } from "next";
+import { requireContext, can } from "@/lib/auth";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { EmptyState } from "@/components/ui/alert";
-import { PageHeader } from "@/components/ui/page-header";
 import { MessagesSquare } from "lucide-react";
+import { ChatWorkspace } from "./chat-workspace";
 
 export const metadata: Metadata = { title: "Trò chuyện" };
+export const dynamic = "force-dynamic";
 
-export default function ChatPage() {
+export default async function ChatPage({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
+  const ctx = await requireContext();
+  if (!can(ctx, "chat.use")) {
+    return <EmptyState icon={<MessagesSquare />} title="Bạn chưa được cấp quyền Trò chuyện" description="Liên hệ quản trị viên để được cấp quyền." />;
+  }
+  const sp = await searchParams;
+  const supabase = await createSupabaseServerClient();
+  const [{ data: list }, { data: people }] = await Promise.all([supabase.rpc("chat_list"), supabase.rpc("chat_directory")]);
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-5">
-      <PageHeader title="Trò chuyện" description="Trao đổi theo từng video đã có trong trang chi tiết video." />
-      <EmptyState icon={<MessagesSquare />}
-        title="Chat thời gian thực đang được phát triển"
-        description="Chat 1–1, nhóm riêng và kênh dự án; tin nhắn lưu vào CSDL trước khi báo thành công, Realtime chỉ báo có cập nhật."
-      />
-    </div>
+    <ChatWorkspace
+      me={{ id: ctx.user_id, name: ctx.full_name }}
+      initialList={(list ?? []) as never}
+      people={(people ?? []) as never}
+      canCreateChannel={can(ctx, "chat.create_channel")}
+      canAnnounce={can(ctx, "chat.announce")}
+      initialConv={sp.c ?? null}
+    />
   );
 }
