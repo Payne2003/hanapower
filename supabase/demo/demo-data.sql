@@ -734,6 +734,73 @@ begin
   insert into public.import_runs (id, org_id, kind, file_name, total, inserted, updated, skipped, errors, detail, created_by) values
     (pg_temp.did(71, 1), v_org, 'contacts', 'lien-he-quy-3.xlsx', 40, 32, 3, 3, 2, '{"demo": true}'::jsonb, usr[1]), (pg_temp.did(71, 2), v_org, 'accounts', 'khach-hang-moi.xlsx', 12, 12, 0, 0, 0, '{"demo": true}'::jsonb, usr[1]) on conflict (id) do nothing;
 
+  -- ---------------- Báo giá 360: cấu hình, lịch thanh toán, phê duyệt theo phiên bản -----------------
+  insert into public.sales_settings (org_id, updated_by) values (v_org, usr[1]) on conflict (org_id) do nothing;
+  insert into public.quote_payment_lines (id, org_id, quote_id, position, label, percent, due_rule, due_days)
+  select pg_temp.did(82, gs.kk * 10 + r.rr), v_org, pg_temp.did(10, gs.kk), r.rr, (array['Đặt cọc khi ký hợp đồng', 'Thanh toán sau nghiệm thu'])[r.rr], (array[30, 70])[r.rr], (array['on_signing', 'after_acceptance'])[r.rr], (array[null, 15])[r.rr]
+  from generate_series(2, 13) as gs(kk) cross join generate_series(1, 2) as r(rr) where exists (select 1 from public.quotes where id = pg_temp.did(10, gs.kk)) on conflict (id) do nothing;
+  insert into public.quote_approvals (id, org_id, quote_id, level, perm, label, status, reasons, fingerprint, requested_by, requested_at, decided_by, decided_at, comment)
+  select pg_temp.did(83, gs.kk), v_org, q.id, 1, 'quotes.approve_l1', 'Trưởng nhóm kinh doanh', case when q.status = 'pending_approval' then 'pending' else 'approved' end, array['Bắt buộc theo quy trình'], app.quote_fingerprint(q.id), usr[2],
+    now() - (gs.kk || ' days')::interval, case when q.status <> 'pending_approval' then usr[1] end, case when q.status <> 'pending_approval' then now() - ((gs.kk - 1) || ' days')::interval end, case when q.status <> 'pending_approval' then 'Đồng ý' end
+  from generate_series(2, 13) as gs(kk) join public.quotes q on q.id = pg_temp.did(10, gs.kk) where q.status in ('pending_approval', 'approved', 'sent', 'accepted') on conflict (id) do nothing;
+  update public.quotes set submitted_at = now() - interval '3 days', approved_at = case when status <> 'pending_approval' then now() - interval '2 days' end where id::text like 'dede%' and status in ('pending_approval', 'approved', 'sent', 'accepted') and submitted_at is null;
+
+  -- ---------------- Hợp đồng 360: lịch thanh toán, phê duyệt, chữ ký, nghĩa vụ, nghiệm thu, phụ lục, mẫu & điều khoản -----------------
+  update public.contracts c set legal_stage = case c.status when 'active' then 'effective' when 'expired' then 'effective' else 'pending_signature' end, legal_reviewed_at = now() - interval '40 days', legal_reviewed_by = usr[1],
+    customer_address = coalesce(c.customer_address, 'Tầng 5, 12 Nguyễn Huệ, Quận 1, TP.HCM'), customer_rep_name = coalesce(c.customer_rep_name, 'Đại diện khách hàng'), activated_at = case when c.status in ('active', 'expired') then now() - interval '60 days' end
+  where c.id::text like 'dede%';
+  insert into public.contract_payment_lines (id, org_id, contract_id, position, label, percent, amount, trigger, due_date, status, paid_on, paid_amount)
+  select pg_temp.did(84, k.kk * 10 + r.rr), v_org, c.id, r.rr, (array['Đặt cọc khi ký hợp đồng', 'Thanh toán sau nghiệm thu'])[r.rr], 50,
+    case when r.rr = 1 then round(c.initial_value / 2, 2) else c.initial_value - round(c.initial_value / 2, 2) end, (array['on_signing', 'after_acceptance'])[r.rr], v_today - 30 + r.rr * 40,
+    case when r.rr = 1 and c.status in ('active', 'expired') then 'paid' else 'planned' end, case when r.rr = 1 and c.status in ('active', 'expired') then v_today - 55 end,
+    case when r.rr = 1 and c.status in ('active', 'expired') then round(c.initial_value / 2, 2) else 0 end
+  from generate_series(1, 5) as k(kk) join public.contracts c on c.id = pg_temp.did(11, k.kk) cross join generate_series(1, 2) as r(rr) on conflict (id) do nothing;
+  insert into public.contract_approvals (id, org_id, contract_id, level, step, perm, label, status, reasons, fingerprint, requested_by, requested_at, decided_by, decided_at, comment)
+  select pg_temp.did(85, k.kk * 10 + r.rr), v_org, c.id, r.rr, (array['business', 'production', 'legal'])[r.rr], (array['contracts.approve', 'orders.manage', 'contracts.legal'])[r.rr], (array['Kinh doanh', 'Quản lý sản xuất', 'Pháp chế'])[r.rr],
+    'approved', array['Bắt buộc theo quy trình'], app.contract_fingerprint(c.id), usr[2], now() - interval '75 days', usr[1], now() - ((70 - r.rr) || ' days')::interval, 'Đồng ý'
+  from generate_series(1, 5) as k(kk) join public.contracts c on c.id = pg_temp.did(11, k.kk) cross join generate_series(1, 3) as r(rr) where c.status in ('active', 'expired') on conflict (id) do nothing;
+  insert into public.contract_signatures (id, org_id, contract_id, party, signer_name, signer_title, signed_on, method, status, recorded_by, note)
+  select pg_temp.did(86, k.kk * 10 + r.rr), v_org, c.id, (array['customer', 'company'])[r.rr], (array[coalesce(c.customer_rep_name, 'Đại diện khách hàng'), 'Đại diện công ty'])[r.rr], 'Giám đốc', v_today - 70, 'wet', 'recorded', usr[1], 'Dữ liệu demo — chưa đính kèm bản scan'
+  from generate_series(1, 5) as k(kk) join public.contracts c on c.id = pg_temp.did(11, k.kk) cross join generate_series(1, 2) as r(rr) where c.status in ('active', 'expired') on conflict (id) do nothing;
+  insert into public.contract_obligations (id, org_id, contract_id, party, owner_id, kind, title, due_date, priority, status)
+  select pg_temp.did(87, k.kk * 10 + r.rr), v_org, c.id, (array['customer', 'company', 'company'])[r.rr], usr[1 + r.rr % 3], (array['brief', 'production', 'delivery'])[r.rr], (array['Khách gửi brief và tài liệu gốc', 'Hoàn thành bản dựng đầu tiên', 'Bàn giao sản phẩm cuối'])[r.rr],
+    v_today - 20 + r.rr * 25 + k.kk, (array['normal', 'high', 'normal'])[r.rr], case when r.rr = 1 then 'done' else 'open' end
+  from generate_series(1, 5) as k(kk) join public.contracts c on c.id = pg_temp.did(11, k.kk) cross join generate_series(1, 3) as r(rr) where c.status in ('active', 'expired') on conflict (id) do nothing;
+  insert into public.contract_acceptances (id, org_id, contract_id, scope, subject, quantity, value, status, accepted_on, confirmed_by_name, recorded_by, note)
+  select pg_temp.did(88, k.kk), v_org, c.id, 'stage', 'Nghiệm thu đợt 1 (demo)', 0, round(c.current_value / 4, 2), 'accepted', v_today - 20, coalesce(c.customer_rep_name, 'Đại diện khách hàng'), usr[1], 'Biên bản demo'
+  from generate_series(1, 5) as k(kk) join public.contracts c on c.id = pg_temp.did(11, k.kk) where c.status in ('active', 'expired') and k.kk <> 3 on conflict (id) do nothing;
+  insert into public.contract_amendments (id, org_id, contract_id, no, kind, title, description, delta_value, status, requested_by, effective_date, effective_at, signed_on, signed_by_name)
+  select pg_temp.did(89, 1), v_org, c.id, 1, 'price', 'Bổ sung gói video ngắn (demo)', 'Phụ lục điều chỉnh giá theo phạm vi bổ sung', 5000000, 'draft', usr[2], null, null, null, null
+  from public.contracts c where c.id = pg_temp.did(11, 1) on conflict (id) do nothing;
+  insert into public.contract_templates (id, org_id, kind, name, body, version, status, approved_by, approved_at, created_by) values
+    (pg_temp.did(90, 1), v_org, 'video_production', 'Mẫu hợp đồng sản xuất video (demo)', 'Điều khoản chung về phạm vi, nghiệm thu, bản quyền và thanh toán.', 1, 'approved', usr[1], now() - interval '30 days', usr[1]) on conflict (id) do nothing;
+  insert into public.contract_clauses (id, org_id, code, title, body, version, status, approved_by, approved_at, created_by) values
+    (pg_temp.did(91, 1), v_org, 'BQ-01', 'Bản quyền sản phẩm (demo)', 'Bản quyền thuộc bên A sau khi thanh toán đủ giá trị hợp đồng.', 1, 'approved', usr[1], now() - interval '30 days', usr[1]) on conflict (id) do nothing;
+
+  -- ---------------- Đơn hàng 360: kế hoạch (WBS), nguồn lực, QC, chỉnh sửa, bàn giao -----------------
+  update public.orders set start_date = activated_at::date, due_date = v_today + 10 + (abs(hashtext(code)) % 30), priority = (array['normal', 'high', 'normal'])[1 + abs(hashtext(code)) % 3], production_lead_id = usr[2], confirmed_at = activated_at
+  where id::text like 'dede%' and due_date is null;
+  update public.order_items i set status = (array['in_production', 'planned', 'delivered'])[k.kk], owner_id = usr[2], due_date = o.due_date
+  from generate_series(1, 3) k(kk) join public.orders o on o.id = pg_temp.did(12, k.kk) where i.order_id = o.id;
+  update public.orders set status = 'in_production' where id = pg_temp.did(12, 1); update public.orders set status = 'active' where id = pg_temp.did(12, 2); update public.orders set status = 'delivered', delivered_at = now() - interval '3 days' where id = pg_temp.did(12, 3);
+  insert into public.order_wbs (id, org_id, order_id, order_item_id, position, name, kind, weight, owner_id, planned_start, planned_end, status)
+  select pg_temp.did(92, k.kk * 10 + s.ss), v_org, o.id, i.id, s.ss, (array['Tiếp nhận brief & kịch bản', 'Quay / thu thập tư liệu', 'Dựng & hậu kỳ', 'Duyệt nội bộ & QC', 'Bàn giao cho khách'])[s.ss],
+    (array['preproduction', 'production', 'post', 'qc', 'delivery'])[s.ss], (array[1, 3, 3, 1, 1])[s.ss], usr[2], v_today - 25 + s.ss * 5, v_today - 21 + s.ss * 5,
+    case when k.kk = 3 or s.ss <= k.kk + 1 then 'done' else 'todo' end
+  from generate_series(1, 3) k(kk) join public.orders o on o.id = pg_temp.did(12, k.kk) join public.order_items i on i.order_id = o.id cross join generate_series(1, 5) s(ss) on conflict (id) do nothing;
+  insert into public.order_resources (id, org_id, order_id, user_id, role, planned_hours, start_date, end_date)
+  select pg_temp.did(93, k.kk * 10 + r.rr), v_org, o.id, usr[1 + r.rr], (array['Quản lý sản xuất', 'Dựng phim'])[r.rr], (array[16, 60])[r.rr], v_today - 5, v_today + 20
+  from generate_series(1, 3) k(kk) join public.orders o on o.id = pg_temp.did(12, k.kk) cross join generate_series(1, 2) r(rr) on conflict (id) do nothing;
+  insert into public.order_qc_checks (id, org_id, order_id, order_item_id, label, required, result, checked_by, checked_at)
+  select pg_temp.did(94, k.kk * 10 + q.qq), v_org, o.id, i.id, (array['Hình ảnh / âm thanh đạt chuẩn', 'Đúng brief và kịch bản đã duyệt'])[q.qq], true, case when k.kk = 3 then 'passed' else 'pending' end, case when k.kk = 3 then usr[1] end, case when k.kk = 3 then now() - interval '5 days' end
+  from generate_series(1, 3) k(kk) join public.orders o on o.id = pg_temp.did(12, k.kk) join public.order_items i on i.order_id = o.id cross join generate_series(1, 2) q(qq) on conflict (id) do nothing;
+  insert into public.order_revisions (id, org_id, order_id, order_item_id, seq, requested_on, requested_by_name, content, status, chargeable, resolution, resolved_at)
+  select pg_temp.did(95, 1), v_org, o.id, i.id, 1, v_today - 8, 'Đại diện khách hàng', 'Chỉnh màu và đổi nhạc nền đoạn mở đầu', 'done', false, 'Đã chỉnh theo yêu cầu', now() - interval '6 days'
+  from public.orders o join public.order_items i on i.order_id = o.id where o.id = pg_temp.did(12, 1) on conflict (id) do nothing;
+  insert into public.order_deliveries (id, org_id, order_id, order_item_id, quantity, delivered_on, method, url, note, status, delivered_by)
+  select pg_temp.did(96, 1), v_org, o.id, i.id, i.quantity, v_today - 3, 'link', 'https://example.com/demo-ban-giao', 'Bàn giao bản chính thức (demo)', 'delivered', usr[2]
+  from public.orders o join public.order_items i on i.order_id = o.id where o.id = pg_temp.did(12, 3) on conflict (id) do nothing;
+
   -- ---------------- Cơ hội 360: Deal Room, đối thủ, checklist, phê duyệt, chi phí, dự báo, chỉ tiêu, hoa hồng -----------------
   insert into public.opportunity_settings (org_id, updated_by) values (v_org, usr[1]) on conflict (org_id) do nothing;
   insert into public.opportunity_members (id, org_id, opportunity_id, user_id, role, responsibility)

@@ -14,8 +14,8 @@ const MIN = 420;
  * Thanh Customer 360 bên phải: không tải lại trang; kéo mép trái để đổi kích thước, nút thu gọn / mở rộng, mở thành trang đầy đủ.
  * Esc đóng (ưu tiên đóng cửa sổ con đang mở) và trả tiêu điểm về dòng khách hàng vừa xem. Trên màn hình hẹp là ngăn trượt phủ toàn chiều ngang.
  */
-export function PanelShell({ id, closeHref, fullHref, title, children, kind = "account" }: { id: string; closeHref: string; fullHref: string; title: string; children: React.ReactNode; kind?: "account" | "contact" | "opportunity" }) {
-  const storeKey = kind === "contact" ? KEY_CONTACT : kind === "opportunity" ? KEY_OPP : KEY;
+export function PanelShell({ id, closeHref, fullHref, title, children, kind = "account" }: { id: string; closeHref: string; fullHref: string; title: string; children: React.ReactNode; kind?: "account" | "contact" | "opportunity" | "quote" | "contract" | "order" }) {
+  const storeKey = kind === "contact" ? KEY_CONTACT : kind === "opportunity" ? KEY_OPP : kind === "account" ? KEY : `hana.${kind}.panelWidth`;
   const router = useRouter();
   const [w, setW] = useState<number | null>(null);
   const ref = useRef<HTMLElement>(null);
@@ -46,7 +46,7 @@ export function PanelShell({ id, closeHref, fullHref, title, children, kind = "a
   return (
     <>
       <div className="fixed inset-0 z-30 bg-black/25 xl:hidden" onClick={close} aria-hidden />
-      <aside ref={ref} tabIndex={-1} role="dialog" aria-label={`Chi tiết ${kind === "contact" ? "liên hệ" : kind === "opportunity" ? "cơ hội" : "khách hàng"} ${title}`} data-testid={`${kind}-panel-shell`}
+      <aside ref={ref} tabIndex={-1} role="dialog" aria-label={`Chi tiết ${({ contact: "liên hệ", opportunity: "cơ hội", account: "khách hàng", quote: "báo giá", contract: "hợp đồng", order: "đơn hàng" } as const)[kind]} ${title}`} data-testid={`${kind}-panel-shell`}
         style={w ? { width: `min(${w}px, 100vw)` } : undefined}
         className={cn("fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l bg-background shadow-[var(--shadow-pop)] outline-none sm:w-[min(640px,100vw)]")}>
         <div role="separator" aria-orientation="vertical" aria-label="Kéo để đổi độ rộng" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}

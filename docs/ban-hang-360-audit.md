@@ -1,0 +1,52 @@
+# Audit — Báo giá · Hợp đồng · Đơn hàng · Báo cáo bán hàng (Enterprise Sales Management 360)
+
+Ngày audit: 2026-11-30 · Căn cứ: `main` @ `ab70076` (sau Customer 360, Contact 360, Opportunity 360). Mọi số liệu dưới đây lấy trực tiếp từ mã nguồn và CSDL cục bộ đã áp dụng toàn bộ migration.
+
+## 1. Hiện trạng theo phân hệ
+
+| Phân hệ | Đã có (thật, đang chạy) | Thiếu / chưa hoàn thiện |
+|---|---|---|
+| **Báo giá** (`quotes`, `quote_items`) | Tạo từ cơ hội (`create_quote`, một nguồn dòng từ `opportunity_products`, công thức `app.line_calc`); luồng trạng thái nháp → chờ duyệt → đã duyệt → đã gửi → chấp nhận / từ chối / hết hạn (`set_quote_status`, chỉ người có `projects.manage_all`/`finance.approve` được duyệt); bản chụp điều kiện thương mại khi gửi (`terms_snapshot`), bảng dòng bị khóa sau khi phát hành (`quote_items_guard`), cổng phê duyệt chiết khấu / giá tối thiểu / biên thấp của cơ hội (`app.opp_gate`), PDF (`/bao-gia/[id]/pdf`), chênh lệch giá bảng giá (`quote_price_diff`, `refresh_quote_prices`) | Danh sách chỉ ilike mã + lọc trạng thái, 300 dòng, **không KPI, không phân trang server, không cột tùy chỉnh / chế độ xem lưu**; trang chi tiết là trang đơn giản (không thanh 360, không tab); **“phiên bản” chỉ là số đếm** — mỗi lần tạo là một mã mới, không có chuỗi phiên bản / so sánh / thay thế / thu hồi; không bản ghi **phản hồi khách hàng** (chấp nhận / từ chối chỉ đổi trạng thái); không giá vốn / lợi nhuận trên báo giá; không phạm vi công việc, tiêu chí nghiệm thu, lịch thanh toán, thời gian thực hiện; phê duyệt một cấp (không theo phiên bản, không nhiều cấp); không Quote Builder toàn màn hình, không cấu hình dịch vụ video; PDF cơ bản |
+| **Hợp đồng** (`contracts`) | Tạo từ báo giá chấp nhận (`create_contract`, chỉ một hợp đồng mở / cơ hội); cập nhật ngày / ghi chú / thông tin ký (`update_contract`); trạng thái nháp / chờ / hiệu lực / hết hạn / chấm dứt / hủy; kích hoạt đặt cơ hội = Thắng và thông báo tạo dự án; tạo dự án từ hợp đồng (`create_project_from_contract`, idempotent); cổng phê duyệt khi tạo hợp đồng; PDF | **Không phụ lục / phiên bản / lịch sử đàm phán**; giá trị hiện hành = giá trị khởi tạo (không cộng phụ lục); không thông tin pháp lý các bên (MST, đại diện, người ủy quyền); không chữ ký có bằng chứng (`file_url` là chuỗi tự do); không điều kiện kích hoạt hiển thị (chỉ kiểm quyền); không nghĩa vụ, không lịch thanh toán **của hợp đồng** (mốc thanh toán chỉ nằm ở dự án), không nghiệm thu theo hợp đồng, không rủi ro, không trung tâm gia hạn (chỉ quy tắc tự động tạo cơ hội gia hạn), không thư viện mẫu / điều khoản; “vòng đời” chỉ 6 trạng thái gộp pháp lý + triển khai |
+| **Đơn hàng** (`orders`) | 3 trạng thái (nháp / hiệu lực / hủy), một dòng tổng (`total ≤ current_value` hợp đồng), mã `DH####`, liên kết hợp đồng | **Không dòng đơn hàng**, không số lượng cam kết / phân bổ / hoàn thành / bàn giao / nghiệm thu, không liên kết dự án / video, không phân công, không bàn giao, không nghiệm thu, không QC, không chỉnh sửa (revision), không chi phí / lợi nhuận, không tiến độ, không rủi ro, không Order 360 (trang chi tiết 51 dòng), danh sách không KPI |
+| **Báo cáo bán hàng** | `/bao-cao-ban-hang` (67 dòng, hàm `sales_report`, `dashboard_charts`): phễu cơ hội theo **số lượng bản ghi hiện tại**, dự báo theo tháng, hợp đồng ký theo tháng, báo giá theo trạng thái, lý do thua, nguồn lead, theo nhân viên. **Đã có từ Opportunity 360:** `opportunity_report`, `forecast_view` (+snapshot, điều chỉnh, so sánh), `sales_targets`, `commission_*`, 25 KPI cơ hội | Không so sánh kỳ (kỳ trước / cùng kỳ), phễu **không** theo cohort / lịch sử trạng thái, không doanh thu / lợi nhuận / công nợ / dòng tiền, không phân tích khách hàng / sản phẩm / sản xuất / công nợ, không Metric Registry (mỗi trang tự tính), không trình tạo báo cáo, không xuất theo kỳ, không dashboard theo vai trò |
+| **Tài chính** | `incomes` (xác nhận / hủy, `invoice_no`, gắn dự án + mốc), `expenses` (duyệt, thanh toán), `project_milestones` (nghiệm thu `acceptance`, thanh toán `payment`, `invoice_no`), view `project_financials` (doanh thu = thu đã xác nhận; chi phí = chi đã duyệt; **phải thu = mốc đã nghiệm thu chưa thanh toán**), `account_finance` | **Không thực thể hóa đơn** (chỉ chuỗi `invoice_no`); chưa có sổ phải thu theo hạn thanh toán; không dòng tiền dự báo; doanh thu “kế toán” hiện = thu đã xác nhận (quy tắc hiện hữu — giữ nguyên, ghi rõ) |
+| **Sản xuất / Dự án / Công việc** | `projects` (liên kết hợp đồng / cơ hội, ngân sách, tiến độ, rủi ro), `videos` (có `project_id`, giai đoạn, bàn giao, `revision_count`), `video_items`, `tasks` (liên kết `related_type/id`, `video_id`), nhân sự / phòng ban / cộng tác viên | Video **chưa liên kết đơn hàng / dòng đơn hàng**; không timesheet (chỉ `attendance_records`); công việc không phụ thuộc nhau; không bảng năng lực / khối lượng nhân sự |
+
+## 2. Có thể tái sử dụng (không tạo trùng)
+- **CSDL:** `opportunities` + `opportunity_products` + `price_books/price_book_products` (giá tối thiểu), `app.line_calc` (công thức dòng duy nhất), `opportunity_approvals` + `app.opp_gate/opp_needs/opp_fingerprint` (cổng phê duyệt), `forecast_snapshots`, `sales_targets`, `commission_*`, `crm_files` (+ blob, kiểm tra tệp), `audit_logs` (`app.write_audit`), `notifications` (`app.notify_permission`, `app.notify_direct`), `automation_rules/runs` + `app.auto_claim/auto_notify`, `saved_views`, `user_prefs`, `org_counters/app.next_no`, `project_milestones`, `incomes/expenses`, `project_financials`.
+- **API/RPC:** `create_quote`, `set_quote_status`, `create_contract`, `update_contract`, `set_contract_status`, `create_order`, `set_order_status`, `create_project_from_contract`, `convert_opportunity_to_project`, `forecast_view`, `opportunity_report`.
+- **Component:** `PanelShell` (thanh phải, kéo độ rộng, toàn màn hình, Esc), `KpiStrip/FilterPanel/QuickViewChips/ColumnPicker/ViewsMenu/SearchBox` (mẫu từ `components/opportunities`), `RpcButton/RpcForm/RunButton`, `FileUploader`, `NotesPanel`, `charts.tsx`, `Pager`, `PriceDiffPanel`.
+
+## 3. Trùng lặp / rủi ro nhận thấy
+- “Phiên bản báo giá” hiện là **mỗi báo giá một mã** (BG0001, BG0002…) — dễ cộng trùng khi thống kê. → Thêm chuỗi phiên bản (gốc + cha), KPI chỉ tính **phiên bản hiệu lực mới nhất** của mỗi báo giá gốc.
+- Kích hoạt hợp đồng đang tự đặt cơ hội = Thắng bằng UPDATE trực tiếp (đường cũ) trong khi Opportunity 360 có đường thắng chuẩn (`opp_move`). → Giữ tương thích, ghi nhận trong tài liệu.
+- Nhiều trang tự tính KPI (`sales_report`, `dashboard_charts`, `opportunity_kpis`, `account_finance`). → Metric Registry + một hàm tính cho từng KPI; trang cũ gọi lại hàm chung (không đổi số).
+- Doanh thu “kế toán” = thu đã xác nhận; không có thực thể hóa đơn / ghi nhận doanh thu theo kỳ. → Không tự đặt ra quy tắc ghi nhận doanh thu: báo cáo hiển thị riêng **giá trị hợp đồng / giá trị nghiệm thu / đã xuất hóa đơn (theo `invoice_no` của mốc) / tiền đã thu / phải thu** và ghi chú nguồn; không dùng lẫn.
+- Rủi ro nâng cấp: enum `quote_status` / `contract_status` / `order_status` đang được E2E, dashboard, contact/account/opportunity 360 và PDF dùng → chỉ **thêm** giá trị / cột, giữ nguyên luồng cũ (RPC cũ vẫn chạy, bản mới bọc tương thích); thêm giá trị enum phải ở migration riêng (như `…001000`); migration trên cloud bất biến → chỉ thêm migration mới (số ≥ `…001010`).
+
+## 4. Kiến trúc nghiệp vụ & nguồn dữ liệu chuẩn (giữ nguyên điều kiện đã xác nhận)
+`Lead → Account → Contact → Opportunity → Quotation(version) → Approval → Customer Acceptance → Contract(+Amendment) → Signature → Activation → Sales Order(+Items) → Project → Production(Video) → Delivery → Acceptance → Invoice(mốc) → Payment(incomes) → Analytics`
+
+| Dữ liệu | Nguồn chuẩn |
+|---|---|
+| Giá bán / tính dòng | `price_books` + `app.line_calc` (backend, `numeric` chính xác) |
+| Giá trị báo giá | phiên bản báo giá phát hành (`quotes.total` + bản chụp) |
+| Giá trị hợp đồng hiện hành | hợp đồng gốc + phụ lục **đã có hiệu lực** (tính bằng hàm CSDL, không cộng trùng) |
+| Giá trị đơn hàng | dòng đơn hàng (≤ phần hợp đồng chưa phân bổ) |
+| Giá trị nghiệm thu | bản ghi nghiệm thu theo dòng / mốc |
+| Hóa đơn / thu tiền / phải thu | mốc thanh toán + `incomes` + `project_financials` (Finance) |
+| Chi phí | `expenses` đã duyệt (không cộng lại từ task / timesheet) |
+| Tiến độ sản xuất | Project + Video; tiến độ công việc: Task |
+| KPI | Metric Registry (một định nghĩa — một hàm) |
+
+## 5. Kế hoạch theo giai đoạn (ưu tiên luồng cốt lõi; mỗi giai đoạn: migration cộng dồn + RPC + giao diện + kiểm thử + tài liệu)
+1. **P2 Nền tảng:** `metric_registry` (định nghĩa KPI + công thức + nguồn + quyền), `sales_settings` (ngưỡng phê duyệt nhiều cấp, hạn mặc định…), quyền `quotes.*` / `contracts.*` / `orders.*` / `sales.*`, mở rộng `crm_files` cho báo giá / hợp đồng / đơn hàng.
+2. **P3 Quotation 360:** chuỗi phiên bản (`revise_quote`, thay thế / thu hồi), phản hồi khách (`quote_acceptances`), phê duyệt nhiều cấp theo phiên bản (`quote_approvals`), giá vốn / lợi nhuận, phạm vi / tiêu chí nghiệm thu / lịch thanh toán, `quote_list` + KPI + `/bao-gia` mới (bảng, lọc, cột, chế độ xem), Quotation 360 (tab), so sánh phiên bản, PDF A4 nhiều trang có phiên bản.
+3. **P4 Contract 360 / CLM:** các trục trạng thái tách biệt (pháp lý / triển khai / nghiệm thu / thanh toán / phê duyệt), phụ lục + giá trị hiện hành, chữ ký có bằng chứng (tải bản scan, không giả lập chữ ký số), điều kiện kích hoạt hiển thị rõ, nghĩa vụ (đồng bộ Công việc), lịch thanh toán hợp đồng (đối soát mốc / thu), nghiệm thu, rủi ro, gia hạn / thanh lý, `/hop-dong` mới + Contract 360.
+4. **P5 Order 360:** `sales_order_items`, phân bổ từ hợp đồng (chặn vượt cam kết, idempotent), vòng đời, liên kết video / dự án, bàn giao, nghiệm thu từng dòng, QC, revision, chi phí & tiến độ, `/don-hang` mới + Order 360.
+5. **P6 Finance:** đối soát hợp đồng ↔ mốc ↔ thu; phải thu có tuổi nợ; không tạo bút toán từ báo cáo.
+6. **P7 Sales Intelligence:** Executive Dashboard + so sánh kỳ, phễu cohort theo lịch sử trạng thái, doanh thu / lợi nhuận / khách hàng / sản phẩm / sản xuất / AR / dòng tiền, chỉ tiêu, trình tạo báo cáo có kiểm soát, xuất Excel / CSV / PDF.
+7. **P8–10:** automation (báo giá hết hạn, hợp đồng sắp hết hạn / chưa ký, nghĩa vụ trễ, đơn hàng nguy cơ chậm…), bảo mật / hiệu năng (đo trước / sau), E2E 25 bước, tài liệu bàn giao, ảnh chụp.
+
+> Phạm vi rất lớn: sẽ làm theo thứ tự trên, commit nhỏ, và **báo rõ từng mục chưa làm / giới hạn** ở tài liệu bàn giao — không đánh dấu hoàn thành khi chưa chạy thực tế.

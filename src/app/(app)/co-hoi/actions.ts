@@ -197,6 +197,17 @@ export async function createQuoteAction(oppId: string): Promise<ActionResult> {
   await requireContext();
   if (!UUID_RE.test(oppId)) return bad();
   const supabase = await createSupabaseServerClient();
+  // Đã có báo giá cho cơ hội: mở bản nháp đang có, hoặc tạo PHIÊN BẢN MỚI từ bản mới nhất (không tạo báo giá gốc thứ hai chồng chéo)
+  const { data: latest } = await supabase.from("quotes").select("id, status, root_id, version").eq("opportunity_id", oppId).is("deleted_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (latest) {
+    if (latest.status === "draft") redirect(`/bao-gia/${latest.id as string}`);
+    if (["approved", "sent", "negotiating", "rejected", "expired"].includes(latest.status as string)) {
+      const { data: v, error: ve } = await supabase.rpc("revise_quote", { p_id: latest.id as string, p_reason: "Tạo từ cơ hội" });
+      if (ve) return { ok: false, error: toUserMessage(ve) };
+      refresh();
+      redirect(`/bao-gia/${v as string}`);
+    }
+  }
   const { data, error } = await supabase.rpc("create_quote", { p_opportunity: oppId });
   if (error) return { ok: false, error: toUserMessage(error) };
   refresh();

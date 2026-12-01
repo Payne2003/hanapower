@@ -12,11 +12,17 @@ const O = "bg-orange-50 text-orange-800 ring-orange-300";
 
 export const QUOTE_STATUS: Record<string, Tone> = {
   draft: ["Nháp", N], pending_approval: ["Chờ duyệt", A], approved: ["Đã duyệt", B], sent: ["Đã gửi khách", I], accepted: ["Khách chấp nhận", G], rejected: ["Khách từ chối", R], expired: ["Hết hạn", O],
+  negotiating: ["Đang thương lượng", B], superseded: ["Đã thay bằng bản mới", N], revoked: ["Đã thu hồi", R],
 };
 export const CONTRACT_STATUS: Record<string, Tone> = {
   draft: ["Nháp", N], pending: ["Chờ hiệu lực", A], active: ["Đang hiệu lực", G], expired: ["Hết hạn", O], terminated: ["Đã chấm dứt", R], cancelled: ["Đã hủy", N],
+  completed: ["Hoàn thành", G], liquidated: ["Đã thanh lý", N], suspended: ["Tạm dừng", A], disputed: ["Tranh chấp", R],
 };
-export const ORDER_STATUS: Record<string, Tone> = { draft: ["Nháp", N], active: ["Đang thực hiện", G], cancelled: ["Đã hủy", R] };
+export const ORDER_STATUS: Record<string, Tone> = {
+  draft: ["Chờ xác nhận", N], active: ["Đã xác nhận", B], allocating: ["Chờ phân bổ nguồn lực", A], ready: ["Chờ sản xuất", A], in_production: ["Đang sản xuất", I], quality_check: ["Kiểm tra chất lượng", I],
+  customer_review: ["Chờ khách duyệt", A], revision: ["Chỉnh sửa", O], partial_delivery: ["Bàn giao từng phần", B], delivered: ["Bàn giao hoàn tất", B], accepted: ["Đã nghiệm thu", G], completed: ["Hoàn thành", G],
+  on_hold: ["Tạm dừng", A], cancelled: ["Đã hủy", R],
+};
 export const PROJECT_STAGE: Record<string, Tone> = {
   planning: ["Lên kế hoạch", B], in_progress: ["Đang thực hiện", I], acceptance: ["Nghiệm thu", A], completed: ["Hoàn thành", G], on_hold: ["Tạm dừng", O], cancelled: ["Đã hủy", N],
 };

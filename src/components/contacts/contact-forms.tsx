@@ -281,7 +281,7 @@ export function AssignForm({ contact, owner, people }: { contact: string; owner:
 
 type Up = { name: string; pct: number; state: "up" | "ok" | "err"; msg?: string };
 /** Tải nhiều tệp (kéo-thả hoặc chọn), có tiến độ từng tệp. Máy chủ kiểm tra phần mở rộng, chữ ký tệp, kích thước và quyền. */
-export function FileUploader({ entity, type = "contact", kind: defaultKind = "other", kinds, labels, endpoint = "/lien-he/tep/tai-len" }: { entity: string; type?: "contact" | "account" | "opportunity"; kind?: string; kinds?: string[]; labels?: Record<string, string>; endpoint?: string }) {
+export function FileUploader({ entity, type = "contact", kind: defaultKind = "other", kinds, labels, endpoint = "/lien-he/tep/tai-len" }: { entity: string; type?: "contact" | "account" | "opportunity" | "quote" | "contract" | "order"; kind?: string; kinds?: string[]; labels?: Record<string, string>; endpoint?: string }) {
   const router = useRouter();
   const [items, setItems] = useState<Up[]>([]);
   const [kind, setKind] = useState(defaultKind);
