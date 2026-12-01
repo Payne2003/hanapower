@@ -50,7 +50,9 @@ try {
   await bench("Tìm kiếm 'hop ke hoach'", USERS[2], (x) => x.query("select chat_search('hop ke hoach')"), 5);
   await r.end();
 } finally {
+  if (process.env.KEEP) { console.log("KEEP=1: giữ dữ liệu", conv); } else {
   await admin.query("delete from public.chat_conversations where id = $1", [conv]);
   await admin.query("delete from public.notifications where link = '/tro-chuyen?c=' || $1", [conv]);
+  }
   await owner.end(); await admin.end(); console.log("Đã dọn dữ liệu thử.");
 }

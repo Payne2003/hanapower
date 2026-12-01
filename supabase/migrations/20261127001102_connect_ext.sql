@@ -356,3 +356,29 @@ begin
     where g.deleted_at is null and (p_conv is null or g.conversation_id = p_conv) and to_tsvector('simple', g.body_norm) @@ to_tsquery('simple', v_q)
     order by g.created_at desc, g.seq desc limit v_lim) x), '[]'::jsonb);
 end $$;
+
+-- Phân trang dùng chỉ mục (conversation_id, seq) theo cả hai chiều (không sắp xếp lại toàn bộ lịch sử).
+create or replace function public.chat_messages(p_conv uuid, p_before bigint default null, p_after bigint default null, p_limit int default 40, p_thread uuid default null) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare c public.chat_conversations := app.chat_conv(p_conv); m public.chat_members; v_lim int := least(greatest(coalesce(p_limit, 40), 1), 100); v_msgs jsonb; v_count int; v_min bigint;
+begin
+  select * into m from public.chat_members where conversation_id = p_conv and user_id = auth.uid();
+  select coalesce(jsonb_agg(row_to_json(r)::jsonb order by r.seq), '[]'::jsonb), count(*), min(r.seq) into v_msgs, v_count, v_min from (
+    select p.id, p.seq, p.kind, p.sender_id, sp.full_name sender_name, case when p.deleted_at is null then p.body end body, p.deleted_at is not null deleted, p.edited_at is not null edited, p.created_at,
+      case when p.sender_id = auth.uid() then p.client_id end client_id, p.entity, p.thread_root,
+      (select jsonb_build_object('id', r2.id, 'seq', r2.seq, 'sender_name', rp.full_name, 'body', case when r2.deleted_at is null then left(r2.body, 100) end) from public.chat_messages r2 left join public.profiles rp on rp.id = r2.sender_id where r2.id = p.reply_to) reply_to,
+      (select count(*) from public.chat_messages t where t.thread_root = p.id and t.deleted_at is null)::int thread_count,
+      coalesce((select jsonb_agg(jsonb_build_object('emoji', x.emoji, 'count', x.n, 'mine', x.mine) order by x.emoji) from (select emoji, count(*) n, bool_or(user_id = auth.uid()) mine from public.chat_reactions where message_id = p.id group by emoji) x), '[]'::jsonb) reactions,
+      exists (select 1 from public.chat_pins pn where pn.message_id = p.id) pinned,
+      exists (select 1 from public.chat_bookmarks b where b.message_id = p.id and b.user_id = auth.uid()) bookmarked,
+      exists (select 1 from public.chat_mentions k where k.message_id = p.id and k.user_id = auth.uid()) mentions_me
+    from ((select * from public.chat_messages g where p_after is null and g.conversation_id = p_conv and g.seq >= m.visible_from_seq
+        and ((p_thread is null and g.thread_root is null) or (p_thread is not null and (g.thread_root = p_thread or g.id = p_thread)))
+        and (p_before is null or g.seq < p_before) order by g.seq desc limit v_lim)
+      union all
+      (select * from public.chat_messages g where p_after is not null and g.conversation_id = p_conv and g.seq >= m.visible_from_seq
+        and ((p_thread is null and g.thread_root is null) or (p_thread is not null and (g.thread_root = p_thread or g.id = p_thread)))
+        and g.seq > p_after order by g.seq asc limit v_lim)) p
+    left join public.profiles sp on sp.id = p.sender_id) r;
+  return jsonb_build_object('last_seq', c.last_seq, 'my_last_read', m.last_read_seq, 'has_more', v_count = v_lim, 'messages', v_msgs);
+end $$;
