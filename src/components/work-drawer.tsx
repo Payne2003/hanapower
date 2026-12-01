@@ -59,7 +59,7 @@ export function WorkDrawer({ card: k, closeHref, viewer, people, groups, project
         ) : null}
         {k.related ? <p className="text-sm text-muted-foreground">Liên quan: {k.related.type}</p> : null}
 
-        {isVideo ? <div className="flex flex-wrap gap-1.5"><RpcButton rpc="delete_task" args={{ p_id: k.id }} label="Xóa công việc" variant="ghost" confirm="Xóa công việc này? (chỉ quản lý sản xuất; hệ thống có thể tạo lại khi video đổi bước)" revalidate={rev} redirectTo="/cong-viec" /></div> : null}
+        {isVideo && viewer.canManage ? <div className="flex flex-wrap gap-1.5"><RpcButton rpc="delete_task" args={{ p_id: k.id }} label="Xóa công việc" variant="ghost" confirm="Xóa công việc này? (chỉ quản lý sản xuất; hệ thống có thể tạo lại khi video đổi bước)" revalidate={rev} redirectTo="/cong-viec" /></div> : null}
         {!isVideo ? (
           <div className="flex flex-wrap gap-1.5">
             {k.status === "not_started" ? <RpcButton rpc="set_task_status" args={{ p_id: k.id, p_status: "in_progress" }} label="Bắt đầu" variant="ghost" revalidate={rev} /> : null}
