@@ -1,0 +1,41 @@
+# Xóa mềm toàn bộ công việc (chạy tay). Chỉ đụng bảng tasks; video / dự án / hợp đồng giữ nguyên.
+name: Xóa toàn bộ công việc
+
+on:
+  workflow_dispatch:
+    inputs:
+      xac_nhan:
+        description: "Gõ XOA để xác nhận (thao tác ghi vào cơ sở dữ liệu thật)"
+        required: true
+      doanh_nghiep:
+        description: "Tên doanh nghiệp (để trống = doanh nghiệp đầu tiên)"
+        required: false
+
+concurrency:
+  group: db-migrate
+  cancel-in-progress: false
+
+jobs:
+  xoa:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Kiểm tra xác nhận
+        env:
+          XAC_NHAN: ${{ inputs.xac_nhan }}
+        run: |
+          if [ "$XAC_NHAN" != "XOA" ]; then echo "::error::Cần gõ đúng XOA để xác nhận."; exit 1; fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Xóa công việc
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+          DOANH_NGHIEP: ${{ inputs.doanh_nghiep }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "::error::Chưa có secret SUPABASE_DB_URL (xem docs/deploy-cloud.md)."; exit 1; fi
+          args=()
+          if [ -n "$DOANH_NGHIEP" ]; then args+=(--org "$DOANH_NGHIEP"); fi
+          node scripts/xoa-cong-viec.mjs "${args[@]}"
