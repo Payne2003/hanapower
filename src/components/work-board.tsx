@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { rpcCall } from "@/app/(app)/_actions/rpc";
 import { quickAddTask } from "@/app/(app)/cong-viec/actions";
 import { Alert } from "@/components/ui/alert";
@@ -15,7 +15,7 @@ import { WorkCardBody } from "@/components/work-card";
  * thẻ gắn video không bao giờ đổi cột bằng cách kéo: thả vào cột sẽ mở đúng thao tác nghiệp vụ (bàn giao, nộp duyệt, duyệt)
  * hoặc báo lý do chưa làm được. Lỗi → thẻ trở về chỗ cũ kèm thông báo.
  */
-export function WorkBoard({ cards: initial, query, selected, mode = "status", groups = [] }: { cards: Card[]; query: string; selected?: string; mode?: "status" | "group"; groups?: { id: string; name: string }[] }) {
+export function WorkBoard({ cards: initial, query, selected, mode = "status", groups = [], viewer }: { viewer?: { userId: string; canManage: boolean; canCrm: boolean }; cards: Card[]; query: string; selected?: string; mode?: "status" | "group"; groups?: { id: string; name: string }[] }) {
   const router = useRouter();
   const [cards, setCards] = useState(initial);
   const [over, setOver] = useState<string | null>(null);
@@ -130,6 +130,11 @@ export function WorkBoard({ cards: initial, query, selected, mode = "status", gr
                   <li key={k.id} draggable onDragStart={(e) => { e.dataTransfer.setData("text/plain", k.id); e.dataTransfer.effectAllowed = "move"; }}
                     data-card={k.id} className={cn("cursor-grab rounded-lg border bg-card p-3 text-sm shadow-xs active:cursor-grabbing", selected === k.id && "ring-2 ring-primary")}>
                     <WorkCardBody card={k} href={`${query}${query.includes("?") ? "&" : "?"}the=${k.id}`} showStatus={byGroup} />
+                    {viewer && (k.video ? viewer.canManage : k.createdBy === viewer.userId || viewer.canCrm) ? (
+                      <button type="button" className="mt-2 inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-red-700" aria-label={`Xóa công việc ${k.title}`}
+                        onClick={() => { if (window.confirm(k.video ? "Xóa công việc này? (hệ thống có thể tạo lại khi video đổi bước)" : "Xóa công việc này?")) start(async () => { const r = await rpcCall("delete_task", { p_id: k.id }, ["/cong-viec"]); if (r && !r.ok) setErr(r.error); }); }}>
+                        <Trash2 className="size-3" aria-hidden />Xóa
+                      </button>) : null}
                     <label className="mt-2 block text-[11px] text-muted-foreground">
                       <span className="sr-only">Chuyển thẻ {k.title} đến {byGroup ? "nhóm" : "cột"}</span>
                       <select aria-label={`Chuyển ${k.title} đến`} value={byGroup ? (k.groupId ?? "none") : (k.status === "not_started" || k.status === "in_progress" || k.status === "completed" ? k.status : "not_started")}

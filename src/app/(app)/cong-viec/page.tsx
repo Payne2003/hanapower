@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
-import { requireContext } from "@/lib/auth";
+import { can, requireContext } from "@/lib/auth";
 import { loadBoard } from "@/lib/work-board-data";
 import { applyFilter, recentDone, stepAnchor, type BoardFilter, type Card } from "@/lib/work-board";
 import { opts, badge, TASK_PRIORITY, TASK_STATUS, TASK_TYPE } from "@/lib/status-maps";
@@ -130,7 +130,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           </div>
           {board.length === 0 && all.length === 0 && !grouped
             ? <EmptyState title="Chưa có công việc" description="Bấm “+” ở một cột hoặc “Thêm công việc” để tạo việc đầu tiên." />
-            : <WorkBoard cards={board} query={base} selected={selected?.id} mode={grouped ? "group" : "status"} groups={data.groups} />}
+            : <WorkBoard cards={board} query={base} selected={selected?.id} mode={grouped ? "group" : "status"} groups={data.groups} viewer={data.viewer} />}
         </div>
       ) : null}
 
@@ -180,12 +180,12 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
               { label: "Ưu tiên", cell: (r: Card) => badge(TASK_PRIORITY, r.priority), className: "hidden md:table-cell" },
               { label: "Trạng thái", cell: (r: Card) => badge(TASK_STATUS, r.status) },
               { label: "", cell: (r: Card) => (
-                r.video ? <Link href={`/video/${r.video.id}`} className="text-sm text-primary hover:underline">Mở video</Link> : (
+                r.video ? <div className="flex flex-wrap items-center gap-2"><Link href={`/video/${r.video.id}`} className="text-sm text-primary hover:underline">Mở video</Link>{can(ctx, "videos.manage_all") ? <RpcButton rpc="delete_task" args={{ p_id: r.id }} label="Xóa" variant="ghost" confirm="Xóa công việc này? (hệ thống có thể tạo lại khi video đổi bước)" revalidate={rev} /> : null}</div> : (
                   <div className="flex flex-wrap gap-1.5">
                     {r.status === "not_started" ? <RpcButton rpc="set_task_status" args={{ p_id: r.id, p_status: "in_progress" }} label="Bắt đầu" variant="ghost" revalidate={rev} /> : null}
                     {r.status !== "completed" && r.status !== "cancelled" ? <RpcButton rpc="set_task_status" args={{ p_id: r.id, p_status: "completed" }} label="Hoàn thành" variant="soft" revalidate={rev} /> : null}
                     {r.status === "completed" || r.status === "deferred" ? <RpcButton rpc="set_task_status" args={{ p_id: r.id, p_status: "in_progress" }} label="Mở lại" variant="ghost" revalidate={rev} /> : null}
-                    {r.createdBy === ctx.user_id ? <RpcButton rpc="delete_task" args={{ p_id: r.id }} label="Xóa" variant="ghost" confirm="Xóa công việc này?" revalidate={rev} /> : null}
+                    {r.createdBy === ctx.user_id || can(ctx, "crm.manage") ? <RpcButton rpc="delete_task" args={{ p_id: r.id }} label="Xóa" variant="ghost" confirm="Xóa công việc này?" revalidate={rev} /> : null}
                   </div>
                 )
               ) },
