@@ -40,6 +40,7 @@ try {
     from public.chat_conversations c, generate_series(1, $3) g where c.id = $1`, [conv, USERS[1], BASE]);
   await admin.query("update public.chat_conversations set last_seq = last_seq + $2 where id = $1", [conv, BASE]);
   await admin.query("update public.chat_members set last_read_seq = 0 where conversation_id = $1", [conv]);
+  await admin.query("analyze public.chat_messages"); // môi trường thật có autovacuum/analyze tự động
   const r = new pg.Client({ connectionString: URL }); await r.connect();
   const bench = async (name, u, f, n = 15) => { const a = []; for (let i = 0; i < n; i++) a.push((await timed(() => as(r, u, f)))[0]); console.log(`[${name}] p50=${pct(a, .5).toFixed(1)}ms p95=${pct(a, .95).toFixed(1)}ms (n=${n}, lịch sử ${BASE + chk.n} tin)`); };
   await bench("Trang tin mới nhất (40)", USERS[2], (x) => x.query("select chat_messages($1, null, null, 40, null)", [conv]));
