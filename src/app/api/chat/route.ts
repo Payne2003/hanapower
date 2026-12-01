@@ -8,6 +8,8 @@ const ALLOWED = new Set([
   "chat_open_direct", "chat_create", "chat_ensure_link_channel", "chat_list", "chat_unread_total", "chat_browse", "chat_join", "chat_leave", "chat_messages", "chat_send", "chat_edit", "chat_delete",
   "chat_react", "chat_mark_read", "chat_mark_unread", "chat_pin", "chat_pins", "chat_bookmark", "chat_bookmarks", "chat_set_pref", "chat_members", "chat_directory", "chat_member_add",
   "chat_member_remove", "chat_set_role", "chat_update", "chat_search", "chat_task_from_message",
+  "chat_add_file", "chat_poll_create", "chat_poll_get", "chat_poll_vote", "chat_poll_close", "chat_card", "chat_share_record", "chat_heartbeat", "chat_set_privacy", "chat_status",
+  "chat_admin_overview", "chat_admin_channels", "chat_admin_archive", "chat_admin_settings", "chat_admin_save_settings", "chat_admin_purge", "chat_admin_audit",
 ]);
 
 export async function POST(req: Request) {
@@ -19,6 +21,21 @@ export async function POST(req: Request) {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Mã công việc không hợp lệ" }, { status: 400 });
     const { data } = await supabase.from("tasks").select("id, title, status, priority, scheduled_at").eq("id", id).is("deleted_at", null).maybeSingle();
     return NextResponse.json({ data: data ?? null });
+  }
+  if (body.fn === "record_search") { // chọn bản ghi để chia sẻ: tìm theo mã/tên, RLS của người dùng quyết định ai thấy gì
+    const kind = String(body.args?.kind ?? ""); const term = String(body.args?.q ?? "").trim().replace(/[%,()]/g, " ").slice(0, 60);
+    const map: Record<string, { table: string; cols: string; label: string[] }> = {
+      video: { table: "videos", cols: "id, code, title", label: ["code", "title"] }, opportunity: { table: "opportunities", cols: "id, code, name", label: ["code", "name"] },
+      account: { table: "accounts", cols: "id, code, name", label: ["code", "name"] }, quote: { table: "quotes", cols: "id, code", label: ["code"] },
+      contract: { table: "contracts", cols: "id, code", label: ["code"] }, order: { table: "orders", cols: "id, code", label: ["code"] },
+    };
+    const m = map[kind]; if (!m) return NextResponse.json({ error: "Loại bản ghi không hợp lệ" }, { status: 400 });
+    let qb = supabase.from(m.table).select(m.cols).order("code", { ascending: false }).limit(8);
+    if (kind !== "video") qb = qb.is("deleted_at", null);
+    if (term) qb = qb.or(m.label.map((c) => `${c}.ilike.%${term}%`).join(","));
+    const { data } = await qb;
+    const rows = ((data ?? []) as unknown as Record<string, string>[]).map((r) => ({ id: r.id, label: m.label.map((c) => r[c]).join(" — ") }));
+    return NextResponse.json({ data: rows });
   }
   if (!body.fn || !ALLOWED.has(body.fn)) return NextResponse.json({ error: "RPC không được hỗ trợ" }, { status: 400 });
   const { data, error } = await supabase.rpc(body.fn, body.args ?? {});

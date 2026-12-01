@@ -69,3 +69,64 @@ test("Cô lập: người ngoài cuộc không thấy cuộc trò chuyện của
   await expect(c.getByText("Bạn chưa được cấp quyền Trò chuyện")).toBeVisible();
   await c.context().close();
 });
+
+test("Tệp, thăm dò, thẻ bản ghi, hiện diện, xuất dữ liệu", async ({ browser }) => {
+  const a = await login(browser, "leader@hanamedia.local");
+  await openDirect(a, "Hiếu");
+  // tệp đính kèm
+  await a.locator('input[type="file"]').setInputFiles({ name: `bao-gia-${TAG}.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF\n") });
+  await expect(a.getByRole("link", { name: new RegExp(`bao-gia-${TAG}`) })).toBeVisible({ timeout: 15000 });
+  // thăm dò
+  await a.getByRole("button", { name: "Tạo thăm dò" }).click();
+  await a.getByLabel("Câu hỏi").fill(`Họp lúc nào ${TAG}?`);
+  await a.getByLabel("Lựa chọn 1").fill("9 giờ"); await a.getByLabel("Lựa chọn 2").fill("14 giờ");
+  await a.getByRole("button", { name: "Đăng thăm dò" }).click();
+  await expect(a.getByRole("group", { name: new RegExp(`Họp lúc nào ${TAG}`) })).toBeVisible({ timeout: 15000 });
+  // thẻ bản ghi: khách hàng
+  await a.getByRole("button", { name: "Chia sẻ bản ghi" }).click();
+  await a.getByRole("dialog").getByRole("button", { name: "Khách hàng" }).click();
+  await a.getByLabel("Ghi chú").fill(`Theo dõi ${TAG}`);
+  await a.getByRole("dialog").locator("ul button").first().click();
+  await expect(a.locator("section a[href^='/tai-khoan/']").first()).toBeVisible({ timeout: 15000 });
+
+  const b = await login(browser, "hieu@hanamedia.local");
+  await openDirect(b, "Leader");
+  const file = b.getByRole("link", { name: new RegExp(`bao-gia-${TAG}`) });
+  await expect(file).toBeVisible({ timeout: 15000 });
+  const res = await b.request.get((await file.getAttribute("href"))!);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toBe("application/pdf");
+  expect(res.headers()["x-content-type-options"]).toBe("nosniff");
+  // bỏ phiếu ẩn danh
+  const poll = b.getByRole("group", { name: new RegExp(`Họp lúc nào ${TAG}`) });
+  await poll.getByRole("button", { name: /14 giờ/ }).click();
+  await expect(poll.getByRole("button", { name: /14 giờ/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(a.getByRole("group", { name: new RegExp(`Họp lúc nào ${TAG}`) })).toContainText("1 người bình chọn", { timeout: 20000 });
+  // nội dung viên không có quyền CRM: thẻ khách hàng không lộ thông tin
+  await expect(b.getByText("bạn không có quyền xem hoặc bản ghi không còn")).toBeVisible({ timeout: 15000 });
+  // hiện diện qua nhịp tim: Leader thấy Hiếu đang hoạt động
+  await expect(a.getByText("Đang hoạt động")).toBeVisible({ timeout: 25000 });
+  // đã xem theo từng người
+  await expect(a.getByText("Đã xem").first()).toBeVisible({ timeout: 25000 });
+  // xuất dữ liệu
+  const exp = await a.request.get(`/api/chat/export?c=${a.url().split("c=")[1]}`);
+  expect(exp.status()).toBe(200);
+  expect(JSON.stringify(await exp.json())).toContain(`Theo dõi ${TAG}`);
+  await a.context().close(); await b.context().close();
+});
+
+test("Realtime báo có tin mới (gợi ý) và trang quản trị chỉ dành cho quản trị", async ({ browser }) => {
+  const a = await login(browser, "leader@hanamedia.local");
+  await openDirect(a, "Hiếu");
+  await expect(a.getByTestId("rt-live")).toBeAttached({ timeout: 20000 });
+  expect(await a.evaluate(() => (window as unknown as { __chatRt?: string }).__chatRt)).toBe("SUBSCRIBED");
+  await a.goto("/tro-chuyen/quan-tri");
+  await expect(a.getByText("Chỉ quản trị Trò chuyện")).toBeVisible();
+  await a.context().close();
+  const ad = await login(browser, "admin@hanamedia.local");
+  await ad.goto("/tro-chuyen/quan-tri");
+  await expect(ad.getByRole("heading", { name: "Quản trị Trò chuyện" })).toBeVisible();
+  await expect(ad.getByLabel("Số ngày lưu giữ")).toBeVisible();
+  await expect(ad.getByRole("region", { name: "Kênh" })).not.toContainText(TAG); // không lộ nội dung tin riêng
+  await ad.context().close();
+});

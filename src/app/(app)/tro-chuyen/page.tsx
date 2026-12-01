@@ -3,6 +3,7 @@ import { requireContext, can } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { EmptyState } from "@/components/ui/alert";
 import { MessagesSquare } from "lucide-react";
+import { getPublicEnv } from "@/lib/env";
 import { ChatWorkspace } from "./chat-workspace";
 
 export const metadata: Metadata = { title: "Trò chuyện" };
@@ -23,6 +24,8 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
       people={(people ?? []) as never}
       canCreateChannel={can(ctx, "chat.create_channel")}
       canAnnounce={can(ctx, "chat.announce")}
+      canAdmin={can(ctx, "chat.admin")}
+      rtEnv={getPublicEnv()}
       initialConv={sp.c ?? null}
     />
   );

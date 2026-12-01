@@ -309,3 +309,50 @@ do $$ declare f text; begin
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
 end $$;
+
+-- Chỉ mục cho khóa ngoại (xóa cuộc trò chuyện/tin nhắn lớn không bị quét toàn bảng).
+create index chat_messages_reply_idx on public.chat_messages(reply_to) where reply_to is not null;
+create index chat_pins_message_idx on public.chat_pins(message_id);
+create index chat_bookmarks_message_idx on public.chat_bookmarks(message_id);
+create index chat_revisions_message_idx on public.chat_message_revisions(message_id);
+create index chat_polls_message_idx on public.chat_polls(message_id) where message_id is not null;
+create index chat_poll_options_poll_idx on public.chat_poll_options(poll_id);
+
+-- Hiệu năng khi lịch sử lớn: đếm chưa đọc có trần 100 (hiển thị "99+"), tìm kiếm dùng chỉ mục GIN (khớp tiền tố từ).
+create or replace function public.chat_list() returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_org uuid := app.chat_guard();
+begin
+  return coalesce((select jsonb_agg(to_jsonb(t) order by t.pinned desc, t.last_at desc nulls last) from (
+    select c.id, c.kind, c.visibility, case when c.kind = 'direct' then op.full_name else c.name end name, c.description, c.link_type, c.link_id, c.last_seq, c.last_message_at last_at, c.archived_at is not null archived,
+      m.role, m.pinned, m.favorite, m.muted, m.notify_level, m.last_read_seq, c.post_policy,
+      (select count(*) from public.chat_members x where x.conversation_id = c.id and x.left_at is null)::int member_count,
+      case when c.kind = 'direct' then op.id end other_id, case when c.kind = 'direct' then op.job_title end other_title,
+      (select count(*) from (select 1 from public.chat_messages g where g.conversation_id = c.id and g.seq > greatest(m.last_read_seq, m.visible_from_seq - 1) and g.sender_id is distinct from auth.uid() and g.deleted_at is null and g.thread_root is null limit 100) q)::int unread,
+      (select count(*) from (select 1 from public.chat_mentions k where k.conversation_id = c.id and k.user_id = auth.uid() and k.seq > m.last_read_seq limit 100) q)::int mentions,
+      (select jsonb_build_object('body', left(g.body, 120), 'sender', sp.full_name, 'seq', g.seq, 'kind', g.kind) from public.chat_messages g left join public.profiles sp on sp.id = g.sender_id
+        where g.conversation_id = c.id and g.deleted_at is null and g.thread_root is null and g.seq >= m.visible_from_seq order by g.seq desc limit 1) last_message
+    from public.chat_members m join public.chat_conversations c on c.id = m.conversation_id
+    left join lateral (select p.id, p.full_name, p.job_title from public.chat_members o join public.profiles p on p.id = o.user_id where o.conversation_id = c.id and o.user_id <> auth.uid() limit 1) op on c.kind = 'direct'
+    where m.user_id = auth.uid() and m.left_at is null and c.org_id = v_org) t), '[]'::jsonb);
+end $$;
+create or replace function public.chat_unread_total() returns int language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.current_org_id() is null or not app.has_permission('chat.use') then return 0; end if;
+  return coalesce((select sum((select count(*) from (select 1 from public.chat_messages g where g.conversation_id = m.conversation_id and g.seq > greatest(m.last_read_seq, m.visible_from_seq - 1) and g.sender_id is distinct from auth.uid() and g.deleted_at is null and g.thread_root is null limit 100) q))
+    from public.chat_members m where m.user_id = auth.uid() and m.left_at is null and not m.muted), 0)::int;
+end $$;
+create or replace function public.chat_search(p_q text, p_conv uuid default null, p_limit int default 30) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_org uuid := app.chat_guard(); v_q text; v_lim int := least(greatest(coalesce(p_limit, 30), 1), 50);
+begin
+  -- Khớp theo tiền tố từ, không phân biệt dấu (dùng chỉ mục GIN); mỗi từ khóa phải xuất hiện.
+  v_q := array_to_string(array(select t || ':*' from (select regexp_replace(x, '[^a-z0-9]', '', 'g') t from unnest(string_to_array(app.unaccent_vi(lower(trim(coalesce(p_q, '')))), ' ')) x) y where length(t) > 0), ' & ');
+  if v_q = '' or length(p_q) > 100 then return '[]'::jsonb; end if;
+  return coalesce((select jsonb_agg(row_to_json(x)::jsonb order by x.seq desc) from (
+    select g.id, g.conversation_id, g.seq, left(g.body, 200) body, sp.full_name sender_name, g.created_at, case when c.kind = 'direct' then op.full_name else c.name end conversation
+    from public.chat_messages g join public.chat_members m on m.conversation_id = g.conversation_id and m.user_id = auth.uid() and m.left_at is null and g.seq >= m.visible_from_seq
+    join public.chat_conversations c on c.id = g.conversation_id and c.org_id = v_org
+    left join public.profiles sp on sp.id = g.sender_id
+    left join lateral (select p.full_name from public.chat_members o join public.profiles p on p.id = o.user_id where o.conversation_id = c.id and o.user_id <> auth.uid() limit 1) op on c.kind = 'direct'
+    where g.deleted_at is null and (p_conv is null or g.conversation_id = p_conv) and to_tsvector('simple', g.body_norm) @@ to_tsquery('simple', v_q)
+    order by g.created_at desc, g.seq desc limit v_lim) x), '[]'::jsonb);
+end $$;
