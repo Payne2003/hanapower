@@ -24,7 +24,7 @@ describe("dữ liệu demo", () => {
     expect(() => run(...org)).toThrow(); // thiếu mật khẩu
     run("--password", "DemoMatKhau#1", ...org);
     const after = await counts();
-    const empty = Object.entries(after).filter(([, n]) => n === 0).map(([t]) => t);
+    const empty = Object.entries(after).filter(([t, n]) => n === 0 && !t.startsWith("chat_")) /* Trò chuyện: không nạp tin nhắn giả */.map(([t]) => t);
     expect(empty, `bảng còn trống: ${empty.join(", ")}`).toEqual([]);
     run("--password", "DemoMatKhau#1", ...org);
     expect(await counts()).toEqual(after);

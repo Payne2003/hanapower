@@ -189,8 +189,10 @@ describe("Nhắc tên & thông báo", () => {
       const conv = await group(q, [U.hieu, U.duy]);
       await as(U.duy); await q("select chat_set_pref($1, null, true)", [conv]);
       await as(U.leader);
+      const cnt0 = async (u: string) => Number((await su("select count(*)::int n from public.notifications where user_id = $1 and kind = 'chat'", [u]))[0]!.n);
+      const base = { [U.hieu]: await cnt0(U.hieu), [U.duy]: await cnt0(U.duy), [U.leader]: await cnt0(U.leader) } as Record<string, number>;
+      const cnt = async (u: string) => (await cnt0(u)) - base[u]!;
       await send(q, conv, "a"); await send(q, conv, "b"); await send(q, conv, "c");
-      const cnt = async (u: string) => Number((await su("select count(*)::int n from public.notifications where user_id = $1 and kind = 'chat'", [u]))[0]!.n);
       expect(await cnt(U.hieu)).toBe(1);
       expect(await cnt(U.duy)).toBe(0);
       expect(await cnt(U.leader)).toBe(0);
