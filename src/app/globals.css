@@ -84,3 +84,16 @@
     scrollbar-width: thin;
   }
 }
+
+/* Vùng bấm đủ lớn (≥ 32px; 40px trên màn hình cảm ứng) mà KHÔNG đổi bố cục: mở rộng bằng padding + margin âm. */
+@layer utilities {
+  main td a:not([class*="px-"]), main a.hover\:underline, main a[class*="gap-1"][class*="inline-flex"]:not([class*="border"]):not([class*="px-"]) {
+    padding-block: 0.4rem;
+    margin-block: -0.4rem;
+  }
+  main a[class*="rounded-full"][class*="border"] { min-height: 2rem; }
+  @media (pointer: coarse) {
+    main a[class*="rounded-full"][class*="border"], main [role="tab"] { min-height: 2.5rem; }
+    main td a:not([class*="px-"]), main a.hover\:underline { padding-block: 0.6rem; margin-block: -0.6rem; }
+  }
+}

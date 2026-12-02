@@ -42,7 +42,7 @@ function Bars({ items, valueKey = "count" }: { items: { label: string; value: nu
   );
 }
 function Box({ title, hint, children, testId }: { title: string; hint?: string; children: React.ReactNode; testId?: string }) {
-  return <section className="rounded-xl border bg-card p-4 shadow-[var(--shadow-card)]" data-testid={testId}><h2 className="text-sm font-semibold">{title}</h2>{hint ? <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p> : null}<div className="mt-3">{children}</div></section>;
+  return <section className="min-w-0 rounded-xl border bg-card p-4 shadow-[var(--shadow-card)]" data-testid={testId}><h2 className="text-sm font-semibold">{title}</h2>{hint ? <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p> : null}<div className="mt-3 overflow-x-auto">{children}</div></section>;
 }
 const pct = (v: number | null) => (v === null ? "Chưa có dữ liệu" : `${v}%`);
 

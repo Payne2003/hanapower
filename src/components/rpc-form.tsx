@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
 import { rpcFormAction } from "@/app/(app)/_actions/rpc";
 import { argKind, type FormField } from "@/lib/form-spec";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
@@ -65,6 +65,7 @@ export function RpcForm({
   variant?: "default" | "outline" | "soft";
 }) {
   const [state, action] = useActionState(rpcFormAction, null);
+  const uid = useId(); // id riêng cho từng biểu mẫu (nhiều biểu mẫu cùng RPC trên một trang không được trùng id)
   const spec = fields.map((f) => ({ name: f.name, type: argKind(f) }));
   return (
     <form
@@ -80,8 +81,8 @@ export function RpcForm({
       <input type="hidden" name="__ok" value={okMessage ?? ""} />
       <div className={cn("grid gap-4", columns === 1 ? "grid-cols-1" : columns === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3")}>
         {fields.map((f) => (
-          <Field key={f.name} label={f.label + (f.required ? " *" : "")} htmlFor={`${rpc}-${f.name}`} hint={f.hint} className={cn(f.wide || f.type === "textarea" || f.type === "checks" ? "sm:col-span-full" : undefined)}>
-            <FieldInput f={f} id={`${rpc}-${f.name}`} />
+          <Field key={f.name} label={f.label + (f.required ? " *" : "")} htmlFor={`${uid}-${f.name}`} hint={f.hint} className={cn(f.wide || f.type === "textarea" || f.type === "checks" ? "sm:col-span-full" : undefined)}>
+            <FieldInput f={f} id={`${uid}-${f.name}`} />
           </Field>
         ))}
       </div>

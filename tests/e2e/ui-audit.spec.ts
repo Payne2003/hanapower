@@ -11,8 +11,9 @@ test.setTimeout(900000);
 test("rà soát giao diện", async ({ browser }) => {
   const rep: Record<string, unknown>[] = [];
   for (const [label, vp] of [["pc", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }]] as const) {
+    if (process.env.UI_VIEW && process.env.UI_VIEW !== label) continue;
     const page = await login(browser, "admin@hanamedia.local", vp);
-    for (const r of ROUTES) {
+    for (const r of (process.env.UI_ROUTES ? process.env.UI_ROUTES.split(",") : ROUTES)) {
       const errs: string[] = [];
       const on = (m: import("@playwright/test").ConsoleMessage) => { if (m.type() === "error") errs.push(m.text().slice(0, 140)); };
       page.on("console", on);
@@ -25,12 +26,15 @@ test("rà soát giao diện", async ({ browser }) => {
         const over = document.documentElement.scrollWidth - vw;
         const wide = [...document.querySelectorAll("main *")].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.right > vw + 2 && !e.closest("[class*=overflow-x-auto],[class*=overflow-auto],table,pre,[data-allow-scroll]"); }).slice(0, 3).map((e) => e.tagName + "." + String(e.className).slice(0, 50));
         const h1 = document.querySelectorAll("h1").length;
-        const inputs = [...document.querySelectorAll("main input:not([type=hidden]):not([type=checkbox]):not([type=radio]), main select, main textarea")].filter((e) => { const i = e as HTMLInputElement; return !i.labels?.length && !i.getAttribute("aria-label") && !i.getAttribute("aria-labelledby") && !i.title; }).length;
+        const inputEls = [...document.querySelectorAll("main input:not([type=hidden]):not([type=checkbox]):not([type=radio]), main select, main textarea")].filter((e) => { const i = e as HTMLInputElement; return !i.labels?.length && !i.getAttribute("aria-label") && !i.getAttribute("aria-labelledby") && !i.title; });
+        const inputs = inputEls.length; const inputKinds = inputEls.slice(0, 4).map((e) => `${e.tagName}[name=${e.getAttribute("name")}][type=${e.getAttribute("type")}][ph=${e.getAttribute("placeholder")}]`);
         const imgs = [...document.querySelectorAll("img")].filter((e) => !e.hasAttribute("alt")).length;
-        const small = [...document.querySelectorAll("main a, main button")].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.height < 28 || b.width < 28) && !!(e.textContent?.trim() || e.getAttribute("aria-label")); }).length;
+        const smallEls = [...document.querySelectorAll("main a, main button")].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.height < 28 || b.width < 28) && !!(e.textContent?.trim() || e.getAttribute("aria-label")); });
+        const small = smallEls.length;
+        const smallKinds = Object.entries(smallEls.reduce((a: Record<string, number>, e) => { const k = `${e.tagName}|${e.closest("td") ? "td" : e.closest("[role=tablist]") ? "tab" : "-"}|${String(e.className).slice(0, 70)}|h${Math.round(e.getBoundingClientRect().height)}`; a[k] = (a[k] ?? 0) + 1; return a; }, {})).sort((x, y) => y[1] - x[1]).slice(0, 4);
         const iconBtn = [...document.querySelectorAll("main button")].filter((e) => !(e.textContent?.trim()) && !e.getAttribute("aria-label") && !e.getAttribute("title")).length;
         const empty = (document.querySelector("main")?.textContent ?? "").trim().length < 20;
-        return { over, wide, h1, inputs, imgs, small, iconBtn, empty, title: document.title };
+        return { over, wide, h1, inputs, inputKinds, imgs, small, smallKinds, iconBtn, empty, title: document.title };
       });
       const file = `${OUT}/shots/${label}${r.replace(/[^a-z0-9]+/gi, "_")}.png`;
       await page.screenshot({ path: file, fullPage: false });

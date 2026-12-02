@@ -14,7 +14,7 @@ type Opt = [string, string];
 type J = Record<string, unknown>;
 
 function Card({ title, hint, children, testId }: { title: string; hint?: string; children: React.ReactNode; testId?: string }) {
-  return <section className="rounded-xl border bg-card p-4" data-testid={testId}><h3 className="text-sm font-semibold">{title}</h3>{hint ? <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p> : null}<div className="mt-3">{children}</div></section>;
+  return <section className="min-w-0 rounded-xl border bg-card p-4" data-testid={testId}><h3 className="text-sm font-semibold">{title}</h3>{hint ? <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p> : null}<div className="mt-3 overflow-x-auto">{children}</div></section>;
 }
 function Bar({ pct, color = "var(--primary)" }: { pct: number; color?: string }) {
   return <div className="h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden><div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, pct))}%`, background: color }} /></div>;

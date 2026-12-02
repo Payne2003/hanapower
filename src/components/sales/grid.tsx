@@ -63,7 +63,7 @@ export function SalesGrid({ rows, cols, cfg, sortLinks, sort, dir, openHref, sel
   const sortIcon = (key: string | undefined) => (!key ? null : sort === key ? (dir === "asc" ? <ArrowUp className="size-3.5" aria-hidden /> : <ArrowDown className="size-3.5" aria-hidden />) : <ArrowUpDown className="size-3.5 opacity-40" aria-hidden />);
   const head1 = (c: ColDef, key: string) => (
     <span className="inline-flex items-center gap-1">{c.sort && sortLinks[c.sort] ? <Link href={sortLinks[c.sort]!} replace scroll={false} className="inline-flex items-center gap-1 hover:text-foreground">{c.label}{sortIcon(c.sort)}</Link> : c.label}
-      {key !== cfg.fixedCol ? <button type="button" onClick={() => togglePin(key)} aria-label={pins.includes(key) ? `Bỏ ghim cột ${c.label}` : `Ghim cột ${c.label}`} aria-pressed={pins.includes(key)} className="opacity-0 hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-60"><Pin className={cn("size-3", pins.includes(key) && "fill-current")} aria-hidden /></button> : null}</span>
+      {key !== cfg.fixedCol ? <button type="button" onClick={() => togglePin(key)} aria-label={pins.includes(key) ? `Bỏ ghim cột ${c.label}` : `Ghim cột ${c.label}`} aria-pressed={pins.includes(key)} className="p-2 -m-2 opacity-0 hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-60"><Pin className={cn("size-3", pins.includes(key) && "fill-current")} aria-hidden /></button> : null}</span>
   );
   const resizer = (k: string, label: string) => <span role="separator" aria-orientation="vertical" aria-label={`Kéo để đổi độ rộng cột ${label}`} onPointerDown={(e) => startResize(k, e)} onPointerMove={moveResize} onPointerUp={endResize} className="absolute inset-y-0 right-0 w-1.5 cursor-col-resize hover:bg-primary/30" />;
 

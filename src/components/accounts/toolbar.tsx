@@ -68,8 +68,8 @@ export function ColumnPicker({ cols, moneyOk }: { cols: ColKey[]; moneyOk: boole
             <li key={k} className="flex items-center gap-2 py-1">
               <input id={`col-${k}`} type="checkbox" checked onChange={() => toggle(k)} className="size-4 accent-[var(--primary)]" />
               <label htmlFor={`col-${k}`} className="flex-1">{c.label}</label>
-              <button type="button" aria-label={`Đưa cột ${c.label} lên`} disabled={i === 0} onClick={() => move(k, -1)} className="grid size-6 place-items-center rounded hover:bg-muted disabled:opacity-30"><ArrowUp className="size-3.5" aria-hidden /></button>
-              <button type="button" aria-label={`Đưa cột ${c.label} xuống`} disabled={i === list.length - 1} onClick={() => move(k, 1)} className="grid size-6 place-items-center rounded hover:bg-muted disabled:opacity-30"><ArrowDown className="size-3.5" aria-hidden /></button>
+              <button type="button" aria-label={`Đưa cột ${c.label} lên`} disabled={i === 0} onClick={() => move(k, -1)} className="grid size-8 place-items-center rounded hover:bg-muted disabled:opacity-30"><ArrowUp className="size-3.5" aria-hidden /></button>
+              <button type="button" aria-label={`Đưa cột ${c.label} xuống`} disabled={i === list.length - 1} onClick={() => move(k, 1)} className="grid size-8 place-items-center rounded hover:bg-muted disabled:opacity-30"><ArrowDown className="size-3.5" aria-hidden /></button>
             </li>) : null; })}
           {avail.filter((c) => !on(c.key)).map((c) => (
             <li key={c.key} className="flex items-center gap-2 py-1 text-muted-foreground">
@@ -127,7 +127,7 @@ export function ViewsMenu({ views, params, canShare, defaultView }: {
           <ul className="mb-3 max-h-48 overflow-auto" data-testid="saved-views">{views.map((v) => (
             <li key={v.id} className="flex items-center gap-1 py-1">
               <Link href={`/tai-khoan${v.params ? `?${v.params}` : "?loc="}`} className="flex-1 truncate hover:text-primary hover:underline" data-testid="saved-view-link">{v.name}{v.shared ? <span className="ml-1 text-xs text-muted-foreground">· dùng chung</span> : null}</Link>
-              {v.mine ? <button type="button" aria-label={`Xóa góc nhìn ${v.name}`} className="grid size-6 place-items-center rounded hover:bg-muted" onClick={() => start(async () => { await deleteViewAction(v.id); router.refresh(); })}><Trash2 className="size-3.5" aria-hidden /></button> : null}
+              {v.mine ? <button type="button" aria-label={`Xóa góc nhìn ${v.name}`} className="grid size-8 place-items-center rounded hover:bg-muted" onClick={() => start(async () => { await deleteViewAction(v.id); router.refresh(); })}><Trash2 className="size-3.5" aria-hidden /></button> : null}
             </li>))}</ul>
         ) : <p className="mb-3 text-xs text-muted-foreground">Chưa có góc nhìn nào được lưu.</p>}
         <SaveViewForm params={clean} canShare={canShare} />

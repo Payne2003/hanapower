@@ -56,7 +56,7 @@ export function WorkCalendar({ cards, mode, anchor, today, base }: { cards: Card
                 <div className="grid grid-cols-7">
                   {days.map((d) => (
                     <div key={d} data-day={d} style={{ minHeight: `${2.25 + Math.max(lanes, 1) * 1.75}rem` }} className={cn("border-r px-1.5 pt-1 last:border-r-0", mode === "thang" && d.slice(0, 7) !== month && "bg-muted/30 text-muted-foreground", d === today && "bg-primary-soft/40")}>
-                      <span className={cn("inline-grid size-6 place-items-center rounded-full text-xs tabular-nums", d === today && "bg-primary font-semibold text-primary-foreground")}>{Number(d.slice(8, 10))}</span>
+                      <span className={cn("inline-grid size-8 place-items-center rounded-full text-xs tabular-nums", d === today && "bg-primary font-semibold text-primary-foreground")}>{Number(d.slice(8, 10))}</span>
                     </div>
                   ))}
                 </div>
