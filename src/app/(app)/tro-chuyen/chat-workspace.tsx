@@ -203,7 +203,6 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
   const renderMsg = (m: Msg, prev: Msg | undefined, inThread = false) => {
     const mine = m.sender_id === me.id; const sys = m.kind === "system";
     const grouped = !!prev && prev.sender_id === m.sender_id && !sys && new Date(m.created_at).getTime() - new Date(prev.created_at).getTime() < 5 * 60000 && !prev.deleted;
-    const task = m.entity?.type === "task" ? tasks[m.entity.id] : undefined;
     return (
       <div key={m.id} id={`m-${m.seq}`} className={cn("group relative flex gap-3 px-4 py-0.5 hover:bg-muted/50", !grouped && "mt-3", m.mentions_me && "bg-primary-soft/40")}>
         <div className="w-9 shrink-0">{!grouped && <Avatar name={m.sender_name} />}</div>
