@@ -39,10 +39,12 @@ test("Cài đặt → Hồ sơ của tôi: nhân viên thường xem hồ sơ c�
   await h.getByRole("button", { name: "Lưu địa chỉ" }).click();
   await expect(h.getByText("Đã lưu thông tin.")).toBeVisible();
   const mail = `hieu.tu.sua.${Date.now() % 100000}@gmail.example`;
+  if (!await h.getByTestId("add-email").isVisible()) await h.getByRole("region", { name: "Email cá nhân" }).locator("summary").click();
   await h.getByTestId("add-email").getByLabel("Email cá nhân").fill(mail);
   await h.getByTestId("add-email").getByLabel("Đặt làm email chính").check();
   await h.getByRole("button", { name: "Thêm email" }).click();
   await expect(h.getByTestId("my-emails").locator(`li[data-email="${mail}"]`)).toContainText("Chính");
+  if (!await h.getByTestId("add-phone").isVisible()) await h.getByRole("region", { name: "Số điện thoại" }).locator("summary").click();
   await h.getByTestId("add-phone").getByLabel("Số điện thoại").fill("0912 345 678");
   await h.getByRole("button", { name: "Thêm số điện thoại" }).click();
   await expect(h.getByTestId("my-phones")).toContainText("0912345678");
@@ -51,6 +53,7 @@ test("Cài đặt → Hồ sơ của tôi: nhân viên thường xem hồ sơ c�
   await expect(h.getByTestId("personal-info")).toContainText(mail);
   // email trùng bị từ chối với thông báo rõ
   await h.getByText("Chỉnh sửa thông tin").click();
+  if (!await h.getByTestId("add-email").isVisible()) await h.getByRole("region", { name: "Email cá nhân" }).locator("summary").click();
   await h.getByTestId("add-email").getByLabel("Email cá nhân").fill(mail);
   await h.getByRole("button", { name: "Thêm email" }).click();
   await expect(h.getByRole("alert").filter({ hasText: "đã được dùng" })).toBeVisible();

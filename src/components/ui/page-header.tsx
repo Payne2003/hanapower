@@ -6,11 +6,11 @@ export function PageHeader({ title, description, actions, eyebrow, className }: 
   title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; eyebrow?: React.ReactNode; className?: string;
 }) {
   return (
-    <header className={cn("flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}>
-      <div className="min-w-0">
-        {eyebrow ? <div className="mb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">{eyebrow}</div> : null}
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
+    <header className={cn("flex flex-wrap items-end justify-between gap-x-5 gap-y-4 border-b pb-5", className)}>
+      <div className="min-w-0 flex-auto basis-64">
+        {eyebrow ? <div className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">{eyebrow}</div> : null}
+        <h1 className="text-[clamp(1.55rem,2.6vw,2.1rem)] leading-tight font-semibold tracking-tight [overflow-wrap:anywhere]">{title}</h1>
+        {description ? <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
@@ -31,13 +31,13 @@ export function StatCard({ label, value, icon, tone = "green", hint, testId, hre
     slate: "bg-slate-100 text-slate-700",
   };
   const body = (
-    <div className="flex h-full min-w-0 items-start gap-3 rounded-xl border bg-card p-4 shadow-[var(--shadow-card)] transition-shadow hover:shadow-[var(--shadow-pop)]">
-      {icon ? <div className={cn("grid size-10 shrink-0 place-items-center rounded-lg [&_svg]:size-5", tones[tone])}>{icon}</div> : null}
-      <div className="min-w-0 flex-1">
-        <p className="text-xs font-medium text-muted-foreground">{label}</p>
-        <p className="mt-0.5 break-words text-xl font-semibold tabular-nums tracking-tight sm:text-2xl" data-testid={testId}>{value}</p>
-        {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+    <div className="flex h-full min-w-0 flex-col gap-3 rounded-xl border bg-card p-3.5 shadow-[var(--shadow-card)] sm:p-5">
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 text-xs font-semibold leading-relaxed text-muted-foreground">{label}</p>
+        {icon ? <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg [&_svg]:size-4", tones[tone])}>{icon}</span> : null}
       </div>
+      <p className="text-2xl leading-tight font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-3xl" data-testid={testId}>{value}</p>
+      {hint ? <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p> : null}
     </div>
   );
   return href ? <a href={href} className="block h-full min-w-0 rounded-xl">{body}</a> : body;

@@ -40,10 +40,11 @@ export default async function DashboardPage() {
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-7">
       <PageHeader
+        className="studio-banner rounded-2xl border-0 p-5 sm:p-8 [&_p]:text-white/85 [&_.uppercase]:text-[#c9deb2]"
         eyebrow={`${formatDate(ctx.today)} · ${ctx.org_name}`}
         title={<>Xin chào, {ctx.full_name}</>}
         description={`${greeting()}! ${todo.length ? `Bạn có ${todo.length} việc cần xử lý.` : "Hiện không có việc nào đang chờ bạn."}`}
-        actions={<Link href="/video" className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary-hover"><Clapperboard className="size-4" aria-hidden />Danh sách video</Link>}
+        actions={<Link href="/video" className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#d9ecc5] px-4 text-sm font-semibold text-[#153d32] hover:bg-white"><Clapperboard className="size-4" aria-hidden />Danh sách video</Link>}
       />
 
       <section aria-label="Chỉ số tháng" className="grid grid-cols-2 gap-3 lg:grid-cols-4">

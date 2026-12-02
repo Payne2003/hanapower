@@ -103,10 +103,10 @@ export function WorkBoard({ cards: initial, query, selected, mode = "status", gr
               onDragOver={(e) => { e.preventDefault(); setOver(col.id); }}
               onDragLeave={() => setOver((o) => (o === col.id ? null : o))}
               onDrop={(e) => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData("text/plain"); if (id) { if (byGroup) moveGroup(id, col.id); else move(id, col.id as ColumnId); } }}
-              className={cn("flex min-w-0 flex-col gap-2 rounded-xl border bg-muted/40 p-2.5 transition-colors", over === col.id && "border-primary bg-primary-soft/50")}
+              className={cn("flex min-w-0 flex-col gap-2 rounded-xl border bg-muted/80 p-3 transition-colors", over === col.id && "border-primary bg-primary-soft/50")}
             >
-              <header className="flex items-center justify-between gap-2 px-1.5 pt-1">
-                <h3 className="flex items-center gap-2 text-sm font-semibold"><span className="size-2.5 rounded-full" style={{ background: col.color }} aria-hidden />{col.label}
+              <header className="flex items-center justify-between gap-2 border-b px-1 pb-2.5">
+                <h3 className="flex items-center gap-2 text-sm font-semibold"><span className="h-4 w-1 rounded-full" style={{ background: col.color }} aria-hidden />{col.label}
                   <span className="rounded-full bg-background px-2 py-0.5 text-xs font-normal tabular-nums text-muted-foreground" data-testid={`count-${col.id}`}>{list.length}</span></h3>
                 {col.custom ? (
                   <span className="flex items-center gap-0.5 text-[11px] text-muted-foreground">

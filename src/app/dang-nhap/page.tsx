@@ -11,14 +11,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (await isSystemEmpty()) redirect("/khoi-tao");
   return (
     <main className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-      <section className="relative hidden overflow-hidden bg-[linear-gradient(135deg,#145c3a,#0a3523)] p-12 text-white lg:flex lg:flex-col lg:justify-between">
+      <section className="studio-banner hidden p-12 xl:p-16 lg:flex lg:flex-col lg:justify-between">
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icons/icon.svg" alt="" width={44} height={44} className="size-11 rounded-xl ring-1 ring-white/20" />
           <span className="text-lg font-semibold">HANA Studio</span>
         </div>
         <div className="max-w-md">
-          <h2 className="text-3xl font-semibold leading-tight tracking-tight">Từ ý tưởng đến video đã đăng — trên một bảng chung.</h2>
+          <h2 className="text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">Từ ý tưởng đến video đã đăng — trên một bảng chung.</h2>
           <p className="mt-4 text-white/75">Content chuẩn bị tài nguyên, Editor nhận và dựng, Leader duyệt và đăng. Mọi bước được theo dõi, thông báo và báo cáo tự động.</p>
           <ul className="mt-8 grid gap-3 text-sm text-white/85">
             {["Bàn giao Content → Editor có xác nhận", "Duyệt bản dựng, yêu cầu sửa có ghi chú", "Báo cáo tháng và xuất Excel một chạm"].map((t) => (
@@ -27,7 +27,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </ul>
         </div>
         <p className="text-xs text-white/50">© HANA MEDIA</p>
-        <div className="pointer-events-none absolute -right-24 -bottom-24 size-96 rounded-full bg-white/5" aria-hidden />
       </section>
       <section className="grid place-items-center bg-background px-4 py-10">
         <div className="w-full max-w-sm">
@@ -40,7 +39,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             </div>
           </div>
           <div className="rounded-2xl border bg-card p-6 shadow-[var(--shadow-pop)]">
-            <h2 className="mb-1 text-lg font-semibold">Đăng nhập</h2>
+            <h2 className="mb-2 text-2xl font-semibold tracking-tight">Đăng nhập</h2>
             <p className="mb-5 text-sm text-muted-foreground">Dùng email công việc do quản trị hệ thống cấp.</p>
             {loi === "khong-hoat-dong" ? (
               <Alert tone="warning" className="mb-4">Tài khoản đã bị khóa hoặc chưa có hồ sơ nhân sự. Liên hệ quản trị hệ thống.</Alert>

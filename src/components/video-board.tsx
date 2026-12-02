@@ -108,7 +108,7 @@ function VideoRows({ videos, c }: { videos: Video[]; c: Ctx }) {
       <div className="hidden overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-card)] lg:block">
         <div className="scrollbar-thin relative overflow-x-auto">
           <table className="w-full min-w-[980px] text-sm" data-testid="video-table">
-            <thead className="border-b bg-muted/60 text-left text-xs font-medium text-muted-foreground">
+            <thead className="border-b bg-muted/85 text-left text-xs font-semibold text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 font-medium">Video</th><th className="px-3 py-3 font-medium">Content</th><th className="px-3 py-3 font-medium">Editor</th>
                 <th className="px-3 py-3 font-medium">Hạng mục</th><th className="px-3 py-3 font-medium">Bàn giao</th><th className="px-3 py-3 font-medium">Giai đoạn · việc tiếp theo</th>
@@ -155,8 +155,8 @@ function VideoColumns({ videos, stages, c }: { videos: Video[]; stages: Video["s
       {stages.map((s) => {
         const col = videos.filter((v) => v.stage === s);
         return (
-          <section key={s} aria-label={`Cột ${STAGE[s].label}`} className="flex w-[17.5rem] shrink-0 snap-start flex-col gap-2 rounded-xl bg-muted/70 p-2">
-            <h3 className="flex items-center gap-2 px-2 pt-1 pb-0.5 text-sm font-semibold"><span className={cn("size-2 rounded-full", STAGE_DOT[s])} aria-hidden />{STAGE[s].label}<span className="ml-auto rounded-full bg-card px-2 py-0.5 text-xs font-medium text-muted-foreground">{col.length}</span></h3>
+          <section key={s} aria-label={`Cột ${STAGE[s].label}`} className="flex w-[17.5rem] shrink-0 snap-start flex-col gap-2 rounded-xl border bg-muted/80 p-3">
+            <h3 className="flex items-center gap-2 border-b px-1 pt-1 pb-2.5 text-sm font-semibold"><span className={cn("size-2 rounded-full", STAGE_DOT[s])} aria-hidden />{STAGE[s].label}<span className="ml-auto rounded-full bg-card px-2 py-0.5 text-xs font-medium text-muted-foreground">{col.length}</span></h3>
             {col.length === 0 ? <p className="px-2 py-4 text-center text-xs text-muted-foreground">Trống</p> : null}
             {col.map((v) => (
               <button key={v.id} type="button" id={`row-${v.id}`} data-row data-testid="video-kanban-card" data-code={v.code} onClick={(e) => c.select(v.id, e.currentTarget)} aria-pressed={c.selectedId === v.id}

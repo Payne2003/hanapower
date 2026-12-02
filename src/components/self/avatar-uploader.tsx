@@ -31,14 +31,14 @@ export function AvatarUploader({ name, src }: { name: string; src?: string }) {
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-4" data-testid="avatar-uploader">
+    <div className="flex min-w-0 flex-wrap items-center gap-4" data-testid="avatar-uploader">
       {preview ? (
         <span className="relative inline-grid size-20 shrink-0 overflow-hidden rounded-full ring-2 ring-primary" data-testid="avatar-preview">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={preview} alt="Xem trước ảnh đại diện" className="size-full object-cover" />
         </span>
       ) : <Avatar name={name} src={src} className="size-20 text-2xl" />}
-      <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex min-w-0 max-w-full flex-col gap-2">
         <form action={action} className="flex flex-wrap items-center gap-2" aria-label="Tải ảnh đại diện">
           <input ref={input} type="file" name="file" accept="image/jpeg,image/png,image/webp" aria-label="Chọn ảnh đại diện" onChange={(e) => pick(e.target.files?.[0])}
             className="max-w-full text-sm file:mr-3 file:rounded-lg file:border file:bg-card file:px-3 file:py-2 file:text-sm" />

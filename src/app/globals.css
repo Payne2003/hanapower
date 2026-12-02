@@ -5,21 +5,21 @@
  * Nền trung tính hơi ấm, thẻ trắng có bóng nhẹ, xanh lá đậm cho hành động chính, vàng làm điểm nhấn (theo icon).
  */
 :root {
-  --background: oklch(0.975 0.004 145);
-  --foreground: oklch(0.22 0.012 160);
+  --background: #f6f6f0;
+  --foreground: #1c302a;
   --card: oklch(1 0 0);
-  --muted: oklch(0.955 0.006 145);
+  --muted: #edf1ea;
   --muted-foreground: oklch(0.5 0.012 160);
-  --border: oklch(0.915 0.008 145);
+  --border: #dce2d9;
   --input: oklch(0.88 0.01 145);
-  --primary: oklch(0.45 0.115 155);
+  --primary: #246447;
   --primary-hover: oklch(0.39 0.105 155);
   --primary-foreground: oklch(0.99 0 0);
   --primary-soft: oklch(0.955 0.035 155);
   --accent: oklch(0.82 0.15 80);
   --destructive: oklch(0.56 0.2 27);
   --ring: oklch(0.6 0.13 155);
-  --sidebar: oklch(0.99 0.002 145);
+  --sidebar: #173e33;
   --radius: 0.75rem;
 }
 
@@ -44,7 +44,7 @@
   --radius-xl: calc(var(--radius) + 0.25rem);
   /* Be Vietnam Pro: phông thiết kế cho tiếng Việt, đóng gói kèm ứng dụng (không tải từ Internet). */
   --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
-  --shadow-card: 0 1px 2px oklch(0.2 0.02 160 / 0.05), 0 1px 3px oklch(0.2 0.02 160 / 0.04);
+  --shadow-card: 0 2px 6px -4px rgb(28 56 43 / 18%);
   --shadow-pop: 0 10px 30px -12px oklch(0.2 0.03 160 / 0.25);
 }
 
@@ -95,5 +95,28 @@
   @media (pointer: coarse) {
     main a[class*="rounded-full"][class*="border"], main [role="tab"] { min-height: 2.5rem; }
     main td a:not([class*="px-"]), main a.hover\:underline { padding-block: 0.6rem; margin-block: -0.6rem; }
+  }
+}
+
+@layer components {
+  .studio-banner {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: linear-gradient(115deg, #153e32 20%, #295d47);
+    color: white;
+  }
+
+  .studio-banner::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    width: 34rem;
+    aspect-ratio: 1;
+    right: -12rem;
+    bottom: -21rem;
+    border-radius: 50%;
+    background: repeating-radial-gradient(circle, transparent 0 11px, rgb(207 233 185 / 15%) 12px 13px);
   }
 }

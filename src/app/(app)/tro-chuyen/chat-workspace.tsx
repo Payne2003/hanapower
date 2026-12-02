@@ -217,7 +217,7 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
           {(m.pinned || m.bookmarked) && <div className="mt-0.5 flex gap-2 text-xs text-muted-foreground">{m.pinned && <span className="flex items-center gap-0.5"><Pin className="size-3" />Đã ghim</span>}{m.bookmarked && <span className="flex items-center gap-0.5"><Bookmark className="size-3" />Đã lưu</span>}</div>}
         </div>
         {!m.deleted && !sys && (
-          <div className="absolute -top-3 right-4 hidden items-center gap-0.5 rounded-lg border bg-card p-0.5 shadow-sm group-hover:flex" role="toolbar" aria-label="Thao tác tin nhắn">
+          <div className="absolute -top-3 right-4 hidden max-w-full flex-wrap items-center gap-0.5 rounded-lg border bg-card p-0.5 shadow-sm group-hover:flex" role="toolbar" aria-label="Thao tác tin nhắn">
             {EMOJI.slice(0, 3).map((e) => <button key={e} className="rounded px-1 text-sm hover:bg-muted" aria-label={`Thả ${e}`} onClick={() => act("chat_react", { p_msg: m.id, p_emoji: e })}>{e}</button>)}
             <button title="Trả lời" aria-label="Trả lời" className="rounded p-1 hover:bg-muted" onClick={() => setReply(m)}><CornerUpLeft className="size-3.5" /></button>
             {!inThread && <button title="Chuỗi trả lời" aria-label="Chuỗi trả lời" className="rounded p-1 hover:bg-muted" onClick={() => openThread(m)}><MessageSquareReply className="size-3.5" /></button>}
@@ -234,11 +234,11 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
   const renderList = (ms: Msg[], inThread = false) => ms.map((m, i) => (<div key={m.id}>{(i === 0 || day(ms[i - 1]!.created_at) !== day(m.created_at)) && <div className="my-3 flex items-center gap-3 px-4 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />{day(m.created_at)}<span className="h-px flex-1 bg-border" /></div>}{renderMsg(m, ms[i - 1], inThread)}</div>));
 
   return (
-    <div className="-mx-4 -my-5 flex h-[calc(100dvh-0px)] overflow-hidden border bg-card sm:-mx-6 lg:-mx-8 lg:-my-8" aria-label="Trung tâm trao đổi HANA Connect">
+    <div className="-mx-4 -my-5 flex h-[calc(100dvh-3.5rem)] overflow-hidden bg-card sm:-mx-6 lg:m-0 lg:h-[calc(100dvh-4rem)] lg:rounded-2xl lg:border lg:shadow-[var(--shadow-card)]" aria-label="Trung tâm trao đổi HANA Connect">
       {/* Danh sách cuộc trò chuyện */}
-      <aside className={cn("relative flex shrink-0 flex-col border-r bg-card", active && "max-md:hidden")} style={{ width: sideW }}>
+      <aside className={cn("relative flex shrink-0 flex-col border-r bg-card max-md:min-w-full", active && "max-md:hidden")} style={{ width: sideW }}>
         <div className="flex items-center gap-2 border-b p-3">
-          <h1 className="flex-1 text-base font-semibold">Trò chuyện{totalUnread > 0 && <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground" aria-label={`${totalUnread} chưa đọc`}>{totalUnread}</span>}</h1>
+          <h1 className="flex-1 text-xl font-semibold tracking-tight">Trò chuyện{totalUnread > 0 && <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground" aria-label={`${totalUnread} chưa đọc`}>{totalUnread}</span>}</h1>
           <Button size="icon-sm" variant="soft" onClick={() => setNewDlg(true)} aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới"><Plus /></Button>
         </div>
         <div className="space-y-2 border-b p-3">
@@ -267,7 +267,7 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
       {/* Không gian trò chuyện */}
       <section className={cn("flex min-w-0 flex-1 flex-col", !active && "max-md:hidden")}>
         {!conv ? (
-          <div className="grid flex-1 place-items-center p-8 text-center text-muted-foreground"><div><MessagesSquare className="mx-auto mb-3 size-10" /><p className="font-medium text-foreground">Chọn một cuộc trò chuyện</p><p className="text-sm">hoặc bấm + để nhắn tin cho đồng nghiệp, tạo nhóm hay kênh.</p></div></div>
+          <div className="grid flex-1 place-items-center bg-muted/40 p-8 text-center text-muted-foreground"><div><MessagesSquare className="mx-auto mb-4 size-16 rounded-2xl bg-primary-soft p-4 text-primary" /><p className="font-medium text-foreground">Chọn một cuộc trò chuyện</p><p className="text-sm">hoặc bấm + để nhắn tin cho đồng nghiệp, tạo nhóm hay kênh.</p></div></div>
         ) : (<>
           <header className="flex items-center gap-3 border-b px-4 py-2.5">
             <button className="md:hidden" aria-label="Quay lại" onClick={() => { setActive(null); history.replaceState(null, "", "/tro-chuyen"); }}><ChevronRight className="size-5 rotate-180" /></button>

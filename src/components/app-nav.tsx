@@ -72,18 +72,18 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
   const Brand = (
-    <Link href="/" className="flex items-center gap-2.5 rounded-lg px-1.5 py-1">
+    <Link href="/" className="flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-white">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/icons/icon.svg" alt="" width={34} height={34} className="size-[34px] shrink-0" />
       <div className="min-w-0 leading-tight">
         <p className="text-[15px] font-semibold tracking-tight">HANA Studio</p>
-        <p className="truncate text-xs text-muted-foreground" title={orgName}>{orgName}</p>
+        <p className="truncate text-xs text-[#bdcfc5]" title={orgName}>{orgName}</p>
       </div>
     </Link>
   );
 
   const nav = (
-    <nav aria-label="Điều hướng chính" className="flex flex-1 flex-col gap-3 overflow-y-auto pr-1">
+    <nav aria-label="Điều hướng chính" className="scrollbar-thin flex flex-1 flex-col gap-4 overflow-y-auto border-t border-white/15 pt-4 pr-1">
       {searchable ? (
         <form action="/tim-kiem" method="get" role="search" className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -92,7 +92,7 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
       ) : null}
       {groups.map((g, gi) => (
         <div key={g.label ?? gi} className="flex flex-col gap-0.5">
-          {g.label ? <p className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">{g.label}</p> : null}
+          {g.label ? <p className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-wider text-[#b1c9ba]">{g.label}</p> : null}
           {g.items.map((it) => {
             const Icon = ICONS[it.icon];
             const active = isActive(it.href);
@@ -103,11 +103,11 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                  active ? "bg-primary-soft text-primary" : "text-foreground/75 hover:bg-muted hover:text-foreground",
+                  active ? "bg-[#d9ecc5] text-[#153d32]" : "text-[#e1ebe5] hover:bg-white/10 hover:text-white",
                 )}
               >
-                {active ? <span className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-primary" aria-hidden /> : null}
-                <Icon className={cn("size-[17px]", active ? "text-primary" : "text-muted-foreground group-hover:text-foreground")} aria-hidden />
+                {active ? <span className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-[#56854e]" aria-hidden /> : null}
+                <Icon className={cn("size-[17px]", active ? "text-primary" : "text-[#adc6b9] group-hover:text-white")} aria-hidden />
                 <span className="flex-1">{it.label}</span>
                 {it.badge ? (
                   <span className="min-w-5 rounded-full bg-primary px-1.5 py-0.5 text-center text-[11px] leading-none text-primary-foreground" aria-label={`${it.badge} mục chưa đọc`}>
@@ -123,16 +123,16 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
   );
 
   const footer = (
-    <div className="flex items-center gap-3 rounded-xl border bg-card p-3">
+    <div className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/10 p-3 text-white">
       <Link href="/cai-dat/ho-so" onClick={() => setOpen(false)} aria-label="Hồ sơ của tôi" data-testid="sidebar-profile" className="flex min-w-0 flex-1 items-center gap-3 rounded-lg hover:opacity-80">
         <Avatar name={userName} src={avatarSrc(userId, avatarVersion)} className="size-9 text-xs" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{userName}</p>
-          <p className="truncate text-xs text-muted-foreground">{roleLabel}</p>
+          <p className="truncate text-xs text-[#c9d8cf]">{roleLabel}</p>
         </div>
       </Link>
       <form action={logoutAction}>
-        <button type="submit" title="Đăng xuất" aria-label="Đăng xuất" className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground">
+        <button type="submit" title="Đăng xuất" aria-label="Đăng xuất" className="grid size-8 place-items-center rounded-lg text-[#c9d8cf] hover:bg-white/10 hover:text-white">
           <LogOut className="size-4" aria-hidden />
         </button>
       </form>
@@ -142,14 +142,14 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
   return (
     <>
       {/* Thanh trên cùng: điện thoại, máy tính bảng, cửa sổ hẹp */}
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-card/90 px-3 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-[#1c473a] bg-sidebar px-3 text-white lg:hidden">
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label="Mở menu"
-          className="grid size-10 place-items-center rounded-lg hover:bg-muted"
+          className="grid size-10 place-items-center rounded-lg hover:bg-white/10"
         >
           <Menu className="size-5" />
         </button>
@@ -157,7 +157,7 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
       </header>
 
       {/* Ngăn kéo menu */}
-      <div className={cn("fixed inset-0 z-40 lg:hidden", open ? "pointer-events-auto" : "pointer-events-none")} aria-hidden={!open}>
+      <div className={cn("fixed inset-0 z-40 lg:hidden", open ? "pointer-events-auto" : "pointer-events-none")} aria-hidden={!open} inert={!open}>
         <div className={cn("absolute inset-0 bg-black/30 transition-opacity", open ? "opacity-100" : "opacity-0")} onClick={() => setOpen(false)} />
         <div
           id="mobile-nav"
@@ -171,7 +171,7 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
         >
           <div className="flex items-center justify-between">
             {Brand}
-            <button type="button" onClick={() => setOpen(false)} aria-label="Đóng menu" className="grid size-9 place-items-center rounded-lg hover:bg-muted">
+            <button type="button" onClick={() => setOpen(false)} aria-label="Đóng menu" className="text-white grid size-9 place-items-center rounded-lg hover:bg-white/10">
               <X className="size-5" />
             </button>
           </div>
@@ -181,7 +181,7 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
       </div>
 
       {/* Thanh bên: màn hình rộng */}
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-4 border-r bg-sidebar px-3 py-4 lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-4 border-r bg-sidebar px-4 py-5 lg:flex">
         {Brand}
         {nav}
         {footer}

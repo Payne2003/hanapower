@@ -25,7 +25,7 @@ export function VideoTable({ videos, names, today }: { videos: Video[]; names: N
       <div className="hidden overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-card)] lg:block">
         <div className="scrollbar-thin overflow-x-auto">
           <table className="w-full text-sm" data-testid="video-table">
-            <thead className="border-b bg-muted/60 text-left text-xs font-medium text-muted-foreground">
+            <thead className="border-b bg-muted/85 text-left text-xs font-semibold text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 font-medium">Video</th>
                 <th className="px-3 py-3 font-medium">Content</th>
@@ -154,8 +154,8 @@ export function VideoKanban({ videos, names, today, stages }: { videos: Video[];
       {stages.map((s) => {
         const col = videos.filter((v) => v.stage === s);
         return (
-          <section key={s} aria-label={`Cột ${STAGE[s].label}`} className="flex w-[17rem] shrink-0 snap-start flex-col gap-2 rounded-xl bg-muted/70 p-2">
-            <h3 className="flex items-center gap-2 px-2 pt-1 pb-0.5 text-sm font-semibold">
+          <section key={s} aria-label={`Cột ${STAGE[s].label}`} className="flex w-[17rem] shrink-0 snap-start flex-col gap-2 rounded-xl border bg-muted/80 p-3">
+            <h3 className="flex items-center gap-2 border-b px-1 pt-1 pb-2.5 text-sm font-semibold">
               <span className={cn("size-2 rounded-full", STAGE_DOT[s])} aria-hidden />
               {STAGE[s].label}
               <span className="ml-auto rounded-full bg-card px-2 py-0.5 text-xs font-medium text-muted-foreground">{col.length}</span>
