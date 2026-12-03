@@ -1,3 +1,5 @@
+import { NotificationListener } from "@/components/notification-listener";
+import { getPublicEnv } from "@/lib/env";
 import { AppNav, type NavGroup, type NavItem } from "@/components/app-nav";
 import { requireContext, can, hasRole } from "@/lib/auth";
 import { ROLE_LABEL } from "@/lib/labels";
@@ -9,10 +11,11 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createSupabaseServerClient();
   // Chạy song song: ngữ cảnh người dùng và số thông báo chưa đọc
-  const [ctx, { count: unread }, { data: chatUnread }] = await Promise.all([
+  const [ctx, { count: unread }, { data: chatUnread }, { data: newestNotification }] = await Promise.all([
     requireContext(),
     supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
     supabase.rpc("chat_unread_total"),
+    supabase.from("notifications").select("id").order("id", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
   const crm = can(ctx, "crm.view");
@@ -59,7 +62,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex min-h-dvh flex-col lg:flex-row">
       <AppNav searchable={staff} groups={groups} orgName={ctx.org_name} userName={ctx.full_name} userId={ctx.user_id} avatarVersion={ctx.avatar_updated_at ?? null} roleLabel={roleLabel} logoutAction={signOut} />
-      <main id="noi-dung" className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+      <main id="noi-dung" className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
+        <NotificationListener key={ctx.user_id} env={getPublicEnv()} userId={ctx.user_id} initialId={newestNotification?.id ?? 0} />
+        {children}
+      </main>
     </div>
   );
 }
