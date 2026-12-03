@@ -5,13 +5,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Bell, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { PublicEnv } from "@/lib/env";
-import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 type Notice = { id: number; message: string };
 
-export function NotificationListener({ env, userId, initialId }: {
-  env: PublicEnv; userId: string; initialId: number;
+export function NotificationListener({ initialId }: {
+  initialId: number;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -36,18 +34,15 @@ export function NotificationListener({ env, userId, initialId }: {
   useEffect(() => {
     let pending = false;
     let disposed = false;
-    const client = getSupabaseBrowserClient(env);
     async function check() {
       if (pending || document.visibilityState !== "visible") return;
       pending = true;
       try {
-        const { data } = await client.from("notifications").select("id,message,read_at")
-          .eq("user_id", userId).gt("id", cursor.current).order("id", { ascending: false }).limit(50);
-        const newest = data?.[0];
-        if (disposed || !newest) return;
-        cursor.current = newest.id;
-        const latest = data?.find((row) => !row.read_at);
-        if (!latest) return;
+        const response = await fetch(`/api/notifications?after=${cursor.current}`, { cache: "no-store" });
+        if (!response.ok) return;
+        const latest: Notice | null = await response.json();
+        if (disposed || !latest) return;
+        cursor.current = latest.id;
         setNotice(latest);
         router.refresh();
         const context = audio.current;
@@ -65,10 +60,13 @@ export function NotificationListener({ env, userId, initialId }: {
             tone.stop(start + offset + 0.17);
           }
         }
+      } catch {
+        // Thử lại ở lần kiểm tra tiếp theo nếu kết nối tạm gián đoạn.
       } finally {
         pending = false;
       }
     }
+    void check();
     const timer = window.setInterval(() => void check(), 5000);
     document.addEventListener("visibilitychange", check);
     return () => {
@@ -76,7 +74,7 @@ export function NotificationListener({ env, userId, initialId }: {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [env, router, userId]);
+  }, [router]);
 
   return (
     <>

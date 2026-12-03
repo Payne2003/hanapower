@@ -1,5 +1,4 @@
 import { NotificationListener } from "@/components/notification-listener";
-import { getPublicEnv } from "@/lib/env";
 import { AppNav, type NavGroup, type NavItem } from "@/components/app-nav";
 import { requireContext, can, hasRole } from "@/lib/auth";
 import { ROLE_LABEL } from "@/lib/labels";
@@ -63,7 +62,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex min-h-dvh flex-col lg:flex-row">
       <AppNav searchable={staff} groups={groups} orgName={ctx.org_name} userName={ctx.full_name} userId={ctx.user_id} avatarVersion={ctx.avatar_updated_at ?? null} roleLabel={roleLabel} logoutAction={signOut} />
       <main id="noi-dung" className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
-        <NotificationListener key={ctx.user_id} env={getPublicEnv()} userId={ctx.user_id} initialId={newestNotification?.id ?? 0} />
+        <NotificationListener key={ctx.user_id} initialId={newestNotification?.id ?? 0} />
         {children}
       </main>
     </div>
