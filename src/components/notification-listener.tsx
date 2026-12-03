@@ -15,21 +15,26 @@ export function NotificationListener({ initialId }: {
   const pathname = usePathname();
   const [notice, setNotice] = useState<Notice | null>(null);
   const [ready, setReady] = useState(false);
-  const audio = useRef<AudioContext | null>(null);
+  const [soundError, setSoundError] = useState(false);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const soundEnabled = useRef(false);
   const cursor = useRef(initialId);
 
   async function enableSound() {
-    if (!window.AudioContext) return;
+    const player = audio.current;
+    if (!player) return;
+    player.currentTime = 0;
     try {
-      audio.current ??= new AudioContext();
-      await audio.current.resume();
-      setReady(audio.current.state === "running");
+      await player.play();
+      soundEnabled.current = true;
+      setReady(true);
+      setSoundError(false);
     } catch {
+      soundEnabled.current = false;
       setReady(false);
+      setSoundError(true);
     }
   }
-
-  useEffect(() => () => { void audio.current?.close(); audio.current = null; }, []);
 
   useEffect(() => {
     let pending = false;
@@ -45,20 +50,14 @@ export function NotificationListener({ initialId }: {
         cursor.current = latest.id;
         setNotice(latest);
         router.refresh();
-        const context = audio.current;
-        if (context?.state === "running") {
-          const start = context.currentTime;
-          for (const [offset, frequency] of [[0, 880], [0.18, 1175], [0.36, 1568]] as const) {
-            const tone = context.createOscillator();
-            const volume = context.createGain();
-            tone.frequency.value = frequency;
-            volume.gain.setValueAtTime(0, start + offset);
-            volume.gain.linearRampToValueAtTime(0.3, start + offset + 0.025);
-            volume.gain.linearRampToValueAtTime(0, start + offset + 0.16);
-            tone.connect(volume).connect(context.destination);
-            tone.start(start + offset);
-            tone.stop(start + offset + 0.17);
-          }
+        const player = audio.current;
+        if (player && soundEnabled.current) {
+          player.currentTime = 0;
+          void player.play().catch(() => {
+            soundEnabled.current = false;
+            setReady(false);
+            setSoundError(true);
+          });
         }
       } catch {
         // Thử lại ở lần kiểm tra tiếp theo nếu kết nối tạm gián đoạn.
@@ -78,17 +77,19 @@ export function NotificationListener({ initialId }: {
 
   return (
     <>
+      <audio ref={audio} src="/notification-chime.wav" preload="auto" />
       {pathname === "/thong-bao" && <div className="mx-auto mb-4 max-w-3xl">
-        <Button size="sm" variant="outline" disabled={ready} onClick={enableSound}>
-          <Bell aria-hidden />{ready ? "Đã bật chuông" : "Bật chuông thông báo"}
+        <Button size="sm" variant="outline" onClick={enableSound}>
+          <Bell aria-hidden />{ready ? "Thử lại tiếng chuông" : "Bật chuông thông báo"}
         </Button>
+        {soundError && <p role="alert" className="mt-2 text-sm text-destructive">Không phát được chuông. Kiểm tra âm thanh của trình duyệt rồi thử lại.</p>}
       </div>}
       {notice && <div className="fixed inset-x-4 bottom-4 z-50 ml-auto max-w-sm rounded-xl border bg-card p-4 shadow-[var(--shadow-pop)]">
         <div role="status" className="pr-8 text-sm font-medium">{notice.message}</div>
         <Button className="absolute right-2 top-2" variant="ghost" size="icon-sm" aria-label="Đóng thông báo" onClick={() => setNotice(null)}><X aria-hidden /></Button>
         <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
           <Link href="/thong-bao" className="font-medium text-primary hover:underline" onClick={() => setNotice(null)}>Xem thông báo</Link>
-          {!ready && <Button size="sm" variant="outline" onClick={enableSound}>Bật chuông thông báo</Button>}
+          {!ready && <Button size="sm" variant="outline" onClick={enableSound}>{soundError ? "Thử lại tiếng chuông" : "Bật chuông thông báo"}</Button>}
         </div>
       </div>}
     </>
