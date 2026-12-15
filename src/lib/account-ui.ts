@@ -4,16 +4,16 @@ export type StageKey = "prospect" | "approached" | "consulting" | "quoted" | "ne
 
 /** Vòng đời khách hàng — thứ tự là thứ tự cột Kanban. */
 export const STAGES: { key: StageKey; label: string; color: string; tone: string }[] = [
-  { key: "prospect", label: "Tiềm năng", color: "#8a8f98", tone: "bg-slate-100 text-slate-700" },
-  { key: "approached", label: "Đã tiếp cận", color: "#2f8fb8", tone: "bg-sky-50 text-sky-700" },
-  { key: "consulting", label: "Đang tư vấn", color: "#4f5bd5", tone: "bg-indigo-50 text-indigo-700" },
-  { key: "quoted", label: "Đã gửi báo giá", color: "#7a5ac8", tone: "bg-violet-50 text-violet-700" },
-  { key: "negotiating", label: "Đang đàm phán", color: "#e0a22a", tone: "bg-amber-50 text-amber-700" },
-  { key: "signed", label: "Đã ký hợp đồng", color: "#0f6b3f", tone: "bg-emerald-50 text-emerald-700" },
-  { key: "implementing", label: "Đang triển khai", color: "#18865a", tone: "bg-emerald-50 text-emerald-800" },
-  { key: "caring", label: "Đang chăm sóc", color: "#4aa39a", tone: "bg-teal-50 text-teal-700" },
-  { key: "renewed", label: "Tái ký", color: "#0e7490", tone: "bg-cyan-50 text-cyan-700" },
-  { key: "churned", label: "Ngừng hợp tác", color: "#b4513f", tone: "bg-red-50 text-red-700" },
+  { key: "prospect", label: "Tiềm năng", color: "var(--chart-slate)", tone: "bg-slate-100 text-slate-700" },
+  { key: "approached", label: "Đã tiếp cận", color: "var(--chart-ocean)", tone: "bg-sky-50 text-sky-700" },
+  { key: "consulting", label: "Đang tư vấn", color: "var(--chart-blue)", tone: "bg-indigo-50 text-indigo-700" },
+  { key: "quoted", label: "Đã gửi báo giá", color: "var(--chart-violet)", tone: "bg-violet-50 text-violet-700" },
+  { key: "negotiating", label: "Đang đàm phán", color: "var(--chart-amber)", tone: "bg-amber-50 text-amber-700" },
+  { key: "signed", label: "Đã ký hợp đồng", color: "var(--chart-green)", tone: "bg-emerald-50 text-emerald-700" },
+  { key: "implementing", label: "Đang triển khai", color: "var(--chart-mint)", tone: "bg-emerald-50 text-emerald-800" },
+  { key: "caring", label: "Đang chăm sóc", color: "var(--chart-mint)", tone: "bg-teal-50 text-teal-700" },
+  { key: "renewed", label: "Tái ký", color: "var(--chart-mint)", tone: "bg-cyan-50 text-cyan-700" },
+  { key: "churned", label: "Ngừng hợp tác", color: "var(--chart-rose)", tone: "bg-red-50 text-red-700" },
 ];
 export const STAGE: Record<string, (typeof STAGES)[number]> = Object.fromEntries(STAGES.map((s) => [s.key, s]));
 

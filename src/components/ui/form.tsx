@@ -2,7 +2,8 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const field =
-  "min-w-0 w-full rounded-lg border border-input bg-card px-3 text-sm shadow-xs transition-colors placeholder:text-muted-foreground/80 hover:border-[oklch(0.8_0.02_150)] focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-ring/40 focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:opacity-60";
+  /* Ô nhập lõm (mẫu: .form-field input) */
+  "min-w-0 w-full rounded-[0.8rem] border border-transparent bg-well [background:var(--recessed-background)] px-3 text-sm text-foreground shadow-[var(--inset-shadow)] transition-[box-shadow] placeholder:text-muted-foreground/80 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-1 focus-visible:shadow-[var(--inset-shadow),0_0_0_4px_var(--focus-glow)] aria-[invalid=true]:border-[var(--danger-rim)] disabled:cursor-not-allowed disabled:opacity-60";
 
 export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(field, "h-10", className)} {...props} />;

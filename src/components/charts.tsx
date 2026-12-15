@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 // Biểu đồ nhẹ, không phụ thuộc thư viện: thanh / cột bằng HTML-CSS (chữ luôn đọc được trên điện thoại), đường và vòng bằng SVG.
 // Mỗi biểu đồ có role="img" + aria-label tóm tắt số liệu, và chú giải bằng chữ (không chỉ dựa vào màu).
-export const PALETTE = ["#0f6b3f", "#2f8fb8", "#e0a22a", "#7a5ac8", "#d2554d", "#4aa39a", "#8a8f98", "#c46a9b"];
+export const PALETTE = ["var(--chart-green)", "var(--chart-ocean)", "var(--chart-amber)", "var(--chart-violet)", "var(--chart-rose)", "var(--chart-mint)", "var(--chart-slate)", "var(--chart-violet)"];
 
 /** 1.234.567.890 → "1,23 tỷ"; 12.300.000 → "12,3 tr"; 540.000 → "540 nghìn". */
 export function compactVnd(n: number): string {
@@ -88,14 +88,14 @@ export function LineChart({ labels, series, height = 150, label, format = (n) =>
             const pts = s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ");
             return (
               <g key={s.name}>
-                <polygon points={`0,100 ${pts} 100,100`} fill={s.color} fillOpacity="0.08" />
-                <polyline points={pts} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                <polygon points={`0,100 ${pts} 100,100`} style={{ fill: s.color }} fillOpacity="0.08" />
+                <polyline points={pts} fill="none" style={{ stroke: s.color }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
               </g>
             );
           })}
         </svg>
         {series.map((s) => s.values.map((v, i) => (
-          <span key={`${s.name}${i}`} className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white" style={{ left: `${x(i)}%`, top: `${y(v)}%`, background: s.color }} title={`${labels[i]} — ${s.name}: ${format(v)}`} aria-hidden />
+          <span key={`${s.name}${i}`} className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card" style={{ left: `${x(i)}%`, top: `${y(v)}%`, background: s.color }} title={`${labels[i]} — ${s.name}: ${format(v)}`} aria-hidden />
         )))}
       </div>
       <div className="flex justify-between gap-1" aria-hidden>
@@ -140,7 +140,7 @@ export function DonutChart({ data, label, center }: { data: { label: string; val
           <circle cx="21" cy="21" r={R} fill="none" stroke="currentColor" strokeOpacity="0.08" strokeWidth="6" />
           {items.map((d, i) => {
             const len = (d.value / total) * 100;
-            const el = <circle key={d.label} cx="21" cy="21" r={R} fill="none" stroke={d.color ?? PALETTE[i % PALETTE.length]} strokeWidth="6" strokeDasharray={`${Math.max(0, len - 0.6)} ${100 - Math.max(0, len - 0.6)}`} strokeDashoffset={-acc} />;
+            const el = <circle key={d.label} cx="21" cy="21" r={R} fill="none" style={{ stroke: d.color ?? PALETTE[i % PALETTE.length] }} strokeWidth="6" strokeDasharray={`${Math.max(0, len - 0.6)} ${100 - Math.max(0, len - 0.6)}`} strokeDashoffset={-acc} />;
             acc += len;
             return el;
           })}

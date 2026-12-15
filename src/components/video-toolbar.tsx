@@ -54,7 +54,7 @@ export function VideoToolbar({ month, months, stages, contents, editors, counts,
             onClick={() => go({ loc: v.key === "tat-ca" ? null : v.key })}
             className={cn("inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors", loc === v.key ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted")}>
             {v.label}
-            <span className={cn("rounded-full px-1.5 text-xs tabular-nums", loc === v.key ? "bg-white/20" : "bg-muted text-muted-foreground")} data-testid={`qv-count-${v.key}`}>{counts[v.key]}</span>
+            <span className={cn("rounded-full px-1.5 text-xs tabular-nums", loc === v.key ? "bg-primary-foreground/20" : "bg-muted text-muted-foreground")} data-testid={`qv-count-${v.key}`}>{counts[v.key]}</span>
           </button>
         ))}
       </div>
@@ -88,7 +88,7 @@ export function VideoToolbar({ month, months, stages, contents, editors, counts,
           <optgroup label="Editor">{editors.map((p) => <option key={`e${p.value}`} value={`e:${p.value}`}>{p.label}</option>)}</optgroup>
         </Select>
         <div className="flex items-center gap-2 lg:ml-auto">
-          {filtered ? <button type="button" onClick={() => go({ giai_doan: null, nguoi: null, q: null, loc: null })} className="inline-flex h-8 items-center gap-1 rounded-full bg-muted px-3 text-xs font-medium hover:bg-[oklch(0.93_0.01_145)]"><X className="size-3.5" aria-hidden />Bỏ lọc</button> : null}
+          {filtered ? <button type="button" onClick={() => go({ giai_doan: null, nguoi: null, q: null, loc: null })} className="inline-flex h-8 items-center gap-1 rounded-full bg-muted px-3 text-xs font-medium hover:bg-hover"><X className="size-3.5" aria-hidden />Bỏ lọc</button> : null}
           {pending ? <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Đang tải" /> : null}
         </div>
       </div>

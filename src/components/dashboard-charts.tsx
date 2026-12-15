@@ -9,9 +9,9 @@ import { PROJECT_STAGE } from "@/lib/status-maps";
 import { ChartCard, ColumnChart, compactVnd, DonutChart, HBarChart, LineChart, PALETTE } from "@/components/charts";
 
 const STAGE_COLOR: Record<string, string> = {
-  idea: "#8a8f98", preparing: "#2f8fb8", handover: "#7a5ac8", editing: "#4f5bd5", review: "#e0a22a", ready: "#4aa39a", published: "#0f6b3f", on_hold: "#e07b39", cancelled: "#c9ccd1",
+  idea: "var(--chart-slate)", preparing: "var(--chart-ocean)", handover: "var(--chart-violet)", editing: "var(--chart-blue)", review: "var(--chart-amber)", ready: "var(--chart-mint)", published: "var(--chart-green)", on_hold: "var(--warning-ink)", cancelled: "var(--line)",
 };
-const OPP_COLOR: Record<string, string> = { needs_analysis: "#2f8fb8", presentation: "#4f5bd5", negotiation: "#e0a22a", won: "#0f6b3f", lost: "#c9ccd1" };
+const OPP_COLOR: Record<string, string> = { needs_analysis: "var(--chart-ocean)", presentation: "var(--chart-blue)", negotiation: "var(--chart-amber)", won: "var(--chart-green)", lost: "var(--line)" };
 
 /** Khối biểu đồ thống kê của Dashboard — số liệu lấy qua RLS nên mỗi người chỉ thấy phần được phép. */
 export async function DashboardCharts({ ctx }: { ctx: MyContext }) {

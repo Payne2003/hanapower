@@ -234,7 +234,7 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
   const renderList = (ms: Msg[], inThread = false) => ms.map((m, i) => (<div key={m.id}>{(i === 0 || day(ms[i - 1]!.created_at) !== day(m.created_at)) && <div className="my-3 flex items-center gap-3 px-4 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />{day(m.created_at)}<span className="h-px flex-1 bg-border" /></div>}{renderMsg(m, ms[i - 1], inThread)}</div>));
 
   return (
-    <div className="-mx-4 -my-5 flex h-[calc(100dvh-3.5rem)] overflow-hidden bg-card sm:-mx-6 lg:m-0 lg:h-[calc(100dvh-4rem)] lg:rounded-2xl lg:border lg:shadow-[var(--shadow-card)]" aria-label="Trung tâm trao đổi HANA Connect">
+    <div className="-mx-4 -my-5 flex h-[calc(100dvh-7rem)] overflow-hidden bg-card sm:-mx-6 lg:m-0 lg:h-[calc(100dvh-10.5rem)] lg:rounded-2xl lg:border lg:border-transparent lg:[background:var(--raised-background)] lg:shadow-[var(--shadow-card)]" aria-label="Trung tâm trao đổi HANA Connect">
       {/* Danh sách cuộc trò chuyện */}
       <aside className={cn("relative flex shrink-0 flex-col border-r bg-card max-md:min-w-full", active && "max-md:hidden")} style={{ width: sideW }}>
         <div className="flex items-center gap-2 border-b p-3">

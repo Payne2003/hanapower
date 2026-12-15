@@ -4,17 +4,17 @@ export type StatusKey = "new" | "verified" | "approaching" | "interacting" | "ca
 
 /** Vòng đời liên hệ — tách biệt với trạng thái Lead / Cơ hội. Thứ tự = thứ tự cột Kanban. */
 export const STATUSES: { key: StatusKey; label: string; color: string; tone: string }[] = [
-  { key: "new", label: "Mới tạo", color: "#8a8f98", tone: "bg-slate-100 text-slate-700" },
-  { key: "verified", label: "Đã xác minh", color: "#2f8fb8", tone: "bg-sky-50 text-sky-700" },
-  { key: "approaching", label: "Đang tiếp cận", color: "#4f5bd5", tone: "bg-indigo-50 text-indigo-700" },
-  { key: "interacting", label: "Đang tương tác", color: "#7a5ac8", tone: "bg-violet-50 text-violet-700" },
-  { key: "caring", label: "Đang chăm sóc", color: "#4aa39a", tone: "bg-teal-50 text-teal-700" },
-  { key: "active", label: "Liên hệ tích cực", color: "#0f6b3f", tone: "bg-emerald-50 text-emerald-700" },
-  { key: "paused", label: "Tạm ngừng liên hệ", color: "#e0a22a", tone: "bg-amber-50 text-amber-700" },
-  { key: "lost_contact", label: "Mất liên lạc", color: "#d97706", tone: "bg-orange-50 text-orange-700" },
-  { key: "moved", label: "Đã chuyển công tác", color: "#b4513f", tone: "bg-red-50 text-red-700" },
-  { key: "invalid", label: "Không còn hiệu lực", color: "#9b3a3a", tone: "bg-red-50 text-red-800" },
-  { key: "archived", label: "Đã lưu trữ", color: "#c9ccd1", tone: "bg-slate-100 text-slate-500" },
+  { key: "new", label: "Mới tạo", color: "var(--chart-slate)", tone: "bg-slate-100 text-slate-700" },
+  { key: "verified", label: "Đã xác minh", color: "var(--chart-ocean)", tone: "bg-sky-50 text-sky-700" },
+  { key: "approaching", label: "Đang tiếp cận", color: "var(--chart-blue)", tone: "bg-indigo-50 text-indigo-700" },
+  { key: "interacting", label: "Đang tương tác", color: "var(--chart-violet)", tone: "bg-violet-50 text-violet-700" },
+  { key: "caring", label: "Đang chăm sóc", color: "var(--chart-mint)", tone: "bg-teal-50 text-teal-700" },
+  { key: "active", label: "Liên hệ tích cực", color: "var(--chart-green)", tone: "bg-emerald-50 text-emerald-700" },
+  { key: "paused", label: "Tạm ngừng liên hệ", color: "var(--chart-amber)", tone: "bg-amber-50 text-amber-700" },
+  { key: "lost_contact", label: "Mất liên lạc", color: "var(--warning-ink)", tone: "bg-orange-50 text-orange-700" },
+  { key: "moved", label: "Đã chuyển công tác", color: "var(--chart-rose)", tone: "bg-red-50 text-red-700" },
+  { key: "invalid", label: "Không còn hiệu lực", color: "var(--danger-ink)", tone: "bg-red-50 text-red-800" },
+  { key: "archived", label: "Đã lưu trữ", color: "var(--line)", tone: "bg-slate-100 text-slate-500" },
 ];
 export const STATUS: Record<string, (typeof STATUSES)[number]> = Object.fromEntries(STATUSES.map((s) => [s.key, s]));
 
