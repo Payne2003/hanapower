@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, BellOff, BarChart3, Bookmark, Download, Link2, Mic, Paperclip, ShieldCheck, Square, CornerUpLeft, Hash, Megaphone, MessagesSquare, Pencil, Pin, Plus, Search, Send, SquareCheck, Trash2, Users, X, Phone, Video, ChevronDown, ChevronRight, MessageSquareReply, Eye } from "lucide-react";
+import { Bell, BellOff, BarChart3, Bookmark, Download, Link2, Mic, Paperclip, ShieldCheck, Square, CornerUpLeft, Hash, Megaphone, MessagesSquare, Pencil, Pin, Plus, Search, Send, SquareCheck, Trash2, Users, X, Phone, Video, MoreVertical, ChevronDown, ChevronRight, MessageSquareReply, Eye } from "lucide-react";
 import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { PublicEnv } from "@/lib/env";
@@ -72,6 +72,15 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
   activeRef.current = active;
   const conv = list.find((c) => c.id === active) ?? null;
   const caller = useCall();
+  const [more, setMore] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!more) return;
+    const away = (e: PointerEvent) => { if (!moreRef.current?.contains(e.target as Node)) setMore(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMore(false); };
+    document.addEventListener("pointerdown", away); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [more]);
   const [tools, setTools] = useState(false);
   const toolsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -280,7 +289,7 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
         {!conv ? (
           <div className="grid flex-1 place-items-center bg-muted/40 p-8 text-center text-muted-foreground"><div><MessagesSquare className="mx-auto mb-4 size-16 rounded-2xl bg-primary-soft p-4 text-primary" /><p className="font-medium text-foreground">Chọn một cuộc trò chuyện</p><p className="text-sm">hoặc bấm + để nhắn tin cho đồng nghiệp, tạo nhóm hay kênh.</p></div></div>
         ) : (<>
-          <header className="flex items-center gap-3 border-b px-4 py-2.5">
+          <header className="flex items-center gap-2 border-b px-3 py-2.5 sm:gap-3 sm:px-4">
             <button className="md:hidden" aria-label="Quay lại" onClick={() => { setActive(null); history.replaceState(null, "", "/tro-chuyen"); }}><ChevronRight className="size-5 rotate-180" /></button>
             <Avatar name={conv.name} kind={conv.kind} />
             <div className="min-w-0 flex-1"><h2 className="truncate text-sm font-semibold">{conv.name}</h2><p className="truncate text-xs text-muted-foreground">{conv.kind === "direct" ? <>{status && status.online.length > 0 && <span className="mr-1 text-primary">● Đang hoạt động ·</span>}{conv.other_title ?? "Tin nhắn trực tiếp"}</> : `${conv.member_count} thành viên${conv.description ? " · " + conv.description : ""}`}{conv.archived ? " · Đã lưu trữ" : ""}</p></div>
@@ -288,13 +297,35 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
               <Button size="icon-sm" variant="ghost" aria-label="Gọi thoại" title="Gọi thoại" disabled={caller.inCall} onClick={() => caller.startCall(conv.id, conv.name ?? "Đồng nghiệp", false)}><Phone /></Button>
               <Button size="icon-sm" variant="ghost" aria-label="Gọi video" title="Gọi video" disabled={caller.inCall} onClick={() => caller.startCall(conv.id, conv.name ?? "Đồng nghiệp", true)}><Video /></Button>
             </> : null}
-            <Button size="icon-sm" variant="ghost" aria-label="Tìm trong cuộc trò chuyện" title="Tìm kiếm" onClick={() => setPanel(panel === "search" ? null : "search")}><Search /></Button>
-            <Button size="icon-sm" variant="ghost" aria-label="Tin đã ghim" title="Tin đã ghim" onClick={() => setPanel(panel === "pins" ? null : "pins")}><Pin /></Button>
-            <Button size="icon-sm" variant="ghost" aria-label="Tin đã lưu" title="Tin đã lưu của tôi" onClick={() => setPanel(panel === "saved" ? null : "saved")}><Bookmark /></Button>
-            <Button size="icon-sm" variant="ghost" aria-label={conv.muted ? "Bật thông báo" : "Tắt thông báo"} title={conv.muted ? "Bật thông báo" : "Tắt thông báo"} onClick={async () => { await api("chat_set_pref", { p_conv: conv.id, p_muted: !conv.muted }); refreshList(); }}>{conv.muted ? <BellOff /> : <Bell />}</Button>
-            <a className="inline-flex size-8 items-center justify-center rounded-lg hover:bg-muted" aria-label="Xuất cuộc trò chuyện" title="Xuất cuộc trò chuyện (JSON)" href={`/api/chat/export?c=${conv.id}`}><Download className="size-4" /></a>
-            {canAdmin && <Link className="inline-flex size-8 items-center justify-center rounded-lg hover:bg-muted" aria-label="Quản trị Trò chuyện" title="Quản trị Trò chuyện" href="/tro-chuyen/quan-tri"><ShieldCheck className="size-4" /></Link>}
-            <Button size="icon-sm" variant="ghost" aria-label="Thành viên" title="Thành viên" onClick={() => setPanel(panel === "members" ? null : "members")}><Users /></Button>
+            {/* Máy tính: hiện đủ nút; điện thoại: gom vào nút ⋯ để tên người không bị cắt */}
+            <div className="hidden items-center gap-1 sm:flex">
+              <Button size="icon-sm" variant="ghost" aria-label="Tìm trong cuộc trò chuyện" title="Tìm kiếm" onClick={() => setPanel(panel === "search" ? null : "search")}><Search /></Button>
+              <Button size="icon-sm" variant="ghost" aria-label="Tin đã ghim" title="Tin đã ghim" onClick={() => setPanel(panel === "pins" ? null : "pins")}><Pin /></Button>
+              <Button size="icon-sm" variant="ghost" aria-label="Tin đã lưu" title="Tin đã lưu của tôi" onClick={() => setPanel(panel === "saved" ? null : "saved")}><Bookmark /></Button>
+              <Button size="icon-sm" variant="ghost" aria-label={conv.muted ? "Bật thông báo" : "Tắt thông báo"} title={conv.muted ? "Bật thông báo" : "Tắt thông báo"} onClick={async () => { await api("chat_set_pref", { p_conv: conv.id, p_muted: !conv.muted }); refreshList(); }}>{conv.muted ? <BellOff /> : <Bell />}</Button>
+              <a className="inline-flex size-8 items-center justify-center rounded-lg hover:bg-muted" aria-label="Xuất cuộc trò chuyện" title="Xuất cuộc trò chuyện (JSON)" href={`/api/chat/export?c=${conv.id}`}><Download className="size-4" /></a>
+              {canAdmin && <Link className="inline-flex size-8 items-center justify-center rounded-lg hover:bg-muted" aria-label="Quản trị Trò chuyện" title="Quản trị Trò chuyện" href="/tro-chuyen/quan-tri"><ShieldCheck className="size-4" /></Link>}
+              <Button size="icon-sm" variant="ghost" aria-label="Thành viên" title="Thành viên" onClick={() => setPanel(panel === "members" ? null : "members")}><Users /></Button>
+            </div>
+            <div className="relative sm:hidden" ref={moreRef}>
+              <Button size="icon-sm" variant="ghost" aria-label="Thêm tuỳ chọn" aria-haspopup="menu" aria-expanded={more} onClick={() => setMore((v) => !v)}><MoreVertical /></Button>
+              {more ? (
+                <div role="menu" className="fx-pop absolute right-0 top-[calc(100%+0.4rem)] z-30 w-60 rounded-2xl p-1.5 [background:var(--raised-background)] shadow-[var(--overlay-shadow)]">
+                  {[
+                    { label: "Tìm trong cuộc trò chuyện", icon: <Search />, run: () => setPanel(panel === "search" ? null : "search") },
+                    { label: "Tin đã ghim", icon: <Pin />, run: () => setPanel(panel === "pins" ? null : "pins") },
+                    { label: "Tin đã lưu của tôi", icon: <Bookmark />, run: () => setPanel(panel === "saved" ? null : "saved") },
+                    { label: "Thành viên", icon: <Users />, run: () => setPanel(panel === "members" ? null : "members") },
+                    { label: conv.muted ? "Bật thông báo" : "Tắt thông báo", icon: conv.muted ? <Bell /> : <BellOff />, run: async () => { await api("chat_set_pref", { p_conv: conv.id, p_muted: !conv.muted }); refreshList(); } },
+                    { label: "Xuất cuộc trò chuyện", icon: <Download />, run: () => { window.location.href = `/api/chat/export?c=${conv.id}`; } },
+                    ...(canAdmin ? [{ label: "Quản trị Trò chuyện", icon: <ShieldCheck />, run: () => { window.location.href = "/tro-chuyen/quan-tri"; } }] : []),
+                  ].map((it) => (
+                    <button key={it.label} type="button" role="menuitem" onClick={() => { setMore(false); void it.run(); }}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium hover:bg-hover [&_svg]:size-4 [&_svg]:text-primary">{it.icon}{it.label}</button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
           </header>
           {rt && <span className="sr-only" data-testid="rt-live">Realtime đang bật</span>}
           {!online && <div className="bg-amber-100 px-4 py-1.5 text-xs text-amber-900" role="status">Mất kết nối — tin chưa gửi được giữ lại và sẽ gửi lại khi bạn bấm “Gửi lại”.</div>}
