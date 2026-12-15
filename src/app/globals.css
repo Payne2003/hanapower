@@ -959,3 +959,22 @@
 
 /* Nhãn nhỏ viết tay có vòng ring: bỏ vòng, dùng bóng nổi như huy hiệu mẫu */
 span.ring-1.ring-inset { box-shadow: var(--button-shadow); }
+
+/* Ứng dụng cài từ Edge/Chrome: bỏ thanh tiêu đề riêng, nội dung tràn lên trên, chỉ còn 3 nút thu nhỏ/phóng to/đóng */
+@media (display-mode: window-controls-overlay) {
+  body::before {
+    content: "";
+    position: fixed;
+    z-index: 0;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: env(titlebar-area-height, 34px);
+    -webkit-app-region: drag;
+    app-region: drag;
+  }
+  .hana-search, .hana-account, .hana-dock-position, .hana-title { -webkit-app-region: no-drag; app-region: no-drag; }
+  @media (min-width: 1024px) {
+    .hana-shell { padding-top: max(env(titlebar-area-height, 34px), 3vh); }
+  }
+}
