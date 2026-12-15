@@ -105,38 +105,9 @@ function VideoRows({ videos, c }: { videos: Video[]; c: Ctx }) {
   const sel = (v: Video, el: HTMLElement | null) => c.select(v.id, el);
   return (
     <>
-      <div className="hidden overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-card)] lg:block">
-        <div className="scrollbar-thin relative overflow-x-auto">
-          <table className="w-full min-w-[980px] text-sm" data-testid="video-table">
-            <thead className="border-b bg-muted/85 text-left text-xs font-semibold text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3 font-medium">Video</th><th className="px-3 py-3 font-medium">Content</th><th className="px-3 py-3 font-medium">Editor</th>
-                <th className="px-3 py-3 font-medium">Hạng mục</th><th className="px-3 py-3 font-medium">Bàn giao</th><th className="px-3 py-3 font-medium">Giai đoạn · việc tiếp theo</th>
-                <th className="px-3 py-3 font-medium"><span className="sr-only">Tài nguyên</span></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {videos.map((v) => (
-                <tr key={v.id} id={`row-${v.id}`} data-row data-testid="video-row" data-code={v.code} tabIndex={0} aria-selected={c.selectedId === v.id}
-                  onClick={(e) => sel(v, e.currentTarget)}
-                  onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); sel(v, e.currentTarget); } }}
-                  className={cn("cursor-pointer align-top transition-colors hover:bg-primary-soft/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring", c.selectedId === v.id && "bg-primary-soft/60")}>
-                  <td className="max-w-[24rem] px-4 py-3"><TitleCell v={v} c={c} /></td>
-                  <td className="px-3 py-3"><PersonCell id={v.content_owner_id} people={c.people} role="Content" /></td>
-                  <td className="px-3 py-3"><PersonCell id={v.editor_id} people={c.people} role="Editor" /></td>
-                  <td className="px-3 py-3"><ChecklistButton v={v} c={c} variant="table" /></td>
-                  <td className="px-3 py-3"><HandoverCell v={v} /></td>
-                  <td className="px-3 py-3"><StageCell v={v} c={c} /></td>
-                  <td className="px-3 py-3 text-right">{v.resource_url ? <a onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-primary-soft" href={v.resource_url} target="_blank" rel="noreferrer" data-testid="open-resource">Tài nguyên <ExternalLink className="size-3" aria-hidden /></a> : null}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:hidden">
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="video-table">
         {videos.map((v) => (
-          <li key={v.id} id={`card-${v.id}`} data-row data-testid="video-card" data-code={v.code} tabIndex={0} onClick={(e) => sel(v, e.currentTarget)}
+          <li key={v.id} id={`card-${v.id}`} data-row data-testid="video-row" data-code={v.code} tabIndex={0} onClick={(e) => sel(v, e.currentTarget)}
             onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); sel(v, e.currentTarget); } }}
             className={cn("flex cursor-pointer flex-col gap-3 rounded-xl border bg-card p-4 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-pop)] focus-visible:outline-2 focus-visible:outline-ring", c.selectedId === v.id && "ring-2 ring-primary")}>
             <TitleCell v={v} c={c} />
@@ -150,24 +121,27 @@ function VideoRows({ videos, c }: { videos: Video[]; c: Ctx }) {
 }
 
 function VideoColumns({ videos, stages, c }: { videos: Video[]; stages: Video["stage"][]; c: Ctx }) {
+  // Lưới thẻ nhóm theo giai đoạn: không cuộn ngang, giai đoạn trống tự ẩn
+  const shown = stages.filter((s) => videos.some((v) => v.stage === s));
   return (
-    <div className="scrollbar-thin -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0" data-testid="video-kanban">
-      {stages.map((s) => {
+    <div className="flex flex-col gap-5" data-testid="video-kanban">
+      {shown.map((s) => {
         const col = videos.filter((v) => v.stage === s);
         return (
-          <section key={s} aria-label={`Cột ${STAGE[s].label}`} className="flex w-[17.5rem] shrink-0 snap-start flex-col gap-2 rounded-xl border bg-muted/80 p-3">
-            <h3 className="flex items-center gap-2 border-b px-1 pt-1 pb-2.5 text-sm font-semibold"><span className={cn("size-2 rounded-full", STAGE_DOT[s])} aria-hidden />{STAGE[s].label}<span className="ml-auto rounded-full bg-card px-2 py-0.5 text-xs font-medium text-muted-foreground">{col.length}</span></h3>
-            {col.length === 0 ? <p className="px-2 py-4 text-center text-xs text-muted-foreground">Trống</p> : null}
-            {col.map((v) => (
-              <button key={v.id} type="button" id={`row-${v.id}`} data-row data-testid="video-kanban-card" data-code={v.code} onClick={(e) => c.select(v.id, e.currentTarget)} aria-pressed={c.selectedId === v.id}
-                className={cn("flex flex-col gap-2 rounded-lg border bg-card p-3 text-left text-sm shadow-xs hover:shadow-[var(--shadow-pop)] focus-visible:outline-2 focus-visible:outline-ring", c.selectedId === v.id && "ring-2 ring-primary")}>
-                <span className="font-semibold leading-snug">{v.title}</span>
-                <span className="font-mono text-[11px] text-muted-foreground">{v.code} · Báo cáo {formatDate(v.report_date)}</span>
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"><PersonCell id={v.content_owner_id} people={c.people} role="Content" /><PersonCell id={v.editor_id} people={c.people} role="Editor" /></span>
-                <span className="flex items-center justify-between gap-2 text-xs"><span className="tabular-nums text-muted-foreground">Hạng mục {itemsDone(v.items)}/4</span>{isOverdue(v, c.today) ? <OverdueBadge /> : null}</span>
-                <span className="text-xs text-muted-foreground">{nextStep(v, { editor: v.editor_id ? c.people[v.editor_id]?.name : null }).text}</span>
-              </button>
-            ))}
+          <section key={s} aria-label={`Cột ${STAGE[s].label}`} className="flex flex-col gap-3">
+            <h3 className="flex items-center gap-2 px-1 text-sm font-semibold"><span className={cn("size-2 rounded-full", STAGE_DOT[s])} aria-hidden />{STAGE[s].label}<span className="rounded-md px-1.5 py-px text-[11px] font-medium tabular-nums [background:var(--recessed-face)] shadow-[var(--inset)]">{col.length}</span></h3>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {col.map((v) => (
+                <button key={v.id} type="button" id={`row-${v.id}`} data-row data-testid="video-kanban-card" data-code={v.code} onClick={(e) => c.select(v.id, e.currentTarget)} aria-pressed={c.selectedId === v.id}
+                  className={cn("flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3.5 text-left text-sm shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-pop)] focus-visible:outline-2 focus-visible:outline-ring", c.selectedId === v.id && "ring-2 ring-primary")}>
+                  <span className="flex flex-wrap items-center gap-2"><span className="font-mono text-[11px] text-muted-foreground">{v.code}</span>{isOverdue(v, c.today) ? <OverdueBadge /> : null}</span>
+                  <span className="font-semibold leading-snug">{v.title}</span>
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"><PersonCell id={v.content_owner_id} people={c.people} role="Content" /><PersonCell id={v.editor_id} people={c.people} role="Editor" /></span>
+                  <span className="flex items-center justify-between gap-2 border-t pt-2 text-xs"><span className="tabular-nums text-muted-foreground">Hạng mục {itemsDone(v.items)}/4 · Báo cáo {formatDate(v.report_date)}</span></span>
+                  <span className="text-xs text-muted-foreground">{nextStep(v, { editor: v.editor_id ? c.people[v.editor_id]?.name : null }).text}</span>
+                </button>
+              ))}
+            </div>
           </section>
         );
       })}
