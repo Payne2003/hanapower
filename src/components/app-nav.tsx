@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   LayoutDashboard, Clapperboard, FileText, Bell, MessagesSquare, Users, Settings, Menu, X, LogOut, UserPlus, Building2, Contact, Target,
@@ -65,25 +65,38 @@ type Props = {
 
 const EASE = "cubic-bezier(.2,.8,.2,1)";
 
-/** Hiệu ứng vào trang (kiểu 18): phần khung đứng yên, chỉ từng dòng danh sách / thẻ trượt vào lần lượt từ bên phải. */
-function usePageMotion(host: React.RefObject<HTMLElement | null>, pathname: string) {
+/**
+ * Hiệu ứng vào trang (kiểu 18) cho mọi trang: khung đứng yên, từng dòng danh sách / thẻ trượt vào lần lượt từ bên phải.
+ * Dòng đến muộn (trang tải dữ liệu theo luồng, đổi bộ lọc) cũng được phát trong 1,5 giây đầu sau khi đổi trang / đổi tham số.
+ */
+const ROW_SELECTOR = "tbody > tr, [data-row], ul > li, [role=row]";
+function usePageMotion(host: React.RefObject<HTMLElement | null>, routeKey: string) {
   useEffect(() => {
     const el = host.current;
     if (!el || typeof el.animate !== "function" || document.hidden) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduced") return;
     const anims: Animation[] = [];
-    const root = el.querySelector("#noi-dung") ?? el;
-    const rows = [...root.querySelectorAll("tbody > tr, [data-row], ul > li")]
-      .filter((r) => !r.closest("[role=dialog], dialog, [role=menu]") && (r as HTMLElement).offsetHeight > 0)
-      .slice(0, 14);
-    rows.forEach((r, i) => {
-      anims.push(r.animate(
-        [{ opacity: 0, transform: "translateX(46px)" }, { opacity: 1, transform: "translateX(0)" }],
-        { duration: 500, delay: 50 + i * 70, easing: EASE, fill: "backwards" },
-      ));
-    });
-    return () => anims.forEach((a) => a.cancel());
-  }, [host, pathname]);
+    const seen = new WeakSet<Element>();
+    let count = 0;
+    const run = () => {
+      const root = el.querySelector("#noi-dung") ?? el;
+      for (const r of root.querySelectorAll(ROW_SELECTOR)) {
+        if (count >= 16) return;
+        if (seen.has(r) || r.closest("[role=dialog], dialog, [role=menu]") || (r as HTMLElement).offsetHeight === 0) continue;
+        seen.add(r);
+        anims.push(r.animate(
+          [{ opacity: 0, transform: "translateX(46px)" }, { opacity: 1, transform: "translateX(0)" }],
+          { duration: 500, delay: 50 + count * 70, easing: EASE, fill: "backwards" },
+        ));
+        count++;
+      }
+    };
+    run();
+    const mo = new MutationObserver(run);
+    mo.observe(el, { childList: true, subtree: true });
+    const stop = setTimeout(() => mo.disconnect(), 1500);
+    return () => { mo.disconnect(); clearTimeout(stop); anims.forEach((a) => a.cancel()); };
+  }, [host, routeKey]);
 }
 
 const groupKey = (i: number) => `nhom-${i}`;
@@ -101,7 +114,8 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
   const [open, setOpen] = useState(false);
   const listRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  usePageMotion(contentRef, pathname);
+  const query = useSearchParams().toString();
+  usePageMotion(contentRef, `${pathname}?${query.replace(/(^|&)chon=[^&]*/g, "")}`);
 
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
