@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { toUserMessage } from "@/lib/errors";
+import { kickPush } from "@/lib/push";
 import type { ActionResult } from "@/lib/types";
 
 export type ArgType = "text" | "number" | "date" | "datetime" | "bool" | "uuid" | "uuids" | "tags";
@@ -42,6 +43,7 @@ async function run(rpc: string, args: Record<string, unknown>) {
   if (!RPC_NAME.test(rpc) || BLOCKED.has(rpc)) return { error: "Thao tác không hợp lệ." as string | null, data: null as unknown };
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.rpc(rpc, args);
+  if (!error) kickPush(); // thao tác có thể đã tạo thông báo cho người khác
   return { error: error ? toUserMessage(error) : null, data: data as unknown };
 }
 

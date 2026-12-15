@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { kickPush } from "@/lib/push";
+
+// Các thao tác có thể tạo thông báo cho người khác → gửi thông báo đẩy ngay
+const NOTIFYING = new Set(["chat_send", "chat_add_file", "chat_poll_create", "chat_share_record", "chat_card", "chat_member_add", "chat_create", "chat_task_from_message", "chat_call_start", "chat_call_end", "chat_call_poll"]);
 
 export const dynamic = "force-dynamic";
 
@@ -41,5 +45,6 @@ export async function POST(req: Request) {
   if (!body.fn || !ALLOWED.has(body.fn)) return NextResponse.json({ error: "RPC không được hỗ trợ" }, { status: 400 });
   const { data, error } = await supabase.rpc(body.fn, body.args ?? {});
   if (error) return NextResponse.json({ error: error.message, code: error.code }, { status: error.code === "42501" ? 403 : error.code === "P0002" ? 404 : 400 });
+  if (NOTIFYING.has(body.fn) && (body.fn !== "chat_call_poll" || Math.random() < 0.1)) kickPush();
   return NextResponse.json({ data });
 }
