@@ -72,8 +72,8 @@ export function Avatar({ name, src, className }: { name: string | null | undefin
     <span
       aria-hidden
       data-avatar={src ? "image" : "initials"}
-      className={cn("relative inline-grid size-7 shrink-0 place-items-center overflow-hidden rounded-full text-[11px] font-semibold", className)}
-      style={{ background: `oklch(0.93 0.05 ${h})`, color: `oklch(0.38 0.1 ${h})` }}
+      className={cn("hana-avatar relative inline-grid size-7 shrink-0 place-items-center overflow-hidden rounded-full text-[11px] font-semibold", className)}
+      style={{ background: `oklch(var(--av-bg) 0.05 ${h})`, color: `oklch(var(--av-ink) 0.1 ${h})` }}
     >
       {initials}
       {src ? (

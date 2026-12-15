@@ -39,7 +39,7 @@ export const TASK_PRIORITY: Record<string, Tone> = { low: ["Thấp", N], normal:
 
 export const badge = (map: Record<string, Tone>, v: unknown): ReactNode => {
   const e = map[String(v)];
-  return e ? <Badge className={e[1]}>{e[0]}</Badge> : <>{String(v ?? "—")}</>;
+  return e ? <Badge className={e[1]}><span className="status-dot" aria-hidden />{e[0]}</Badge> : <>{String(v ?? "—")}</>;
 };
 export const opts = (map: Record<string, Tone | string>): [string, string][] => Object.entries(map).map(([k, v]) => [k, typeof v === "string" ? v : v[0]]);
 

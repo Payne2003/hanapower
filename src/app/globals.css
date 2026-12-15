@@ -735,3 +735,41 @@
     [data-ripple]:active:not(:disabled) { scale: none; }
   }
 }
+
+/* ---- Huy hiệu / thẻ nhỏ nổi như bản mẫu (css/app.css .badge): mặt gradient + viền vát + bóng đổ ---- */
+@layer components {
+  .hana-badge {
+    border: 1px solid transparent;
+    background-image:
+      linear-gradient(150deg, color-mix(in srgb, var(--highlight) 60%, transparent), transparent 64%) padding-box,
+      linear-gradient(150deg, var(--edge-light), var(--tw-ring-color, var(--rim)) 52%, var(--edge-shade)) border-box;
+    background-origin: border-box;
+    box-shadow: var(--button-shadow);
+  }
+  .hana-chip {
+    display: inline-block;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    padding: 3px 10px;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    background: var(--raised-background) padding-box, linear-gradient(150deg, var(--edge-light), var(--rim) 52%, var(--edge-shade)) border-box;
+    box-shadow: var(--button-shadow);
+  }
+}
+
+/* ---- Chi tiết nhỏ theo bản mẫu: chấm trạng thái, ảnh đại diện, hàng bảng ---- */
+:root { --av-bg: .93; --av-ink: .38; }
+[data-theme="dark"] { --av-bg: .34; --av-ink: .88; }
+@layer components {
+  .status-dot { width: 6px; height: 6px; flex: none; border-radius: 9999px; background: currentColor; opacity: .85; }
+  .hana-avatar { border: 2px solid var(--line, var(--rim)); box-shadow: var(--button-shadow); }
+  .hana-avatar img { border-radius: inherit; }
+  #noi-dung table { font-variant-numeric: tabular-nums; }
+  #noi-dung thead th { font-weight: 650; letter-spacing: .02em; }
+  #noi-dung tbody tr { transition: background-color .12s ease; }
+  #noi-dung tbody tr:hover { background-color: var(--hover); }
+  #noi-dung tbody tr + tr > td { border-color: color-mix(in srgb, var(--line) 72%, transparent); }
+}

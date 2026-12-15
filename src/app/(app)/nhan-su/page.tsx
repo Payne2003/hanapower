@@ -94,7 +94,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         <div className="flex flex-col gap-3">
           <div className="overflow-x-auto rounded-2xl [background:var(--raised-background)] shadow-[var(--shadow-card)]">
             <table className="w-full min-w-[820px] text-sm" data-testid="staff-table">
-              <thead className="text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase [&_th]:border-b [&_th]:border-border/60 [&_th]:py-3">
+              <thead className="text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase [background:var(--well)] [&_th]:border-b [&_th]:border-border/60 [&_th]:py-3">
                 <tr>
                   <SortTh label="Mã NV" col="code" sort={q.sort} dir={q.dir} href={sortHref} className="pl-5" />
                   <SortTh label="Họ tên" col="name" sort={q.sort} dir={q.dir} href={sortHref} />
@@ -107,11 +107,11 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
               <tbody className="[&>tr+tr>td]:border-t [&>tr+tr>td]:border-border/50">
                 {list.rows.map((r) => (
                   <tr key={r.id} data-staff={r.id} className={cn("group transition-colors hover:bg-primary-soft/40", !r.active && "opacity-75")}>
-                    <td className="py-3.5 pr-3.5 pl-5 align-middle"><span className="inline-block rounded-md px-2 py-1 font-mono text-[11px] font-semibold text-muted-foreground [background:var(--recessed-background)] shadow-[var(--inset-shadow)]">{r.code}</span></td>
+                    <td className="py-3.5 pr-3.5 pl-5 align-middle"><span className="hana-chip">{r.code}</span></td>
                     <td className="px-3.5 py-3.5 align-middle">
                       <Link href={url({}, { xem: "chi-tiet", id: r.id })} className="flex items-center gap-3 hover:text-primary" data-testid="staff-link">
                         <Avatar name={r.name} src={avatarSrc(r.id, r.avatar)} className="size-10 shadow-[var(--button-shadow)] ring-2 ring-background" />
-                        <span className="min-w-0"><span className="block font-semibold">{r.name}</span><span className="block truncate text-xs text-muted-foreground">{r.email}</span></span>
+                        <span className="min-w-0"><span className="block font-semibold">{r.name}</span><span className="block truncate text-[12.5px] text-muted-foreground">{r.email}</span></span>
                       </Link>
                     </td>
                     <td className="px-3.5 py-3.5 align-middle"><Assignments r={r} /></td>
