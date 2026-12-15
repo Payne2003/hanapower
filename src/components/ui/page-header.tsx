@@ -44,14 +44,17 @@ export function StatCard({ label, value, icon, tone = "green", hint, testId, hre
     orange: "text-warning-ink",
     slate: "text-muted-foreground",
   };
+  // Nhãn ở trên (đủ rộng, không bị chia vụn), số gọn ở góc dưới bên phải
   const body = (
-    <div className="flex h-full min-w-0 flex-col gap-3 rounded-2xl border border-transparent bg-card [background:var(--raised-background)] p-3.5 shadow-[var(--shadow-card)] sm:p-5">
+    <div className="flex h-full min-w-0 flex-col gap-2 rounded-2xl border border-transparent bg-card [background:var(--raised-background)] p-3 shadow-[var(--shadow-card)] sm:gap-3 sm:p-4">
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 text-xs font-semibold leading-relaxed text-muted-foreground">{label}</p>
-        {icon ? <span className={cn("grid size-8 shrink-0 place-items-center rounded-full [background:var(--recessed-background)] shadow-[var(--inset-shadow)] [&_svg]:size-4", tones[tone])}>{icon}</span> : null}
+        <p className="min-w-0 text-[11px] font-semibold leading-snug text-muted-foreground [overflow-wrap:anywhere] sm:text-xs">{label}</p>
+        {icon ? <span className={cn("hidden size-7 shrink-0 place-items-center rounded-full [background:var(--recessed-background)] shadow-[var(--inset-shadow)] sm:grid [&_svg]:size-3.5", tones[tone])}>{icon}</span> : null}
       </div>
-      <p className="text-2xl leading-tight font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-3xl" data-testid={testId}>{value}</p>
-      {hint ? <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p> : null}
+      <div className="mt-auto flex items-end justify-between gap-2">
+        {hint ? <p className="min-w-0 text-[11px] leading-snug text-muted-foreground sm:text-xs">{hint}</p> : <span />}
+        <p className="shrink-0 text-right text-lg leading-none font-semibold tracking-tight tabular-nums sm:text-xl" data-testid={testId}>{value}</p>
+      </div>
     </div>
   );
   return href ? <a href={href} className="block h-full min-w-0 rounded-2xl transition-transform hover:-translate-y-0.5">{body}</a> : body;
