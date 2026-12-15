@@ -11,9 +11,9 @@ import { cn } from "@/lib/utils";
  * - `autoOpen`: mở ngay khi trang có `?tao=1` (nút ở thanh tiêu đề trỏ tới đó); đóng popup thì bỏ `tao` khỏi địa chỉ.
  * - `bare`: nội dung tự có tiêu đề và nút Đóng.
  */
-export function CreateDialog({ label, title, icon, children, autoOpen, bare, wide, variant = "default", testId }: {
+export function CreateDialog({ label, title, icon, children, autoOpen, bare, wide, variant = "default", testId, align = "end" }: {
   label: string; title?: string; icon?: React.ReactNode; children: React.ReactNode;
-  autoOpen?: boolean; bare?: boolean; wide?: boolean; variant?: "default" | "outline"; testId?: string;
+  autoOpen?: boolean; bare?: boolean; wide?: boolean; variant?: "default" | "outline"; testId?: string; align?: "start" | "end";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const router = useRouter();
@@ -36,7 +36,7 @@ export function CreateDialog({ label, title, icon, children, autoOpen, bare, wid
   return (
     <>
       {autoOpen ? null : (
-        <div className={cn("flex justify-end", open && "invisible")}>
+        <div className={cn("flex", align === "end" ? "justify-end" : "justify-start", open && "invisible")}>
           <button type="button" data-testid={testId} className={buttonVariants({ variant })} onClick={() => setOpen(true)}>
             {icon}{label}
           </button>

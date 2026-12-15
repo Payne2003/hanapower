@@ -51,6 +51,7 @@ test("quản lý tạo dự án, thêm đồng quản lý và ba mốc 30 / 40 /
   await l.getByRole("button", { name: "Lưu quản lý" }).click();
   await expect(l.getByTestId("project-people").locator("li")).toHaveCount(2);
   await expect(l.getByTestId("project-people")).toContainText("Trưởng nhóm Bình");
+  await l.keyboard.press("Escape"); // đóng popup trước khi thao tác bên ngoài
 
   // ba mốc: 30 / 40 / 30 triệu
   await l.getByTestId("tab-thanh-toan").click();
@@ -64,6 +65,7 @@ test("quản lý tạo dự án, thêm đồng quản lý và ba mốc 30 / 40 /
     await expect(l.getByTestId("project-milestones")).toContainText(name);
   }
   await expect(l.getByTestId("milestone-total")).toContainText("100.000.000");
+  await l.keyboard.press("Escape");
   await expect(l.getByTestId("schedule-gap")).toHaveCount(0); // 30+40+30 = hợp đồng, không còn phần chưa phân bổ
   // quản lý dự án không có nút ghi nhận thu
   await expect(l.getByText("Ghi nhận thu —")).toHaveCount(0);
@@ -105,6 +107,7 @@ test("chi dựng phim 12 triệu: dự án hiện thu 30tr, chi 12tr, chênh l�
   await f.getByLabel("Nội dung", { exact: true }).fill("Dựng phim E2E");
   await f.getByRole("button", { name: "Gửi duyệt", exact: true }).click();
   await expect(a.getByTestId("list-expenses")).toContainText("Dựng phim E2E");
+  await a.keyboard.press("Escape");
   await a.getByTestId("list-expenses").locator("tr", { hasText: "Dựng phim E2E" }).getByRole("button", { name: "Duyệt", exact: true }).click();
   await expect(a.getByTestId("list-expenses").locator("tr", { hasText: "Dựng phim E2E" })).toContainText("Đã duyệt");
 
