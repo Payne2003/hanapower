@@ -65,34 +65,22 @@ type Props = {
 
 const EASE = "cubic-bezier(.2,.8,.2,1)";
 
-/** Hiệu ứng vào trang (bản mẫu: GlassMotion.mount): trang trôi lên, khối đầu trang nổi lần lượt, dòng bảng trượt vào. */
+/** Hiệu ứng vào trang (kiểu 18): phần khung đứng yên, chỉ từng dòng danh sách / thẻ trượt vào lần lượt từ bên phải. */
 function usePageMotion(host: React.RefObject<HTMLElement | null>, pathname: string) {
   useEffect(() => {
     const el = host.current;
     if (!el || typeof el.animate !== "function" || document.hidden) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduced") return;
     const anims: Animation[] = [];
-    const play = (t: Element, frames: Keyframe[], opt: KeyframeAnimationOptions) => { anims.push(t.animate(frames, { fill: "backwards", easing: EASE, ...opt })); };
-
-    play(el, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: 240 });
-
-    // Khối cấp đầu của trang: đi xuống qua các lớp bọc chỉ có một con
-    let node: Element | null = el.querySelector("#noi-dung") ?? el;
-    const flow = (parent: Element) => [...parent.children].filter((c) => {
-      const cs = getComputedStyle(c);
-      return (c as HTMLElement).offsetHeight > 0 && cs.position !== "fixed" && cs.position !== "absolute";
-    });
-    for (let depth = 0; depth < 4 && node; depth++) {
-      const kids = flow(node);
-      if (kids.length === 1) node = kids[0]!; else break;
-    }
-    if (node) {
-      flow(node).slice(0, 8).forEach((c, i) => {
-        play(c, [{ opacity: 0, transform: "translateY(13px) scale(.985)" }, { opacity: 1, transform: "translateY(0) scale(1)" }], { duration: 350, delay: 40 + i * 34 });
-      });
-    }
-    [...el.querySelectorAll("tbody > tr")].slice(0, 8).forEach((r, i) => {
-      play(r, [{ opacity: 0, transform: "translateX(6px)" }, { opacity: 1, transform: "translateX(0)" }], { duration: 240, delay: 90 + i * 22 });
+    const root = el.querySelector("#noi-dung") ?? el;
+    const rows = [...root.querySelectorAll("tbody > tr, [data-row], ul > li")]
+      .filter((r) => !r.closest("[role=dialog], dialog, [role=menu]") && (r as HTMLElement).offsetHeight > 0)
+      .slice(0, 14);
+    rows.forEach((r, i) => {
+      anims.push(r.animate(
+        [{ opacity: 0, transform: "translateX(46px)" }, { opacity: 1, transform: "translateX(0)" }],
+        { duration: 500, delay: 50 + i * 70, easing: EASE, fill: "backwards" },
+      ));
     });
     return () => anims.forEach((a) => a.cancel());
   }, [host, pathname]);
