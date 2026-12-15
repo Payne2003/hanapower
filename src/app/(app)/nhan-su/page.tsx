@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Crown, Download, FileCheck2, List, PanelLeft, Search, UserPlus } from "lucide-react";
+import { ArrowLeft, ChevronRight, Crown, Download, FileCheck2, List, PanelLeft, Search } from "lucide-react";
 import { requireContext, can, hasRole } from "@/lib/auth";
 import { avatarSrc } from "@/lib/avatar";
 import { getLookups, getStaffList, parseStaffQuery, staffParams, type StaffQuery, type StaffRow } from "@/lib/hr";
@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { CreateStaffDialog } from "@/components/hr/create-staff-dialog";
 import { EmptyState } from "@/components/ui/alert";
 import { NoAccess } from "@/components/data-table";
-import { Chip, Pager, SELECT, SortTh, TABLE, THEAD } from "@/components/hr/ui";
+import { Pager, SELECT, SortTh } from "@/components/hr/ui";
 import { StaffProfile, PROFILE_TABS, type ProfileTab } from "@/components/hr/staff-profile";
 
 export const metadata: Metadata = { title: "Nhân viên" };
@@ -21,14 +21,13 @@ type SP = Record<string, string | undefined>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function Assignments({ r }: { r: StaffRow }) {
-  if (r.assignments.length === 0) return <span className="text-muted-foreground">Chưa thuộc phòng ban</span>;
+  if (r.assignments.length === 0) return <span className="inline-flex items-center rounded-full border border-dashed px-2.5 py-0.5 text-xs text-muted-foreground">Chưa thuộc phòng ban</span>;
   return (
-    <ul className="flex flex-col gap-1">{r.assignments.map((a) => (
+    <ul className="flex flex-col gap-1.5">{r.assignments.map((a) => (
       <li key={a.dept_id} className="flex flex-wrap items-center gap-1.5 text-sm" data-dept={a.dept_id}>
         <Link href={`/phong-ban/${a.dept_id}`} className="font-medium hover:text-primary hover:underline">{a.dept}</Link>
         {a.is_manager ? <Crown className="size-3.5 text-amber-600" aria-label="Quản lý phòng" /> : null}
-        <span className="text-muted-foreground">·</span>
-        {a.positions.length ? a.positions.map((p) => <Badge key={p.id} className="bg-muted text-foreground/80 ring-border">{p.name}</Badge>) : <span className="text-xs text-muted-foreground">chưa có chức vụ</span>}
+        {a.positions.length ? a.positions.map((p) => <Badge key={p.id} className="bg-primary-soft text-primary ring-primary/20">{p.name}</Badge>) : <span className="text-xs text-muted-foreground">· chưa có chức vụ</span>}
       </li>))}</ul>
   );
 }
@@ -93,29 +92,35 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         <EmptyState title="Không có nhân viên phù hợp" description={filtered ? "Thử bỏ bớt bộ lọc hoặc đổi từ khóa." : "Chưa có nhân viên nào."} />
       ) : !detail ? (
         <div className="flex flex-col gap-3">
-          <div className={TABLE}>
-            <table className="w-full min-w-[760px] text-sm" data-testid="staff-table">
-              <thead className={THEAD}>
+          <div className="overflow-x-auto rounded-2xl [background:var(--raised-background)] shadow-[var(--shadow-card)]">
+            <table className="w-full min-w-[820px] text-sm" data-testid="staff-table">
+              <thead className="text-left text-xs font-semibold tracking-wide text-muted-foreground uppercase [&_th]:border-b [&_th]:border-border/60 [&_th]:py-3">
                 <tr>
-                  <SortTh label="Mã NV" col="code" sort={q.sort} dir={q.dir} href={sortHref} />
+                  <SortTh label="Mã NV" col="code" sort={q.sort} dir={q.dir} href={sortHref} className="pl-5" />
                   <SortTh label="Họ tên" col="name" sort={q.sort} dir={q.dir} href={sortHref} />
-                  <th scope="col" className="px-3.5 py-2.5">Phòng ban · Chức vụ</th>
+                  <th scope="col" className="px-3.5">Phòng ban · Chức vụ</th>
                   <SortTh label="Hình thức" col="work_form" sort={q.sort} dir={q.dir} href={sortHref} />
                   <SortTh label="Trạng thái" col="status" sort={q.sort} dir={q.dir} href={sortHref} />
+                  <th scope="col" className="w-10 pr-4"><span className="sr-only">Mở hồ sơ</span></th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody className="[&>tr+tr>td]:border-t [&>tr+tr>td]:border-border/50">
                 {list.rows.map((r) => (
-                  <tr key={r.id} data-staff={r.id} className="hover:bg-muted/30">
-                    <td className="px-3.5 py-2.5 align-top font-mono text-xs text-muted-foreground">{r.code}</td>
-                    <td className="px-3.5 py-2.5 align-top">
-                      <Link href={url({}, { xem: "chi-tiet", id: r.id })} className="flex items-center gap-2.5 hover:text-primary" data-testid="staff-link">
-                        <Avatar name={r.name} src={avatarSrc(r.id, r.avatar)} className="size-8" /><span className="min-w-0"><span className="block font-medium">{r.name}</span><span className="block truncate text-xs text-muted-foreground">{r.email}</span></span>
+                  <tr key={r.id} data-staff={r.id} className={cn("group transition-colors hover:bg-primary-soft/40", !r.active && "opacity-75")}>
+                    <td className="py-3.5 pr-3.5 pl-5 align-middle"><span className="inline-block rounded-md px-2 py-1 font-mono text-[11px] font-semibold text-muted-foreground [background:var(--recessed-background)] shadow-[var(--inset-shadow)]">{r.code}</span></td>
+                    <td className="px-3.5 py-3.5 align-middle">
+                      <Link href={url({}, { xem: "chi-tiet", id: r.id })} className="flex items-center gap-3 hover:text-primary" data-testid="staff-link">
+                        <Avatar name={r.name} src={avatarSrc(r.id, r.avatar)} className="size-10 shadow-[var(--button-shadow)] ring-2 ring-background" />
+                        <span className="min-w-0"><span className="block font-semibold">{r.name}</span><span className="block truncate text-xs text-muted-foreground">{r.email}</span></span>
                       </Link>
                     </td>
-                    <td className="px-3.5 py-2.5 align-top"><Assignments r={r} /></td>
-                    <td className="px-3.5 py-2.5 align-top">{badge(WORK_FORM, r.work_form)}</td>
-                    <td className="px-3.5 py-2.5 align-top"><span className="flex flex-wrap gap-1">{badge(EMPLOYMENT_STATUS, r.status)}{!r.active ? <Badge className="bg-red-50 text-red-800 ring-red-300">Khóa TK</Badge> : null}</span></td>
+                    <td className="px-3.5 py-3.5 align-middle"><Assignments r={r} /></td>
+                    <td className="px-3.5 py-3.5 align-middle">{badge(WORK_FORM, r.work_form)}</td>
+                    <td className="px-3.5 py-3.5 align-middle"><span className="flex flex-wrap gap-1">{badge(EMPLOYMENT_STATUS, r.status)}{!r.active ? <Badge className="bg-red-50 text-red-800 ring-red-300">Khóa TK</Badge> : null}</span></td>
+                    <td className="pr-4 align-middle">
+                      <Link href={url({}, { xem: "chi-tiet", id: r.id })} aria-label={`Mở hồ sơ ${r.name}`} tabIndex={-1}
+                        className="grid size-8 place-items-center rounded-full text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:[background:var(--raised-background)] hover:shadow-[var(--button-shadow)]"><ChevronRight className="size-4" /></Link>
+                    </td>
                   </tr>))}
               </tbody>
             </table>
