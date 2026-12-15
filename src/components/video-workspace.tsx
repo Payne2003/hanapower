@@ -251,7 +251,7 @@ function ItemPicker({ kind, label, value }: { kind: string; label: string; value
             <span className={cn(
               "block cursor-pointer rounded-md px-1.5 py-1.5 text-center text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
               "peer-focus-visible:outline-2 peer-focus-visible:outline-ring",
-              v === "done" ? "peer-checked:bg-emerald-600 peer-checked:text-white" : v === "doing" ? "peer-checked:bg-amber-400 peer-checked:text-amber-950" : "peer-checked:bg-card peer-checked:text-foreground peer-checked:shadow-xs",
+              v === "done" ? "peer-checked:bg-emerald-600 peer-checked:text-card" : v === "doing" ? "peer-checked:bg-amber-400 peer-checked:text-amber-950" : "peer-checked:bg-card peer-checked:text-foreground peer-checked:shadow-xs",
             )}>{l}</span>
           </label>
         ))}

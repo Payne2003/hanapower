@@ -97,7 +97,7 @@ export const ENTITIES: Entity[] = [
     description: "Người / công ty tiềm năng chưa được xác nhận. Khi đạt chuẩn, chuyển đổi thành tài khoản + liên hệ + cơ hội.",
     kanban: {
       col: "status", rpc: "set_lead_status", idArg: "p_id", statusArg: "p_status",
-      columns: Object.entries(LEAD_STATUS).map(([value, v]) => ({ value, label: v[0], color: ({ new: "#2f8fb8", contacted: "#4f5bd5", working: "#e0a22a", qualified: "#0f6b3f", nurturing: "#7a5ac8", unqualified: "#c9ccd1", converted: "#4aa39a" } as Record<string, string>)[value] ?? "#8a8f98", locked: value === "converted" })),
+      columns: Object.entries(LEAD_STATUS).map(([value, v]) => ({ value, label: v[0], color: ({ new: "var(--chart-ocean)", contacted: "var(--chart-blue)", working: "var(--chart-amber)", qualified: "var(--chart-green)", nurturing: "var(--chart-violet)", unqualified: "var(--line)", converted: "var(--chart-mint)" } as Record<string, string>)[value] ?? "var(--chart-slate)", locked: value === "converted" })),
       card: (r) => ({ title: `${r.first_name ?? ""} ${r.last_name ?? ""}`.trim(), sub: String(r.company ?? "") || undefined, meta: [RATING[String(r.rating)]?.[0], (r.phones as string[])?.[0]].filter(Boolean).join(" · ") }),
     },
     filter: { col: "status", label: "Trạng thái", options: Object.entries(LEAD_STATUS).map(([k, v]) => [k, v[0]]) },
@@ -176,7 +176,7 @@ export const ENTITIES: Entity[] = [
     description: "Cơ hội bán hàng: thêm sản phẩm / dịch vụ → báo giá → hợp đồng.",
     kanban: {
       col: "stage", rpc: "set_opportunity_stage", idArg: "p_id", statusArg: "p_stage", prompt: { value: "lost", text: "Lý do thua cơ hội?", arg: "p_lost_reason" },
-      columns: Object.entries(STAGE_OPP).map(([value, v]) => ({ value, label: v[0], color: ({ needs_analysis: "#2f8fb8", presentation: "#4f5bd5", negotiation: "#e0a22a", won: "#0f6b3f", lost: "#c9ccd1" } as Record<string, string>)[value] ?? "#8a8f98", locked: value === "won" })),
+      columns: Object.entries(STAGE_OPP).map(([value, v]) => ({ value, label: v[0], color: ({ needs_analysis: "var(--chart-ocean)", presentation: "var(--chart-blue)", negotiation: "var(--chart-amber)", won: "var(--chart-green)", lost: "var(--line)" } as Record<string, string>)[value] ?? "var(--chart-slate)", locked: value === "won" })),
       card: (r, L) => ({ title: String(r.name), sub: nameOf(L, "accounts", r.account_id), meta: `${money(r.expected_revenue as number)} · ${Number(r.win_probability ?? 0)}%` }),
       amount: (r) => Number(r.expected_revenue ?? 0),
     },

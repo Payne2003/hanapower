@@ -1,26 +1,178 @@
 @import "tailwindcss";
 
 /*
- * HANA Studio – hệ thống thiết kế
- * Nền trung tính hơi ấm, thẻ trắng có bóng nhẹ, xanh lá đậm cho hành động chính, vàng làm điểm nhấn (theo icon).
+ * HANA Studio – hệ thống thiết kế Soft UI
+ * Theo mẫu DL_SoftUI_Dashboard: một nguồn sáng ở góc trên-trái, bề mặt nổi (raised) và lõm (recessed),
+ * màu nhấn xanh xám, có chế độ tối. Chế độ được đặt bằng thuộc tính data-theme trên <html>.
  */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --background: #f6f6f0;
-  --foreground: #1c302a;
-  --card: oklch(1 0 0);
-  --muted: #edf1ea;
-  --muted-foreground: oklch(0.5 0.012 160);
-  --border: #dce2d9;
-  --input: oklch(0.88 0.01 145);
-  --primary: #246447;
-  --primary-hover: oklch(0.39 0.105 155);
-  --primary-foreground: oklch(0.99 0 0);
-  --primary-soft: oklch(0.955 0.035 155);
-  --accent: oklch(0.82 0.15 80);
-  --destructive: oklch(0.56 0.2 27);
-  --ring: oklch(0.6 0.13 155);
-  --sidebar: #173e33;
-  --radius: 0.75rem;
+  color-scheme: light;
+
+  /* ---- Bề mặt (mẫu: css/theme.css) ---- */
+  --canvas: #e1e5e2;
+  --surface: #ebeeeb;
+  --card-face: #eef1ee;
+  --control: #eef0ee;
+  --well: #e4e8e5;
+  --overlay: #f2f4f2;
+  --hover: #e4e9e6;
+  --selected: #dfe7e7;
+  --line: #ccd3ce;
+  --rim: #dee4df;
+  --control-rim: #bbc6bf;
+  --face-light: #f5f7f4;
+  --face-shade: #e5e9e5;
+  --recess-light: #edf1ed;
+  --recess-shade: #dae1dc;
+  --edge-light: #fcfdfb;
+  --edge-shade: #bfcac2;
+  --bevel-shade: #cdd6cf;
+  --highlight: #ffffffe0;
+  --shade: #405a4849;
+  --overlay-shade: #1c2c2654;
+  --scrim: #1b272655;
+  --ink: #232b28;
+  --ink-muted: #52605a;
+  --accent-color: #38586b;
+  --accent-hover: #294758;
+  --action-ink: #fff;
+  --focus-accent: #376680;
+  --focus-glow: #37668029;
+
+  /* ---- Biểu đồ ---- */
+  --chart-main: #477184;
+  --chart-ocean: #477184;
+  --chart-mint: #43776a;
+  --chart-violet: #74658a;
+  --chart-amber: #91693e;
+  --chart-blue: #566997;
+  --chart-green: #547849;
+  --chart-rose: #8a5260;
+  --chart-slate: #7b8781;
+
+  /* ---- Trạng thái ---- */
+  --info-bg: #dde8ed;
+  --info-ink: #315369;
+  --violet-bg: #e6e1eb;
+  --violet-ink: #5d476c;
+  --success-bg: #dce9df;
+  --success-ink: #325b43;
+  --warning-bg: #efe6d8;
+  --warning-ink: #79552e;
+  --danger-bg: #efdee0;
+  --danger-ink: #873e4c;
+  --danger-rim: #bc8791;
+  --neutral-bg: #e4e8e5;
+  --neutral-ink: #3c4843;
+
+  /* ---- Nền nổi / lõm và bóng ---- */
+  --edge-direction: to bottom right;
+  --raised-face: linear-gradient(148deg, var(--face-light), var(--face-shade));
+  --recessed-face: linear-gradient(148deg, var(--recess-shade), var(--recess-light));
+  --raised-border: linear-gradient(var(--edge-direction), var(--edge-light) 12%, var(--rim) 54%, var(--edge-shade) 94%);
+  --recessed-border: linear-gradient(var(--edge-direction), var(--edge-shade) 6%, var(--rim) 46%, var(--edge-light) 88%);
+  --raised-background: var(--raised-face) padding-box, var(--raised-border) border-box;
+  --recessed-background: var(--recessed-face) padding-box, var(--recessed-border) border-box;
+  --bevel-recessed: inset 1px 1px 0 var(--bevel-shade), inset -1px -1px 0 var(--edge-light);
+  --frame-shadow: 11px 13px 24px -7px var(--shade), -9px -9px 20px -6px var(--highlight);
+  --workspace-shadow: 6px 8px 13px -5px var(--shade), -4px -4px 11px -5px var(--highlight);
+  --button-shadow: 3px 4px 6px -2px var(--shade), -2px -2px 5px -1px var(--highlight);
+  --button-hover-shadow: 4px 6px 8px -2px var(--shade), -2px -2px 6px -1px var(--highlight);
+  --well-shadow: inset 6px 7px 12px -3px var(--shade), inset -5px -5px 11px -2px var(--highlight);
+  --inset-shadow: inset 3px 4px 6px -2px var(--shade), inset -2px -2px 5px -1px var(--highlight);
+  --overlay-shadow: 12px 20px 40px -12px var(--overlay-shade);
+  --action-face: linear-gradient(148deg, var(--accent-color), var(--accent-hover));
+  --action-well: linear-gradient(148deg, var(--accent-hover), var(--accent-color));
+
+  /* ---- Tên biến cũ của hanapower (shadcn) trỏ sang mẫu ---- */
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: var(--card-face);
+  --muted: var(--well);
+  --muted-foreground: var(--ink-muted);
+  --border: var(--line);
+  --input: var(--control-rim);
+  --primary: var(--accent-color);
+  --primary-hover: var(--accent-hover);
+  --primary-foreground: var(--action-ink);
+  --primary-soft: var(--selected);
+  --accent: var(--warning-ink);
+  --destructive: var(--danger-ink);
+  --ring: var(--focus-accent);
+  --sidebar: var(--surface);
+  --radius: 0.875rem;
+
+  accent-color: var(--accent-color);
+}
+
+/* Màu nhấn phụ như mẫu (đặt data-accent="Cyan" | "Violet" trên <html>) */
+:root[data-accent="Cyan"] { --accent-color: #32646c; --accent-hover: #244e56; }
+:root[data-accent="Violet"] { --accent-color: #5c4e78; --accent-hover: #483b63; }
+
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --canvas: #111110;
+    --surface: #191b1b;
+    --card-face: #242729;
+    --control: #25282a;
+    --well: #151616;
+    --overlay: #25292c;
+    --hover: #2b3238;
+    --selected: #252f3a;
+    --line: #34414d;
+    --rim: #334658;
+    --control-rim: #526d8a;
+    --face-light: #282c2f;
+    --face-shade: #1e2020;
+    --recess-light: #1a1d20;
+    --recess-shade: #111212;
+    --edge-light: #4a637c;
+    --edge-shade: #121516;
+    --bevel-shade: #1a2229;
+    --highlight: #8bb8ea32;
+    --shade: #030405dc;
+    --overlay-shade: #05080bcc;
+    --scrim: #080a0cbd;
+    --ink: #e7edf5;
+    --ink-muted: #a5b3c1;
+    --accent-color: #77a9ea;
+    --accent-hover: #568dcc;
+    --action-ink: #101922;
+    --action-face: linear-gradient(148deg, color-mix(in srgb, var(--accent-color) 72%, white), var(--accent-color) 45%, var(--accent-hover));
+    --focus-accent: #94bbef;
+    --focus-glow: #94bbef38;
+    --chart-main: #81b2ec;
+    --chart-ocean: #81b2ec;
+    --chart-mint: #89beb1;
+    --chart-violet: #c4b1d2;
+    --chart-amber: #d5ae83;
+    --chart-blue: #9db7d6;
+    --chart-green: #a5c18b;
+    --chart-rose: #e2a3b0;
+    --chart-slate: #8d99a6;
+    --info-bg: #25313d;
+    --info-ink: #9abcf3;
+    --violet-bg: #382d43;
+    --violet-ink: #e4d2f2;
+    --success-bg: #253b32;
+    --success-ink: #bfe1ce;
+    --warning-bg: #40382e;
+    --warning-ink: #eddac4;
+    --danger-bg: #442b30;
+    --danger-ink: #f6c5cb;
+    --danger-rim: #98626d;
+    --neutral-bg: #23282c;
+    --neutral-ink: #c9d3dd;
+  }
+  :root[data-theme="dark"][data-accent="Cyan"] { --accent-color: #a4d2d2; --accent-hover: #bde6e4; }
+  :root[data-theme="dark"][data-accent="Violet"] { --accent-color: #cbbee5; --accent-hover: #dfd4f0; }
+  :root[data-theme="dark"] body {
+    background-image: radial-gradient(ellipse at 76% 0%, #18222d, transparent 62%);
+    background-attachment: fixed;
+  }
 }
 
 @theme inline {
@@ -39,13 +191,160 @@
   --color-destructive: var(--destructive);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
+
+  /* Biến Soft UI dùng trực tiếp dạng class: bg-surface, bg-well, text-success-ink… */
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-well: var(--well);
+  --color-overlay: var(--overlay);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-success-bg: var(--success-bg);
+  --color-success-ink: var(--success-ink);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-ink: var(--warning-ink);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-ink: var(--danger-ink);
+  --color-info-bg: var(--info-bg);
+  --color-info-ink: var(--info-ink);
+  --color-violet-bg: var(--violet-bg);
+  --color-violet-ink: var(--violet-ink);
+  --color-chart-main: var(--chart-main);
+  --color-chart-mint: var(--chart-mint);
+  --color-chart-violet: var(--chart-violet);
+  --color-chart-amber: var(--chart-amber);
+  --color-chart-blue: var(--chart-blue);
+  --color-chart-green: var(--chart-green);
+  --color-chart-rose: var(--chart-rose);
+
+  /*
+   * Bảng màu Tailwind cũ trỏ sang màu trạng thái của mẫu, để ~830 class viết cứng
+   * (bg-emerald-50, text-red-700…) tự theo bộ màu mới và chế độ tối.
+   * 50–100: nền nhạt · 200–300: viền · 400–600: màu đậm vừa · 700–950: chữ.
+   */
+  --color-emerald-50: var(--success-bg);
+  --color-emerald-100: color-mix(in srgb, var(--success-bg) 80%, var(--success-ink));
+  --color-emerald-200: color-mix(in srgb, var(--success-bg) 70%, var(--success-ink));
+  --color-emerald-300: color-mix(in srgb, var(--success-bg) 55%, var(--success-ink));
+  --color-emerald-400: var(--chart-green);
+  --color-emerald-500: var(--chart-mint);
+  --color-emerald-600: var(--chart-mint);
+  --color-emerald-700: var(--success-ink);
+  --color-emerald-800: var(--success-ink);
+  --color-emerald-900: var(--success-ink);
+  --color-green-50: var(--success-bg);
+  --color-green-100: color-mix(in srgb, var(--success-bg) 80%, var(--success-ink));
+  --color-green-300: color-mix(in srgb, var(--success-bg) 55%, var(--success-ink));
+  --color-green-500: var(--chart-green);
+  --color-green-600: var(--chart-green);
+  --color-green-700: var(--success-ink);
+  --color-green-800: var(--success-ink);
+  --color-teal-50: var(--success-bg);
+  --color-teal-300: color-mix(in srgb, var(--success-bg) 55%, var(--chart-mint));
+  --color-teal-500: var(--chart-mint);
+  --color-teal-700: var(--success-ink);
+  --color-teal-800: var(--success-ink);
+
+  --color-amber-50: var(--warning-bg);
+  --color-amber-100: color-mix(in srgb, var(--warning-bg) 80%, var(--warning-ink));
+  --color-amber-200: color-mix(in srgb, var(--warning-bg) 70%, var(--warning-ink));
+  --color-amber-300: color-mix(in srgb, var(--warning-bg) 55%, var(--warning-ink));
+  --color-amber-400: var(--chart-amber);
+  --color-amber-500: var(--chart-amber);
+  --color-amber-600: var(--chart-amber);
+  --color-amber-700: var(--warning-ink);
+  --color-amber-800: var(--warning-ink);
+  --color-amber-900: var(--warning-ink);
+  --color-amber-950: var(--warning-ink);
+  --color-orange-50: var(--warning-bg);
+  --color-orange-200: color-mix(in srgb, var(--warning-bg) 70%, var(--warning-ink));
+  --color-orange-300: color-mix(in srgb, var(--warning-bg) 55%, var(--warning-ink));
+  --color-orange-500: var(--chart-amber);
+  --color-orange-700: var(--warning-ink);
+  --color-orange-800: var(--warning-ink);
+  --color-orange-900: var(--warning-ink);
+  --color-yellow-50: var(--warning-bg);
+  --color-yellow-700: var(--warning-ink);
+
+  --color-red-50: var(--danger-bg);
+  --color-red-100: color-mix(in srgb, var(--danger-bg) 80%, var(--danger-ink));
+  --color-red-200: color-mix(in srgb, var(--danger-bg) 70%, var(--danger-ink));
+  --color-red-300: var(--danger-rim);
+  --color-red-500: var(--chart-rose);
+  --color-red-600: var(--danger-ink);
+  --color-red-700: var(--danger-ink);
+  --color-red-800: var(--danger-ink);
+  --color-red-900: var(--danger-ink);
+  --color-rose-50: var(--danger-bg);
+  --color-rose-300: var(--danger-rim);
+  --color-rose-700: var(--danger-ink);
+
+  --color-sky-50: var(--info-bg);
+  --color-sky-200: color-mix(in srgb, var(--info-bg) 70%, var(--info-ink));
+  --color-sky-300: color-mix(in srgb, var(--info-bg) 55%, var(--info-ink));
+  --color-sky-500: var(--chart-ocean);
+  --color-sky-700: var(--info-ink);
+  --color-sky-800: var(--info-ink);
+  --color-sky-900: var(--info-ink);
+  --color-blue-50: var(--info-bg);
+  --color-blue-700: var(--info-ink);
+  --color-cyan-50: var(--info-bg);
+  --color-cyan-700: var(--info-ink);
+  --color-indigo-50: var(--info-bg);
+  --color-indigo-100: color-mix(in srgb, var(--info-bg) 80%, var(--chart-blue));
+  --color-indigo-300: color-mix(in srgb, var(--info-bg) 55%, var(--chart-blue));
+  --color-indigo-400: var(--chart-blue);
+  --color-indigo-500: var(--chart-blue);
+  --color-indigo-700: var(--info-ink);
+  --color-indigo-800: var(--info-ink);
+  --color-indigo-900: var(--info-ink);
+
+  --color-violet-50: var(--violet-bg);
+  --color-violet-300: color-mix(in srgb, var(--violet-bg) 55%, var(--violet-ink));
+  --color-violet-500: var(--chart-violet);
+  --color-violet-700: var(--violet-ink);
+  --color-violet-800: var(--violet-ink);
+  --color-violet-900: var(--violet-ink);
+  --color-purple-50: var(--violet-bg);
+  --color-purple-700: var(--violet-ink);
+
+  --color-slate-50: var(--overlay);
+  --color-slate-100: var(--neutral-bg);
+  --color-slate-200: var(--rim);
+  --color-slate-300: var(--line);
+  --color-slate-400: var(--chart-slate);
+  --color-slate-500: var(--ink-muted);
+  --color-slate-600: var(--ink-muted);
+  --color-slate-700: var(--neutral-ink);
+  --color-slate-800: var(--ink);
+  --color-slate-900: var(--ink);
+  --color-neutral-50: var(--overlay);
+  --color-neutral-100: var(--neutral-bg);
+  --color-neutral-200: var(--rim);
+  --color-neutral-300: var(--line);
+  --color-neutral-500: var(--ink-muted);
+  --color-neutral-600: var(--ink-muted);
+  --color-neutral-700: var(--neutral-ink);
+  --color-neutral-800: var(--ink);
+  --color-gray-100: var(--neutral-bg);
+  --color-gray-300: var(--line);
+  --color-gray-500: var(--ink-muted);
+  --color-gray-700: var(--neutral-ink);
+
   --radius-md: calc(var(--radius) - 0.25rem);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 0.25rem);
+  --radius-2xl: calc(var(--radius) + 0.625rem);
   /* Be Vietnam Pro: phông thiết kế cho tiếng Việt, đóng gói kèm ứng dụng (không tải từ Internet). */
   --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
-  --shadow-card: 0 2px 6px -4px rgb(28 56 43 / 18%);
-  --shadow-pop: 0 10px 30px -12px oklch(0.2 0.03 160 / 0.25);
+  --shadow-card: var(--workspace-shadow);
+  --shadow-pop: var(--overlay-shadow);
+  --shadow-raised: var(--button-shadow);
+  --shadow-inset: var(--inset-shadow);
+  --shadow-well: var(--well-shadow);
+  --shadow-frame: var(--frame-shadow);
 }
 
 @layer base {
@@ -62,27 +361,170 @@
     font-feature-settings: "cv11", "ss01";
   }
   :focus-visible {
-    outline: 2px solid var(--color-ring);
+    outline: 2px solid var(--focus-accent);
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--color-primary-soft);
+    background: var(--focus-glow);
   }
 }
 
 @layer components {
+  /* ---- Bề mặt Soft UI dùng chung ---- */
+  .soft-raised {
+    border: 1px solid transparent;
+    background: var(--raised-background);
+    box-shadow: var(--workspace-shadow);
+  }
+  .soft-recessed {
+    border: 1px solid transparent;
+    background: var(--recessed-background);
+    box-shadow: var(--inset-shadow);
+  }
+  .soft-well {
+    background: var(--well);
+    box-shadow: var(--well-shadow);
+  }
+  .soft-pop {
+    border: 1px solid var(--rim);
+    background: var(--overlay);
+    box-shadow: var(--overlay-shadow);
+  }
+
   /* Ô chọn có mũi tên riêng, đồng bộ với ô nhập */
   .select-chevron {
     appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%236b7a72'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2352605a'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.6rem center;
     background-size: 1.1rem;
     padding-right: 2.25rem;
   }
+  [data-theme="dark"] .select-chevron {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23a5b3c1'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
+  }
   .scrollbar-thin {
     scrollbar-width: thin;
   }
+
+  /* ---- Dock điều hướng (mẫu: .dock / .nav-button) ---- */
+  .dock-rail {
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: var(--raised-background);
+    box-shadow: 5px 8px 14px -4px var(--shade), -4px -4px 10px -3px var(--highlight);
+  }
+  .dock-button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    color: var(--ink-muted);
+    transition: color .2s, box-shadow .16s, transform .25s cubic-bezier(.2, .7, .3, 1);
+  }
+  .dock-button:hover { color: var(--ink); }
+  .dock-button:active { transform: scale(.94); }
+  .dock-button[aria-current="true"] {
+    color: var(--accent-color);
+    background: var(--recessed-background);
+    box-shadow: var(--inset-shadow);
+  }
+
+  /* ---- Menu con (mẫu: .sub-menu-button) ---- */
+  .sub-menu-well {
+    border-radius: 1.4rem;
+    background: var(--well);
+    box-shadow: var(--well-shadow);
+  }
+  .sub-menu-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid transparent;
+    border-radius: 0.8rem;
+    color: var(--ink);
+    font-size: 0.875rem;
+    transition: background-color .15s, color .15s, box-shadow .15s;
+  }
+  .sub-menu-link:hover { background: var(--hover); }
+  .sub-menu-link[aria-current="page"] {
+    color: var(--accent-color);
+    font-weight: 600;
+    background: var(--raised-background);
+    box-shadow: var(--button-shadow);
+  }
+
+  /* ---- Khung nội dung (mẫu: .glass-panel) ---- */
+  .glass-panel {
+    border: 1px solid transparent;
+    border-radius: clamp(22px, 2.6vw, 40px);
+    background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--raised-border) border-box;
+    box-shadow: 5px 13px 24px -18px var(--shade);
+  }
+
+  /* ---- Nút sáng/tối ---- */
+  .theme-icon-moon, [data-theme="dark"] .theme-icon-sun { display: none; }
+  [data-theme="dark"] .theme-icon-moon { display: block; }
+  .theme-toggle[data-icon-motion] .theme-icon-frame { animation: theme-icon-enter 220ms cubic-bezier(.22, .7, .26, 1) both; }
+  @keyframes theme-icon-enter {
+    from { opacity: 0; transform: rotate(-26deg) scale(.68); }
+    65% { opacity: 1; transform: rotate(2deg) scale(1.06); }
+    to { opacity: 1; transform: rotate(0) scale(1); }
+  }
+
+  /* ---- Hiệu ứng (mẫu: css/motion.css) ---- */
+  .fx-ripple {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    background: currentColor;
+    opacity: .18;
+    transform: scale(0);
+    animation: fx-ripple 520ms ease-out forwards;
+  }
+  @keyframes fx-ripple { to { transform: scale(1); opacity: 0; } }
+  .fx-pop { animation: fx-pop 180ms cubic-bezier(.2, .8, .3, 1) both; transform-origin: top right; }
+  @keyframes fx-pop { from { opacity: 0; transform: translateY(-4px) scale(.97); } to { opacity: 1; transform: none; } }
+  .fx-page { animation: fx-page 260ms cubic-bezier(.2, .7, .3, 1) both; }
+  @keyframes fx-page { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* Băng tiêu đề nổi (trang tổng quan, khởi tạo): nay theo màu nhấn của mẫu */
+  .studio-banner {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: var(--action-face);
+    color: var(--action-ink);
+    box-shadow: var(--workspace-shadow);
+  }
+  .studio-banner::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    width: 34rem;
+    aspect-ratio: 1;
+    right: -12rem;
+    bottom: -21rem;
+    border-radius: 50%;
+    background: repeating-radial-gradient(circle, transparent 0 11px, color-mix(in srgb, var(--action-ink) 14%, transparent) 12px 13px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-ripple, .fx-pop, .fx-page, .theme-toggle .theme-icon-frame { animation: none !important; }
+  .dock-button, .sub-menu-link { transition: none; }
+}
+
+@media (forced-colors: active) {
+  .soft-raised, .soft-recessed, .soft-pop, .glass-panel, .dock-rail { border-color: CanvasText; }
+  .dock-button[aria-current="true"], .sub-menu-link[aria-current="page"] { border-color: Highlight; }
 }
 
 /* Vùng bấm đủ lớn (≥ 32px; 40px trên màn hình cảm ứng) mà KHÔNG đổi bố cục: mở rộng bằng padding + margin âm. */
@@ -95,28 +537,5 @@
   @media (pointer: coarse) {
     main a[class*="rounded-full"][class*="border"], main [role="tab"] { min-height: 2.5rem; }
     main td a:not([class*="px-"]), main a.hover\:underline { padding-block: 0.6rem; margin-block: -0.6rem; }
-  }
-}
-
-@layer components {
-  .studio-banner {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    background: linear-gradient(115deg, #153e32 20%, #295d47);
-    color: white;
-  }
-
-  .studio-banner::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    pointer-events: none;
-    width: 34rem;
-    aspect-ratio: 1;
-    right: -12rem;
-    bottom: -21rem;
-    border-radius: 50%;
-    background: repeating-radial-gradient(circle, transparent 0 11px, rgb(207 233 185 / 15%) 12px 13px);
   }
 }

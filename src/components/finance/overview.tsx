@@ -48,11 +48,11 @@ export async function OverviewTab({ from, to, today }: { from: string; to: strin
       <div className="grid gap-5 lg:grid-cols-2">
         <ChartCard title="Thực thu và thực chi theo tháng" subtitle="Từ giao dịch đã ghi nhận (thu đã xác nhận, chi đã duyệt)" empty={!o.series.length}>
           <ColumnChart label="Thực thu và thực chi theo tháng" labels={o.series.map((s) => mm(s.month))} format={compactVnd} height={190}
-            series={[{ name: "Thực thu", color: "#0f6b3f", values: o.series.map((s) => Number(s.income)) }, { name: "Thực chi", color: "#e0a22a", values: o.series.map((s) => Number(s.expense)) }]} />
+            series={[{ name: "Thực thu", color: "var(--chart-green)", values: o.series.map((s) => Number(s.income)) }, { name: "Thực chi", color: "var(--chart-amber)", values: o.series.map((s) => Number(s.expense)) }]} />
         </ChartCard>
         <ChartCard title="Dự kiến thu theo hạn mốc (chưa thu)" subtitle="Tách riêng khỏi số thực thu: tính từ các mốc chưa thu theo ngày đến hạn" empty={!o.series.length}>
           <ColumnChart label="Dự kiến thu theo hạn mốc" labels={o.series.map((s) => mm(s.month))} format={compactVnd} height={190}
-            series={[{ name: "Dự kiến thu", color: "#2f8fb8", values: o.series.map((s) => Number(s.expected)) }]} />
+            series={[{ name: "Dự kiến thu", color: "var(--chart-ocean)", values: o.series.map((s) => Number(s.expected)) }]} />
         </ChartCard>
       </div>
     </>

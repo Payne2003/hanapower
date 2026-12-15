@@ -6,7 +6,7 @@ export function PageHeader({ title, description, actions, eyebrow, className }: 
   title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; eyebrow?: React.ReactNode; className?: string;
 }) {
   return (
-    <header className={cn("flex flex-wrap items-end justify-between gap-x-5 gap-y-4 border-b pb-5", className)}>
+    <header className={cn("flex flex-wrap items-end justify-between gap-x-5 gap-y-4 pb-5", className)}>
       <div className="min-w-0 flex-auto basis-64">
         {eyebrow ? <div className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">{eyebrow}</div> : null}
         <h1 className="text-[clamp(1.55rem,2.6vw,2.1rem)] leading-tight font-semibold tracking-tight [overflow-wrap:anywhere]">{title}</h1>
@@ -23,24 +23,24 @@ export function StatCard({ label, value, icon, tone = "green", hint, testId, hre
   hint?: string; testId?: string; href?: string;
 }) {
   const tones = {
-    green: "bg-emerald-50 text-emerald-700",
-    amber: "bg-amber-50 text-amber-700",
-    sky: "bg-sky-50 text-sky-700",
-    violet: "bg-violet-50 text-violet-700",
-    orange: "bg-orange-50 text-orange-700",
-    slate: "bg-slate-100 text-slate-700",
+    green: "text-success-ink",
+    amber: "text-warning-ink",
+    sky: "text-info-ink",
+    violet: "text-violet-ink",
+    orange: "text-warning-ink",
+    slate: "text-muted-foreground",
   };
   const body = (
-    <div className="flex h-full min-w-0 flex-col gap-3 rounded-xl border bg-card p-3.5 shadow-[var(--shadow-card)] sm:p-5">
+    <div className="flex h-full min-w-0 flex-col gap-3 rounded-2xl border border-transparent bg-card [background:var(--raised-background)] p-3.5 shadow-[var(--shadow-card)] sm:p-5">
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 text-xs font-semibold leading-relaxed text-muted-foreground">{label}</p>
-        {icon ? <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg [&_svg]:size-4", tones[tone])}>{icon}</span> : null}
+        {icon ? <span className={cn("grid size-8 shrink-0 place-items-center rounded-full [background:var(--recessed-background)] shadow-[var(--inset-shadow)] [&_svg]:size-4", tones[tone])}>{icon}</span> : null}
       </div>
       <p className="text-2xl leading-tight font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-3xl" data-testid={testId}>{value}</p>
       {hint ? <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p> : null}
     </div>
   );
-  return href ? <a href={href} className="block h-full min-w-0 rounded-xl">{body}</a> : body;
+  return href ? <a href={href} className="block h-full min-w-0 rounded-2xl transition-transform hover:-translate-y-0.5">{body}</a> : body;
 }
 
 /** Ảnh đại diện: ảnh nếu có (src), nếu chưa có hoặc ảnh lỗi thì hiện chữ cái đầu. */

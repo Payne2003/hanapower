@@ -14,7 +14,7 @@ export type MapNode = { id: string; name: string; title: string | null; departme
 export type MapEdge = { id: string; from: string; to: string; kind: string; verified: boolean; source: string | null; note: string | null };
 
 const W = 760, H = 480, R = 26;
-const COLORS: Record<string, string> = { reports_to: "#4f5bd5", referred_by: "#0f6b3f", influences: "#b4513f", works_with: "#8a8f98", assistant_of: "#7a5ac8" };
+const COLORS: Record<string, string> = { reports_to: "var(--chart-blue)", referred_by: "var(--chart-green)", influences: "var(--chart-rose)", works_with: "var(--chart-slate)", assistant_of: "var(--chart-violet)" };
 
 /**
  * Sơ đồ quan hệ (SVG): kéo nền để di chuyển, cuộn / nút ± để thu phóng, kéo nút để sắp xếp lại, bấm nút hoặc đường để xem / sửa.
@@ -86,7 +86,7 @@ export function RelationshipMap({ focus, nodes, edges, departments, opportunitie
       <div className="overflow-hidden rounded-xl border bg-card">
         <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full touch-none select-none" role="img" aria-label="Sơ đồ quan hệ của liên hệ" data-testid="map-svg"
           onPointerMove={move} onPointerUp={up} onPointerLeave={up} onWheel={(e) => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); }}>
-          <defs>{Object.entries(COLORS).map(([k, c]) => <marker key={k} id={`arr-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill={c} /></marker>)}</defs>
+          <defs>{Object.entries(COLORS).map(([k, c]) => <marker key={k} id={`arr-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style={{ fill: c }} /></marker>)}</defs>
           <rect width={W} height={H} fill="transparent" onPointerDown={(e) => { setSel(null); down(e, "pan"); }} />
           <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
             {visibleEdges.map((e) => {
@@ -96,7 +96,7 @@ export function RelationshipMap({ focus, nodes, edges, departments, opportunitie
               return (
                 <g key={e.id} data-testid="map-edge" data-verified={e.verified} onClick={() => setSel({ type: "edge", id: e.id })} className="cursor-pointer">
                   <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={12} />
-                  <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={COLORS[e.kind] ?? "#888"} strokeWidth={on ? 3 : 1.8} strokeDasharray={e.verified ? undefined : "6 4"} markerEnd={`url(#arr-${e.kind})`} />
+                  <line x1={x1} y1={y1} x2={x2} y2={y2} style={{ stroke: COLORS[e.kind] ?? "var(--chart-slate)" }} strokeWidth={on ? 3 : 1.8} strokeDasharray={e.verified ? undefined : "6 4"} markerEnd={`url(#arr-${e.kind})`} />
                   <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 4} textAnchor="middle" fontSize={9} fill="currentColor" className="fill-muted-foreground">{REL_KINDS[e.kind]}{e.verified ? "" : " (chưa xác minh)"}</text>
                 </g>
               );
@@ -105,8 +105,8 @@ export function RelationshipMap({ focus, nodes, edges, departments, opportunitie
               const p = pos[n.id]; if (!p) return null; const isF = n.id === focus; const on = sel?.type === "node" && sel.id === n.id;
               return (
                 <g key={n.id} transform={`translate(${p.x} ${p.y})`} data-testid="map-node" data-node-id={n.id} className="cursor-grab" onPointerDown={(e) => { setSel({ type: "node", id: n.id }); down(e, "node", n.id); }}>
-                  <circle r={R} fill={isF ? "#0f6b3f" : "#ffffff"} stroke={on ? "#0f6b3f" : "#9aa3ad"} strokeWidth={on || isF ? 3 : 1.5} />
-                  <text textAnchor="middle" dy="0.35em" fontSize={11} fontWeight={600} fill={isF ? "#fff" : "#334"}>{n.name.split(" ").slice(-2).map((s) => s[0]).join("").toUpperCase()}</text>
+                  <circle r={R} style={{ fill: isF ? "var(--chart-green)" : "var(--card)", stroke: on ? "var(--chart-green)" : "var(--chart-slate)" }} strokeWidth={on || isF ? 3 : 1.5} />
+                  <text textAnchor="middle" dy="0.35em" fontSize={11} fontWeight={600} style={{ fill: isF ? "var(--card)" : "var(--ink)" }}>{n.name.split(" ").slice(-2).map((s) => s[0]).join("").toUpperCase()}</text>
                   <text y={R + 13} textAnchor="middle" fontSize={10} className="fill-foreground">{n.name.length > 22 ? `${n.name.slice(0, 21)}…` : n.name}</text>
                   <text y={R + 24} textAnchor="middle" fontSize={8.5} className="fill-muted-foreground">{(n.title ?? "").slice(0, 26)}</text>
                 </g>

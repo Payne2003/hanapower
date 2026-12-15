@@ -31,7 +31,7 @@ export function WorkBoard({ cards: initial, query, selected, mode = "status", gr
   const byGroup = mode === "group";
   type Col = { id: string; label: string; color: string; gid: string | null; custom: boolean };
   const columns: Col[] = byGroup
-    ? [{ id: "none", label: "Chưa phân nhóm", color: "#94a3b8", gid: null, custom: false }, ...groups.map((g) => ({ id: g.id, label: g.name, color: "#7c3aed", gid: g.id, custom: true }))]
+    ? [{ id: "none", label: "Chưa phân nhóm", color: "var(--chart-slate)", gid: null, custom: false }, ...groups.map((g) => ({ id: g.id, label: g.name, color: "var(--chart-violet)", gid: g.id, custom: true }))]
     : COLUMNS.map((c) => ({ id: c.id, label: c.label, color: c.color, gid: null, custom: false }));
   const inCol = (k: Card, c: Col) => (byGroup ? (k.groupId ?? "none") === c.id : k.status === c.id);
 

@@ -14,16 +14,16 @@ export function DataTable<T extends { id?: unknown }>({ rows, cols, href, empty,
 }) {
   if (rows.length === 0) return <>{empty ?? <EmptyState title="Chưa có dữ liệu" />}</>;
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card shadow-[var(--shadow-card)]" data-testid={testId}>
+    <div className="overflow-x-auto rounded-2xl border border-transparent bg-card [background:var(--raised-background)] shadow-[var(--shadow-card)]" data-testid={testId}>
       <table className="w-full min-w-[480px] text-sm">
-        <thead className="border-b bg-muted/80 text-left text-xs font-semibold text-muted-foreground">
+        <thead className="border-b bg-well/70 text-left text-xs font-semibold text-muted-foreground">
           <tr>{cols.map((c) => <th key={c.label} scope="col" className={cn("px-3.5 py-2.5", c.className)}>{c.label}</th>)}</tr>
         </thead>
         <tbody className="divide-y">
           {rows.map((r, i) => {
             const to = href?.(r);
             return (
-              <tr key={String(r.id ?? i)} className="transition-colors hover:bg-primary-soft/50">
+              <tr key={String(r.id ?? i)} className="transition-colors hover:bg-hover">
                 {cols.map((c, ci) => (
                   <td key={c.label} className={cn("px-3.5 py-2.5 align-middle", c.className)}>
                     {ci === 0 && to ? <Link href={to} className="block hover:text-primary hover:underline">{c.cell(r)}</Link> : c.cell(r)}

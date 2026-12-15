@@ -7,9 +7,9 @@ import type { Video } from "./types";
 export type TaskStatus = "not_started" | "in_progress" | "completed" | "deferred" | "cancelled";
 export type ColumnId = "not_started" | "in_progress" | "completed";
 export const COLUMNS: { id: ColumnId; label: string; color: string }[] = [
-  { id: "not_started", label: "Việc cần làm", color: "#64748b" },
-  { id: "in_progress", label: "Đang tiến hành", color: "#2563eb" },
-  { id: "completed", label: "Xong", color: "#16a34a" },
+  { id: "not_started", label: "Việc cần làm", color: "var(--chart-slate)" },
+  { id: "in_progress", label: "Đang tiến hành", color: "var(--chart-ocean)" },
+  { id: "completed", label: "Xong", color: "var(--chart-green)" },
 ];
 
 export type TaskRow = {

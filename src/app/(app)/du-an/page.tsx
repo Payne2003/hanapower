@@ -25,8 +25,8 @@ export const metadata: Metadata = { title: "Dự án" };
 type SP = Record<string, string | undefined>;
 
 const KANBAN: [string, string, string][] = [
-  ["planning", "Lên kế hoạch", "#2f8fb8"], ["in_progress", "Đang thực hiện", "#7a5ac8"], ["acceptance", "Nghiệm thu", "#e0a22a"],
-  ["completed", "Hoàn thành", "#0f6b3f"], ["on_hold", "Tạm dừng", "#d97706"], ["cancelled", "Đã hủy", "#8a8f98"],
+  ["planning", "Lên kế hoạch", "var(--chart-ocean)"], ["in_progress", "Đang thực hiện", "var(--chart-violet)"], ["acceptance", "Nghiệm thu", "var(--chart-amber)"],
+  ["completed", "Hoàn thành", "var(--chart-green)"], ["on_hold", "Tạm dừng", "var(--warning-ink)"], ["cancelled", "Đã hủy", "var(--chart-slate)"],
 ];
 
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<SP> }) {

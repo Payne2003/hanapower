@@ -76,7 +76,7 @@ export function VideoFilters({ month, months, stages, people, basePath = "/video
 
       <div className="flex items-center gap-2 sm:ml-auto">
         {filtered ? (
-          <button type="button" onClick={() => go({ giai_doan: null, nguoi: null })} className="inline-flex h-8 items-center gap-1 rounded-full bg-muted px-3 text-xs font-medium hover:bg-[oklch(0.93_0.01_145)]">
+          <button type="button" onClick={() => go({ giai_doan: null, nguoi: null })} className="inline-flex h-8 items-center gap-1 rounded-full bg-muted px-3 text-xs font-medium hover:bg-hover">
             <X className="size-3.5" aria-hidden /> Bỏ lọc
           </button>
         ) : null}

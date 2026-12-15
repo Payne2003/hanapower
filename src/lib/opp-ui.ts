@@ -11,9 +11,9 @@ export const FORECAST_CAT: Record<string, { label: string; tone: string }> = {
   closed: { label: "Closed Won", tone: "bg-emerald-100 text-emerald-800" }, omitted: { label: "Omitted", tone: "bg-slate-100 text-slate-500" },
 };
 export const HEALTH: Record<string, { label: string; tone: string; color: string }> = {
-  healthy: { label: "Khỏe mạnh", tone: "bg-emerald-50 text-emerald-700", color: "#0f9d6b" }, progressing: { label: "Đang tiến triển", tone: "bg-sky-50 text-sky-700", color: "#2f8fb8" },
-  watch: { label: "Cần theo dõi", tone: "bg-amber-50 text-amber-700", color: "#e0a22a" }, risk: { label: "Có rủi ro", tone: "bg-orange-50 text-orange-700", color: "#d9822b" },
-  high_risk: { label: "Rủi ro cao", tone: "bg-red-50 text-red-700", color: "#c44536" },
+  healthy: { label: "Khỏe mạnh", tone: "bg-emerald-50 text-emerald-700", color: "var(--chart-green)" }, progressing: { label: "Đang tiến triển", tone: "bg-sky-50 text-sky-700", color: "var(--chart-ocean)" },
+  watch: { label: "Cần theo dõi", tone: "bg-amber-50 text-amber-700", color: "var(--chart-amber)" }, risk: { label: "Có rủi ro", tone: "bg-orange-50 text-orange-700", color: "var(--warning-ink)" },
+  high_risk: { label: "Rủi ro cao", tone: "bg-red-50 text-red-700", color: "var(--chart-rose)" },
 };
 export const LOST_REASONS: Record<string, string> = {
   price: "Giá bán", budget: "Ngân sách khách hàng", competitor: "Đối thủ cạnh tranh", requirements: "Không đáp ứng yêu cầu", timing: "Không đúng thời điểm",
