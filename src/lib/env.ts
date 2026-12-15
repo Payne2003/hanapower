@@ -20,6 +20,19 @@ export function getPublicEnv(): PublicEnv {
   return { supabaseUrl, supabaseAnonKey };
 }
 
+/**
+ * Máy chủ STUN/TURN cho cuộc gọi trong Trò chuyện. Mặc định chỉ dùng STUN công cộng (đủ cho đa số mạng gia đình / 4G).
+ * Mạng công ty chặn kết nối trực tiếp thì cần thêm TURN: TURN_URLS (cách nhau bởi dấu phẩy), TURN_USERNAME, TURN_CREDENTIAL.
+ */
+export function getIceServers(): { urls: string[]; username?: string; credential?: string }[] {
+  const list = (v: string | undefined) => (v ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const stun = list(process.env.STUN_URLS);
+  const servers: { urls: string[]; username?: string; credential?: string }[] = [{ urls: stun.length ? stun : ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
+  const turn = list(process.env.TURN_URLS);
+  if (turn.length) servers.push({ urls: turn, username: first(process.env.TURN_USERNAME), credential: first(process.env.TURN_CREDENTIAL) });
+  return servers;
+}
+
 /** Địa chỉ Supabase mà MÁY CHỦ Next.js dùng (có thể là địa chỉ nội bộ Docker). */
 export function getServerSupabaseUrl(): string {
   return first(process.env.SUPABASE_INTERNAL_URL) ?? getPublicEnv().supabaseUrl;

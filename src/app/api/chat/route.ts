@@ -9,6 +9,7 @@ const ALLOWED = new Set([
   "chat_react", "chat_mark_read", "chat_mark_unread", "chat_pin", "chat_pins", "chat_bookmark", "chat_bookmarks", "chat_set_pref", "chat_members", "chat_directory", "chat_member_add",
   "chat_member_remove", "chat_set_role", "chat_update", "chat_search", "chat_task_from_message",
   "chat_add_file", "chat_poll_create", "chat_poll_get", "chat_poll_vote", "chat_poll_close", "chat_card", "chat_share_record", "chat_heartbeat", "chat_set_privacy", "chat_status",
+  "chat_call_start", "chat_call_answer", "chat_call_end", "chat_call_signal", "chat_call_poll",
   "chat_admin_overview", "chat_admin_channels", "chat_admin_archive", "chat_admin_settings", "chat_admin_save_settings", "chat_admin_purge", "chat_admin_audit",
 ]);
 

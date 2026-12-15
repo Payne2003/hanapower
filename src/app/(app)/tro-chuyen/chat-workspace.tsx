@@ -1,11 +1,12 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, BellOff, BarChart3, Bookmark, Download, Link2, Mic, Paperclip, ShieldCheck, Square, CornerUpLeft, Hash, Megaphone, MessagesSquare, Pencil, Pin, Plus, Search, Send, SquareCheck, Trash2, Users, X, ChevronDown, ChevronRight, MessageSquareReply, Eye } from "lucide-react";
+import { Bell, BellOff, BarChart3, Bookmark, Download, Link2, Mic, Paperclip, ShieldCheck, Square, CornerUpLeft, Hash, Megaphone, MessagesSquare, Pencil, Pin, Plus, Search, Send, SquareCheck, Trash2, Users, X, Phone, Video, ChevronDown, ChevronRight, MessageSquareReply, Eye } from "lucide-react";
 import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { PublicEnv } from "@/lib/env";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useCall } from "@/components/call/call-provider";
 
 type Conv = { id: string; kind: "direct" | "group" | "channel" | "announcement"; visibility: string; name: string | null; description: string | null; last_at: string | null; archived: boolean; role: string; pinned: boolean; favorite: boolean; muted: boolean; notify_level: string; post_policy: string; member_count: number; unread: number; mentions: number; last_message: { body: string; sender: string | null; kind: string } | null; other_title: string | null };
 type Msg = { id: string; seq: number; kind: string; sender_id: string | null; sender_name: string | null; body: string | null; deleted: boolean; edited: boolean; created_at: string; client_id: string | null; entity: ({ type: string; id: string } & Record<string, unknown>) | null; thread_root: string | null; reply_to: { id: string; seq: number; sender_name: string | null; body: string | null } | null; thread_count: number; reactions: { emoji: string; count: number; mine: boolean }[]; pinned: boolean; bookmarked: boolean; mentions_me: boolean };
@@ -70,6 +71,7 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
   const stick = useRef(true);
   activeRef.current = active;
   const conv = list.find((c) => c.id === active) ?? null;
+  const caller = useCall();
   const canPost = !!conv && !conv.archived && conv.role !== "readonly" && !(conv.post_policy === "admins" && !["owner", "admin", "moderator"].includes(conv.role));
   const isMod = !!conv && ["owner", "admin", "moderator"].includes(conv.role);
 
@@ -273,6 +275,10 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
             <button className="md:hidden" aria-label="Quay lại" onClick={() => { setActive(null); history.replaceState(null, "", "/tro-chuyen"); }}><ChevronRight className="size-5 rotate-180" /></button>
             <Avatar name={conv.name} kind={conv.kind} />
             <div className="min-w-0 flex-1"><h2 className="truncate text-sm font-semibold">{conv.name}</h2><p className="truncate text-xs text-muted-foreground">{conv.kind === "direct" ? <>{status && status.online.length > 0 && <span className="mr-1 text-primary">● Đang hoạt động ·</span>}{conv.other_title ?? "Tin nhắn trực tiếp"}</> : `${conv.member_count} thành viên${conv.description ? " · " + conv.description : ""}`}{conv.archived ? " · Đã lưu trữ" : ""}</p></div>
+            {conv.kind === "direct" && caller && !conv.archived ? <>
+              <Button size="icon-sm" variant="ghost" aria-label="Gọi thoại" title="Gọi thoại" disabled={caller.inCall} onClick={() => caller.startCall(conv.id, conv.name ?? "Đồng nghiệp", false)}><Phone /></Button>
+              <Button size="icon-sm" variant="ghost" aria-label="Gọi video" title="Gọi video" disabled={caller.inCall} onClick={() => caller.startCall(conv.id, conv.name ?? "Đồng nghiệp", true)}><Video /></Button>
+            </> : null}
             <Button size="icon-sm" variant="ghost" aria-label="Tìm trong cuộc trò chuyện" title="Tìm kiếm" onClick={() => setPanel(panel === "search" ? null : "search")}><Search /></Button>
             <Button size="icon-sm" variant="ghost" aria-label="Tin đã ghim" title="Tin đã ghim" onClick={() => setPanel(panel === "pins" ? null : "pins")}><Pin /></Button>
             <Button size="icon-sm" variant="ghost" aria-label="Tin đã lưu" title="Tin đã lưu của tôi" onClick={() => setPanel(panel === "saved" ? null : "saved")}><Bookmark /></Button>
