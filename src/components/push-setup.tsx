@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { formatDateTime } from "@/lib/dates";
 import { usePathname } from "next/navigation";
 import { BellRing, BellOff, Smartphone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+type Diag = { serviceKey?: boolean; dbReady?: boolean; configured?: boolean; app_url?: string | null; pg_net?: boolean; this_device?: boolean | null; this_device_last_ok?: string | null; pending?: number; last_sent_at?: string | null; last_error?: string | null; last_error_at?: string | null; browserSub?: boolean; permission?: string };
 type State = "loading" | "unsupported" | "ios-install" | "off" | "on" | "denied";
 const HINT_KEY = "push-hint-hidden-until";
 
@@ -33,6 +35,28 @@ export function PushSetup() {
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [diag, setDiag] = useState<Diag | null>(null);
+
+  async function check() {
+    setDiag(null);
+    let endpoint = "";
+    try { endpoint = (await (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription())?.endpoint ?? ""; } catch { /* không hỗ trợ */ }
+    const r = await fetch(`/api/push/status${endpoint ? `?endpoint=${encodeURIComponent(endpoint)}` : ""}`, { cache: "no-store" });
+    const j = (await r.json().catch(() => ({}))) as Diag;
+    setDiag({ ...j, browserSub: !!endpoint, permission: "Notification" in window ? Notification.permission : "unsupported" });
+  }
+
+  async function delayedTest() {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await fetch("/api/push/status", { method: "POST" });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) throw new Error(j?.error ?? "Không gửi thử được.");
+      setMsg({ ok: true, text: "Đã hẹn gửi sau 15 giây. Đóng tab / cửa sổ ứng dụng NGAY để xem thông báo có hiện ra không." });
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : "Không gửi thử được." });
+    } finally { setBusy(false); }
+  }
   const [hint, setHint] = useState(false);
 
   const subscribe = useCallback(async (ask: boolean) => {
@@ -133,6 +157,33 @@ export function PushSetup() {
           </> : null}
         </div>
         {msg ? <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-xs text-success-ink" : "text-xs text-destructive"}>{msg.text}</p> : null}
+        <details className="mt-1 text-xs" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) void check(); }}>
+          <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground">Kiểm tra sự cố</summary>
+          <div className="mt-2 flex flex-col gap-1.5" data-testid="push-diag">
+            {!diag ? <p className="text-muted-foreground">Đang kiểm tra…</p> : <>
+              {([
+                [diag.serviceKey, "Máy chủ có khóa SUPABASE_SERVICE_ROLE_KEY", "Thiếu: thêm biến này trong Vercel → Settings → Environment Variables rồi Redeploy."],
+                [!!diag.dbReady, "Cơ sở dữ liệu đã cập nhật cho thông báo đẩy", "Chưa: GitHub Action “Cập nhật cơ sở dữ liệu cloud” chưa chạy xong / lỗi."],
+                [!!diag.configured, `Máy chủ đã tự cấu hình${diag.app_url ? ` (${diag.app_url})` : ""}`, "Chưa: mở lại trang này sau khi đã có khóa và CSDL."],
+                [diag.permission === "granted", "Trình duyệt cho phép thông báo", diag.permission === "denied" ? "Bị chặn: bấm ổ khóa cạnh thanh địa chỉ → Thông báo → Cho phép." : "Chưa: bấm “Bật thông báo”."],
+                [diag.browserSub && !!diag.this_device, "Thiết bị này đã đăng ký với máy chủ", "Chưa: bấm “Tắt” rồi “Bật thông báo” lại."],
+                [!!diag.pg_net, "CSDL tự gọi máy chủ khi có thông báo (pg_net)", "Không có: vẫn gửi được ngay sau mỗi thao tác của người gửi."],
+              ] as [boolean, string, string][]).map(([good, label, fix]) => (
+                <p key={label} className="flex gap-2"><span className={good ? "text-success-ink" : "text-destructive"}>{good ? "✓" : "✗"}</span><span>{label}{!good ? <span className="block text-muted-foreground">{fix}</span> : null}</span></p>
+              ))}
+              <p className="text-muted-foreground">
+                Lần gửi gần nhất: {diag.last_sent_at ? formatDateTime(diag.last_sent_at) : "chưa có"}
+                {diag.this_device_last_ok ? ` · Thiết bị này nhận lần cuối: ${formatDateTime(diag.this_device_last_ok)}` : ""}
+                {diag.pending ? ` · Đang chờ gửi: ${diag.pending}` : ""}
+              </p>
+              {diag.last_error ? <p className="break-all text-destructive">Lỗi gần nhất{diag.last_error_at ? ` (${formatDateTime(diag.last_error_at)})` : ""}: {diag.last_error}</p> : null}
+              <div className="mt-1 flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" onClick={() => void check()}>Kiểm tra lại</Button>
+                {state === "on" ? <Button size="sm" variant="outline" onClick={delayedTest} disabled={busy}>Gửi thử sau 15 giây (rồi đóng tab)</Button> : null}
+              </div>
+            </>}
+          </div>
+        </details>
       </section>
     );
   }

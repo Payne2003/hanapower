@@ -74,6 +74,7 @@ export async function dispatchPush(ids?: number[]): Promise<{ sent: number; fail
 
   const subject = cfg.appUrl?.startsWith("https://") ? cfg.appUrl : "mailto:admin@hanapower.local";
   const ok = new Set<string>(), gone = new Set<string>(), delivered = new Set<number>(), retry = new Set<number>();
+  let lastErr: string | null = null;
   await Promise.all(rows.map(async (r) => {
     const payload = JSON.stringify({ title: "HANA Studio", body: r.message.slice(0, 300), link: r.link || "/thong-bao", tag: r.link || `n-${r.id}`, kind: r.kind, id: r.id });
     try {
@@ -86,11 +87,14 @@ export async function dispatchPush(ids?: number[]): Promise<{ sent: number; fail
       const code = (e as { statusCode?: number }).statusCode;
       if (code === 404 || code === 410) gone.add(r.endpoint); // thiết bị đã hủy đăng ký
       else retry.add(r.id);
+      const host = (() => { try { return new URL(r.endpoint).host; } catch { return "?"; } })();
+      lastErr = `${host}: ${code ?? ""} ${(e as { body?: string; message?: string }).body || (e as Error).message || ""}`.trim();
     }
   }));
   // Chỉ thử lại thông báo chưa tới được thiết bị nào của người nhận
   const again = [...retry].filter((id) => !delivered.has(id));
   await admin.rpc("push_admin_finish", { p_retry: again, p_ok: [...ok], p_gone: [...gone] });
+  await admin.rpc("push_admin_report", { p_sent: ok.size, p_error: lastErr }).then(() => undefined, () => undefined);
   return { sent: ok.size, failed: again.length };
 }
 
