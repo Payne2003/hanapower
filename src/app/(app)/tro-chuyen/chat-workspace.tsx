@@ -72,6 +72,15 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
   activeRef.current = active;
   const conv = list.find((c) => c.id === active) ?? null;
   const caller = useCall();
+  const [tools, setTools] = useState(false);
+  const toolsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!tools) return;
+    const away = (e: PointerEvent) => { if (!toolsRef.current?.contains(e.target as Node)) setTools(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setTools(false); };
+    document.addEventListener("pointerdown", away); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [tools]);
   const canPost = !!conv && !conv.archived && conv.role !== "readonly" && !(conv.post_policy === "admins" && !["owner", "admin", "moderator"].includes(conv.role));
   const isMod = !!conv && ["owner", "admin", "moderator"].includes(conv.role);
 
@@ -308,15 +317,35 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
                   {recording && <p className="mb-2 flex items-center gap-2 text-xs text-destructive" role="status"><span className="size-2 animate-pulse rounded-full bg-destructive" />Đang ghi âm… bấm ■ để gửi (tối đa 2 phút)</p>}
                   {(reply || editing) && <div className="mb-2 flex items-center gap-2 rounded-lg bg-muted px-3 py-1.5 text-xs">{editing ? <><Pencil className="size-3" />Đang sửa tin nhắn</> : <><CornerUpLeft className="size-3" />Trả lời {reply?.sender_name}: <span className="truncate text-muted-foreground">{reply?.body}</span></>}<button className="ml-auto" aria-label="Hủy" onClick={() => { setReply(null); setEditing(null); setText(""); }}><X className="size-3" /></button></div>}
                   <div className="flex items-end gap-2">
-                    <textarea value={text} onChange={(e) => { setText(e.target.value); if (active && Date.now() - lastTyping.current > 3000) { lastTyping.current = Date.now(); void api("chat_heartbeat", { p_conv: active, p_typing: true }); } }} rows={1} maxLength={8000} aria-label="Soạn tin nhắn" placeholder={thread ? "Trả lời trong chuỗi…" : "Nhập tin nhắn — Enter để gửi, Shift+Enter xuống dòng"}
+                    <textarea value={text} onChange={(e) => { setText(e.target.value); if (active && Date.now() - lastTyping.current > 3000) { lastTyping.current = Date.now(); void api("chat_heartbeat", { p_conv: active, p_typing: true }); } }} rows={1} maxLength={8000} aria-label="Soạn tin nhắn" placeholder={thread ? "Trả lời trong chuỗi…" : "Nhập tin nhắn…"} title="Enter để gửi, Shift+Enter xuống dòng"
                       onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit(); } if (e.key === "Escape") { setReply(null); setEditing(null); } }}
-                      className="max-h-40 min-h-10 flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-sm" />
+                      className="max-h-40 min-h-10 min-w-0 flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-sm" />
                     <input ref={fileInput} type="file" hidden aria-label="Chọn tệp" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain,text/csv,.docx,.xlsx,.pptx" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadBlob(f, f.name, f.type || "application/octet-stream", "📎"); }} />
-                    <Button size="icon" variant="ghost" aria-label="Đính kèm tệp" title="Đính kèm tệp" onClick={() => fileInput.current?.click()}><Paperclip /></Button>
-                    {typeof MediaRecorder !== "undefined" ? (recording ? <Button size="icon" variant="destructive" aria-label="Dừng và gửi ghi âm" title="Dừng và gửi" onClick={() => recording.rec.stop()}><Square /></Button> : <Button size="icon" variant="ghost" aria-label="Ghi âm" title="Ghi âm tin nhắn thoại" onClick={startVoice}><Mic /></Button>) : null}
-                    <Button size="icon" variant="ghost" aria-label="Tạo thăm dò" title="Tạo thăm dò ý kiến" onClick={() => setPollDlg(true)}><BarChart3 /></Button>
-                    <Button size="icon" variant="ghost" aria-label="Chia sẻ bản ghi" title="Chia sẻ video / khách hàng / cơ hội / báo giá…" onClick={() => setShareDlg(true)}><Link2 /></Button>
-                    <Button onClick={submit} disabled={!text.trim()} aria-label="Gửi"><Send />Gửi</Button>
+                    {/* Điện thoại: gom vào một nút "+" mở menu phía trên; máy tính: hiện đủ các nút */}
+                    {recording ? <Button size="icon" variant="destructive" aria-label="Dừng và gửi ghi âm" title="Dừng và gửi" onClick={() => recording.rec.stop()}><Square /></Button> : null}
+                    <div className="relative sm:hidden" ref={toolsRef}>
+                      <Button size="icon" variant="ghost" aria-label="Thêm" aria-haspopup="menu" aria-expanded={tools} title="Đính kèm, ghi âm, thăm dò…" onClick={() => setTools((v) => !v)}><Plus className={cn("transition-transform", tools && "rotate-45")} /></Button>
+                      {tools ? (
+                        <div role="menu" className="fx-pop absolute bottom-[calc(100%+0.5rem)] right-0 z-30 w-56 rounded-2xl p-1.5 [background:var(--raised-background)] shadow-[var(--overlay-shadow)]">
+                          {[
+                            { label: "Đính kèm tệp", icon: <Paperclip />, run: () => fileInput.current?.click() },
+                            ...(typeof MediaRecorder !== "undefined" && !recording ? [{ label: "Ghi âm", icon: <Mic />, run: () => void startVoice() }] : []),
+                            { label: "Tạo thăm dò", icon: <BarChart3 />, run: () => setPollDlg(true) },
+                            { label: "Chia sẻ bản ghi", icon: <Link2 />, run: () => setShareDlg(true) },
+                          ].map((it) => (
+                            <button key={it.label} type="button" role="menuitem" onClick={() => { setTools(false); it.run(); }}
+                              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium hover:bg-hover [&_svg]:size-4 [&_svg]:text-primary">{it.icon}{it.label}</button>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                    <div className="hidden items-end gap-2 sm:flex">
+                      <Button size="icon" variant="ghost" aria-label="Đính kèm tệp" title="Đính kèm tệp" onClick={() => fileInput.current?.click()}><Paperclip /></Button>
+                      {typeof MediaRecorder !== "undefined" && !recording ? <Button size="icon" variant="ghost" aria-label="Ghi âm" title="Ghi âm tin nhắn thoại" onClick={startVoice}><Mic /></Button> : null}
+                      <Button size="icon" variant="ghost" aria-label="Tạo thăm dò" title="Tạo thăm dò ý kiến" onClick={() => setPollDlg(true)}><BarChart3 /></Button>
+                      <Button size="icon" variant="ghost" aria-label="Chia sẻ bản ghi" title="Chia sẻ video / khách hàng / cơ hội / báo giá…" onClick={() => setShareDlg(true)}><Link2 /></Button>
+                    </div>
+                    <Button onClick={submit} disabled={!text.trim()} aria-label="Gửi" className="max-sm:size-10 max-sm:px-0"><Send /><span className="max-sm:sr-only">Gửi</span></Button>
                   </div>
                 </div>
               ) : <p className="border-t p-3 text-center text-xs text-muted-foreground">{conv.archived ? "Cuộc trò chuyện đã lưu trữ." : "Bạn chỉ có quyền đọc trong kênh này."}</p>}

@@ -34,7 +34,7 @@ test("bảng video tháng 11 giống bảng báo cáo gốc", async ({ browser }
   await p.goto("/video?thang=2026-11");
   await expect(p.getByTestId("video-row").filter({ hasText: "D0004" })).toContainText("Đã nhận đủ");
   // Bảng đầy đủ cột như Google Sheet ở Báo cáo tháng
-  await p.goto("/bao-cao?thang=2026-11");
+  await p.goto("/bao-cao?thang=2026-11&xem=bang");
   const row = p.getByTestId("video-row").filter({ hasText: "D0004" });
   await expect(row).toContainText("báo tuyết và mèo pallas");
   await expect(row).toContainText("Hiếu");
@@ -133,7 +133,7 @@ test("quy trình đầy đủ từ ý tưởng đến đăng kênh", async ({ br
   await expect(leader.getByTestId("history")).toContainText("Yêu cầu sửa");
 
   // 8) Báo cáo tháng có video + xuất CSV đúng cột của bảng gốc
-  await leader.goto("/bao-cao");
+  await leader.goto("/bao-cao?xem=bang");
   await expect(leader.getByTestId("video-row").filter({ hasText: code })).toContainText("Đã đăng");
   const [download] = await Promise.all([leader.waitForEvent("download"), leader.getByRole("link", { name: /Xuất Excel/ }).click()]);
   const path = await download.path();

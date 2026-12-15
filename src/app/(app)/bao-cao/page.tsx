@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireContext } from "@/lib/auth";
+import { requireContext, can } from "@/lib/auth";
 import { getPeople, getVideos } from "@/lib/queries";
 import { monthRange, monthlyKpi, shiftMonth } from "@/lib/pipeline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/alert";
 import { SheetTable } from "@/components/video-table";
+import { VideoBoard, type PersonInfo } from "@/components/video-board";
+import { PIPELINE } from "@/lib/labels";
 import { PageHeader, StatCard, Avatar } from "@/components/ui/page-header";
 import { ChevronLeft, ChevronRight, Clapperboard, Send, BadgeCheck, RotateCcw, Scissors, PenLine, CheckCircle2, AlarmClock } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -14,8 +16,8 @@ import type { Video } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Báo cáo tháng" };
 
-export default async function ReportPage({ searchParams }: { searchParams: Promise<{ thang?: string }> }) {
-  const { thang } = await searchParams;
+export default async function ReportPage({ searchParams }: { searchParams: Promise<{ thang?: string; xem?: string; chon?: string }> }) {
+  const { thang, xem, chon } = await searchParams;
   const peopleP = getPeople();
   // Tránh lỗi 'unhandled rejection' nếu trang chuyển hướng trước khi dùng tới (vẫn ném lỗi khi await).
   peopleP.catch(() => undefined);
@@ -25,6 +27,11 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const names = new Map(people.map((p) => [p.id, p.full_name]));
   const kpi = monthlyKpi(videos, ctx.today);
   const label = `${month.slice(5)}/${month.slice(0, 4)}`;
+  // Mặc định Kanban như trang Video; bảng đầy đủ cột (kiểu Google Sheet) vẫn mở được bằng ?xem=bang và có trong tệp xuất CSV.
+  const kanban = xem !== "bang";
+  const info: Record<string, PersonInfo> = Object.fromEntries(people.map((p) => [p.id, { name: p.full_name, avatarVersion: p.avatar_updated_at ?? null }]));
+  const opt = (role: "content" | "editor") => people.filter((p) => p.is_active && p.roles.includes(role)).map((p) => ({ id: p.id, name: p.full_name }));
+  const selectedId = chon && /^[0-9a-f-]{36}$/i.test(chon) && videos.some((v) => v.id === chon) ? chon : null;
 
   const byPerson = (role: "content" | "editor") =>
     people
@@ -94,8 +101,11 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       </div>
 
       <section aria-labelledby="tbl-h" className="flex min-w-0 flex-col gap-2">
-        <h2 id="tbl-h" className="text-lg font-semibold tracking-tight">Bảng báo cáo công việc và bàn giao Content</h2>
-        {videos.length === 0 ? <EmptyState title={`Chưa có video trong tháng ${label}`} /> : <SheetTable videos={videos} names={names} today={ctx.today} />}
+        <h2 id="tbl-h" className="text-lg font-semibold tracking-tight">{kanban ? "Công việc và bàn giao Content" : "Bảng báo cáo công việc và bàn giao Content"}</h2>
+        {videos.length === 0 ? <EmptyState title={`Chưa có video trong tháng ${label}`} /> : kanban ? (
+          <VideoBoard videos={videos} selectedVideo={null} kanban stages={[...PIPELINE, "on_hold", "cancelled"]} people={info} today={ctx.today}
+            perms={{ userId: ctx.user_id, isManager: can(ctx, "videos.manage_all") }} contents={opt("content")} editors={opt("editor")} initialSelected={selectedId} />
+        ) : <SheetTable videos={videos} names={names} today={ctx.today} />}
       </section>
     </div>
   );
