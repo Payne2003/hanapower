@@ -182,9 +182,20 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
   const activeGroupIdx = groups[focusGroup] ? focusGroup : 0;
   useLayoutEffect(() => {
     const nav = listRef.current;
-    const link = nav?.querySelector<HTMLElement>('a[aria-current="page"]');
-    if (!nav || !link || !link.offsetHeight) { setPill(null); return; }
-    setPill({ y: link.offsetTop, h: link.offsetHeight, x: link.offsetLeft, w: link.offsetWidth });
+    if (!nav) return;
+    const measure = () => {
+      const link = nav.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (!link || !link.offsetHeight) { setPill(null); return; }
+      const next = { y: link.offsetTop, h: link.offsetHeight, x: link.offsetLeft, w: link.offsetWidth };
+      setPill((old) => (old && old.y === next.y && old.h === next.h && old.x === next.x && old.w === next.w ? old : next));
+    };
+    measure();
+    // Đo lại khi khung đổi cỡ (đổi kích thước cửa sổ, tải xong phông chữ) để mặt nổi luôn khít mục đang chọn
+    const ro = new ResizeObserver(measure);
+    ro.observe(nav);
+    nav.querySelectorAll("a").forEach((a) => ro.observe(a));
+    document.fonts?.ready.then(measure).catch(() => undefined);
+    return () => ro.disconnect();
   }, [pathname, activeGroupIdx, groups]);
 
   const navList = (withRef: boolean, only?: number) => (
