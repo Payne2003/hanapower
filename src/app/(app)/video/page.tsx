@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Video" };
 
 type SP = { thang?: string; giai_doan?: string; nguoi?: string; xem?: string; loc?: string; q?: string; chon?: string; tao?: string; trang?: string };
 
-const PAGE_SIZE = 30;
+const PAGE_SIZE = 10;
 
 export default async function VideosPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
