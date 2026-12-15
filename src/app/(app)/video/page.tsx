@@ -13,10 +13,13 @@ import { VideoBoard, type PersonInfo } from "@/components/video-board";
 import { VideoToolbar } from "@/components/video-toolbar";
 import type { VideoStage } from "@/lib/types";
 import { CreateDialog } from "@/components/create-dialog";
+import { Pagination } from "@/components/ui/pagination";
 
 export const metadata: Metadata = { title: "Video" };
 
-type SP = { thang?: string; giai_doan?: string; nguoi?: string; xem?: string; loc?: string; q?: string; chon?: string; tao?: string };
+type SP = { thang?: string; giai_doan?: string; nguoi?: string; xem?: string; loc?: string; q?: string; chon?: string; tao?: string; trang?: string };
+
+const PAGE_SIZE = 30;
 
 export default async function VideosPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -34,7 +37,10 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
   const q = (sp.q ?? "").slice(0, 80);
   const [byMonth, people, channels] = await Promise.all([getVideos({ ...range, stage, person: who.id, personRole: who.role, q }), peopleP, channelsP]);
   const counts = quickViewCounts(byMonth); // bộ đếm tính trên tập đã lọc tháng / tìm kiếm / người / giai đoạn, trước khi chọn góc nhìn
-  const videos = byMonth.filter((v) => inQuickView(v, view));
+  const filtered = byMonth.filter((v) => inQuickView(v, view));
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(sp.trang)) || 1));
+  const videos = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const selectedId = sp.chon && /^[0-9a-f-]{36}$/i.test(sp.chon) ? sp.chon : null;
   const selectedVideo = selectedId && !videos.some((v) => v.id === selectedId) ? ((await getVideo(selectedId))?.video ?? null) : null;
 
@@ -59,7 +65,7 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
     <div className="mx-auto flex max-w-7xl flex-col gap-4">
       <PageHeader
         title="Quản lý sản xuất video"
-        description={<span data-testid="video-count">{videos.length} video · {monthLabel}</span>}
+        description={<span data-testid="video-count">{filtered.length} video · {monthLabel}</span>}
         actions={
           <>
             {isManager ? <Link href="/video/nhap" className={buttonVariants({ variant: "outline" })}><FileSpreadsheet aria-hidden />Nhập từ Excel</Link> : null}
@@ -89,7 +95,7 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
         personRoleLabel={personName ? personRole : null}
       />
 
-      {videos.length === 0 ? (
+      {filtered.length === 0 ? (
         <EmptyState
           icon={<Clapperboard />}
           title="Không có video nào"
@@ -99,7 +105,7 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
         </EmptyState>
       ) : null}
 
-      {videos.length > 0 || selectedVideo ? (
+      {filtered.length > 0 || selectedVideo ? (
         <VideoBoard
           key={`${kanban}`}
           videos={videos}
@@ -114,6 +120,8 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
           initialSelected={selectedId}
         />
       ) : null}
+
+      <Pagination page={page} pages={pages} total={filtered.length} size={PAGE_SIZE} label="video" href={(n) => keep({ trang: n > 1 ? String(n) : undefined, chon: undefined })} />
     </div>
   );
 }

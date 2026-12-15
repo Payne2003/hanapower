@@ -30,6 +30,7 @@ export function VideoToolbar({ month, months, stages, contents, editors, counts,
   const go = (patch: Record<string, string | null>) => {
     const p = new URLSearchParams(sp.toString());
     for (const [k, v] of Object.entries(patch)) { if (v) p.set(k, v); else p.delete(k); }
+    p.delete("trang"); // đổi bộ lọc thì về trang 1
     p.delete("chon"); // đổi bộ lọc thì đóng chi tiết (video đang xem có thể không còn trong danh sách)
     start(() => router.push(`/video?${p.toString()}`, { scroll: false }));
   };
@@ -109,6 +110,7 @@ export function ViewToggle({ kanban }: { kanban: boolean }) {
   const set = (k: boolean) => {
     const p = new URLSearchParams(sp.toString());
     if (k) p.set("xem", "kanban"); else p.delete("xem");
+    p.delete("trang");
     router.push(`/video?${p.toString()}`, { scroll: false });
   };
   return (
