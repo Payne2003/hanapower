@@ -885,3 +885,77 @@
   color: var(--accent-color);
   box-shadow: var(--inset-shadow);
 }
+
+/* ---- Quét chung theo bản mẫu cho các kiểu viết tay rải rác trong từng trang ----
+   Viết ngoài @layer để thắng các lớp tiện ích Tailwind; loại trừ phần tử có màu ngữ nghĩa (bg-*, border-*). */
+
+/* Khung viền trơn (bảng, danh sách, fieldset): thẻ nổi */
+:is(div, section, ul, fieldset, article, aside, form, details).border:is(.rounded-xl, .rounded-2xl):not([class*="bg-"], [class*="border-"], [role="dialog"]) {
+  border-color: transparent;
+  background: var(--raised-background);
+  box-shadow: var(--workspace-shadow);
+}
+/* Dòng/ô nhỏ có viền bên trong thẻ: ô lõm nhẹ */
+:is(div, li, section, fieldset, article).border.rounded-lg:not([class*="bg-"], [class*="border-"], [role="dialog"]) {
+  border-color: transparent;
+  background: var(--well);
+  box-shadow: var(--inset-shadow);
+}
+:is(div, li, section, fieldset).border.rounded-xl:not([class*="bg-"], [class*="border-"], [role="dialog"], .overflow-x-auto, .overflow-hidden, .overflow-auto) {
+  border-color: transparent;
+}
+
+/* Nút/liên kết có viền kiểu outline viết tay: nút nổi */
+:is(a, button).border:is(.rounded-lg, .rounded-md):where([class*="hover:bg-muted"], [class*="hover:bg-hover"]):not([class*="border-primary"], [class*="border-destructive"], [class*="border-amber"], [class*="border-red"], [class*="border-emerald"], [aria-selected="true"], [aria-current="true"], [aria-pressed="true"]) {
+  border-color: transparent;
+  background: var(--raised-background);
+  box-shadow: var(--button-shadow);
+  transition: box-shadow .16s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(a, button).border:is(.rounded-lg, .rounded-md):where([class*="hover:bg-muted"], [class*="hover:bg-hover"]):hover { box-shadow: var(--button-hover-shadow); }
+}
+
+/* Chuyển kiểu hiển thị (Bảng / Kanban…): khay lõm, mục chọn nổi lên */
+[role="tablist"].inline-flex.border {
+  border-color: transparent;
+  border-radius: 12px;
+  background: var(--well);
+  box-shadow: var(--inset-shadow);
+}
+[role="tablist"].inline-flex.border > [role="tab"] { border-radius: 9px; font-weight: 600; transition: box-shadow .16s ease, color .16s ease; }
+[role="tablist"].inline-flex.border > [role="tab"][aria-selected="true"] {
+  background: var(--raised-background);
+  color: var(--accent-color);
+  box-shadow: var(--button-shadow);
+}
+
+/* Thanh tab gạch chân → nút tab dạng viên như .view-tab của mẫu */
+:is(div, nav, ul):has(> :is(a, button).border-b-2), :is(div, nav):has(> * > :is(a, button).border-b-2) { border-bottom-color: transparent; gap: 7px; }
+:is(a, button).border-b-2 {
+  margin-bottom: 0;
+  min-height: 34px;
+  border-color: transparent;
+  border-radius: 10px;
+  background: var(--raised-background);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--button-shadow);
+  transition: box-shadow .16s ease;
+}
+@media (hover: hover) and (pointer: fine) { :is(a, button).border-b-2:hover { box-shadow: var(--button-hover-shadow); } }
+:is(a, button).border-b-2:is(.border-primary, [aria-current="page"], [aria-selected="true"]) {
+  background: var(--recessed-background);
+  color: var(--accent-color);
+  box-shadow: var(--inset-shadow);
+}
+
+/* Ô nhập/chọn viết tay có viền: lõm */
+:is(input, select, textarea).border:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"], [type="file"], [type="color"], [class*="border-destructive"], [class*="border-red"]) {
+  border-color: transparent;
+  background-color: var(--well);
+  box-shadow: var(--inset-shadow);
+}
+
+/* Nhãn nhỏ viết tay có vòng ring: bỏ vòng, dùng bóng nổi như huy hiệu mẫu */
+span.ring-1.ring-inset { box-shadow: var(--button-shadow); }
