@@ -5,6 +5,20 @@ import { cn } from "@/lib/utils";
 export function PageHeader({ title, description, actions, eyebrow, className }: {
   title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; eyebrow?: React.ReactNode; className?: string;
 }) {
+  // Tên trang đã hiện ở thanh trên, nên tiêu đề lớn chỉ dành cho trình đọc màn hình
+  // (trừ banner chào ở trang chủ). Các nút hành động vẫn hiện.
+  const banner = className?.includes("studio-banner");
+  if (!banner) {
+    return (
+      <header className={cn("flex flex-wrap items-center justify-end gap-2", !actions && "contents", className)}>
+        <div className="sr-only">
+          <h1>{title}</h1>
+          {description ? <p>{description}</p> : null}
+        </div>
+        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      </header>
+    );
+  }
   return (
     <header className={cn("flex flex-wrap items-end justify-between gap-x-5 gap-y-4 pb-5", className)}>
       <div className="min-w-0 flex-auto basis-64">

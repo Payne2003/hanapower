@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
 import { VideoCreateForm } from "@/components/video-create-form";
 import { VideoBoard, type PersonInfo } from "@/components/video-board";
-import { VideoToolbar, ViewToggle } from "@/components/video-toolbar";
+import { VideoToolbar } from "@/components/video-toolbar";
 import type { VideoStage } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Video" };
@@ -38,7 +38,8 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
   const selectedVideo = selectedId && !videos.some((v) => v.id === selectedId) ? ((await getVideo(selectedId))?.video ?? null) : null;
 
   const info: Record<string, PersonInfo> = Object.fromEntries(people.map((p) => [p.id, { name: p.full_name, avatarVersion: p.avatar_updated_at ?? null }]));
-  const kanban = sp.xem === "kanban";
+  // Mặc định Kanban; bảng vẫn mở được bằng ?xem=bang
+  const kanban = sp.xem !== "bang";
   const isManager = can(ctx, "videos.manage_all");
   const opt = (role: "content" | "editor") => people.filter((p) => p.is_active && p.roles.includes(role)).map((p) => ({ id: p.id, name: p.full_name }));
   const months = Array.from({ length: 12 }, (_, i) => shiftMonth(ctx.today.slice(0, 7), -i));
@@ -61,7 +62,6 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
         actions={
           <>
             {isManager ? <Link href="/video/nhap" className={buttonVariants({ variant: "outline" })}><FileSpreadsheet aria-hidden />Nhập từ Excel</Link> : null}
-            <ViewToggle kanban={kanban} />
             {can(ctx, "videos.create") ? <Link href={keep({ tao: "1", chon: undefined })} className={buttonVariants({})} data-testid="create-video"><Plus aria-hidden />Tạo video</Link> : null}
           </>
         }
