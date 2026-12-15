@@ -55,7 +55,7 @@ export function VideoToolbar({ month, months, stages, contents, editors, counts,
             onClick={() => go({ loc: v.key === "tat-ca" ? null : v.key })}
             className={cn("inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors", loc === v.key ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted")}>
             {v.label}
-            <span className={cn("rounded-full px-1.5 text-xs tabular-nums", loc === v.key ? "bg-primary-foreground/20" : "bg-muted text-muted-foreground")} data-testid={`qv-count-${v.key}`}>{counts[v.key]}</span>
+            <span className="rounded-md px-1.5 py-px text-[11px] tabular-nums text-[var(--ink)] [background:var(--recessed-face)] shadow-[var(--inset-shadow)]" data-testid={`qv-count-${v.key}`}>{counts[v.key]}</span>
           </button>
         ))}
       </div>

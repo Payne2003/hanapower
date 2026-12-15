@@ -864,3 +864,24 @@
 @media (min-width: 1024px) {
   .hana-content:has(.fixed.inset-0, .fixed.inset-y-0) { z-index: 20; }
 }
+
+/* ---- Nút lọc dạng viên (Tất cả / Chờ xác nhận… / Inbox / Unread…) giống .view-tab của bản mẫu ----
+   Chưa chọn: nút nổi; đang chọn: lõm + chữ màu nhấn. Dùng chung cho mọi trang có nhóm nút lọc. */
+:is(a, button).rounded-full.border:is(.px-3, .px-3\.5) {
+  min-height: 34px;
+  border-color: transparent;
+  border-radius: 10px;
+  background: var(--raised-background);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--button-shadow);
+  transition: box-shadow .16s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(a, button).rounded-full.border:is(.px-3, .px-3\.5):hover { box-shadow: var(--button-hover-shadow); }
+}
+:is(a, button).rounded-full.border:is(.px-3, .px-3\.5):is(.border-primary, [aria-current="true"], [aria-selected="true"], [aria-pressed="true"]) {
+  background: var(--recessed-background);
+  color: var(--accent-color);
+  box-shadow: var(--inset-shadow);
+}
