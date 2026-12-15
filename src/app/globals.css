@@ -859,3 +859,8 @@
   box-shadow: var(--inset-shadow);
 }
 :is(input, select, textarea).border-input:focus-visible { box-shadow: var(--inset-shadow), 0 0 0 3px var(--focus-glow, color-mix(in srgb, var(--accent-color) 25%, transparent)); outline: none; }
+
+/* Ngăn kéo/lớp phủ cố định (chi tiết video, công việc, hồ sơ…) phải nằm trên thanh chuông + tài khoản của khung ứng dụng */
+@media (min-width: 1024px) {
+  .hana-content:has(.fixed.inset-0, .fixed.inset-y-0) { z-index: 20; }
+}
