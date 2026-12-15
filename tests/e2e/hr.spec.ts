@@ -85,10 +85,10 @@ test("luồng Nhân viên → Tìm / Lọc / Sắp xếp / Phân trang → Chi t
   await l.goto("/nhan-su?sx=code&chieu=desc");
   const codes = await l.getByTestId("staff-table").locator("tr[data-staff] td:first-child").allTextContents();
   expect(codes).toEqual([...codes].sort().reverse());
-  // thống kê chip mở danh sách đã lọc
+  // lọc theo chức vụ
   await l.goto("/nhan-su");
-  await l.getByTestId("staff-summary").locator("summary").click();
-  await l.getByTestId("summary-positions").getByRole("link", { name: /^Editor/ }).click();
+  await l.getByLabel("Lọc theo chức vụ").selectOption({ label: "Editor" });
+  await l.getByRole("button", { name: "Lọc", exact: true }).click();
   await expect(l.getByTestId("staff-table").locator("tr[data-staff]")).toHaveCount(3);
   await l.goto("/nhan-su?q=khongcoai");
   await expect(l.getByText("Không có nhân viên phù hợp")).toBeVisible();

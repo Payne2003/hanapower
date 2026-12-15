@@ -3,14 +3,13 @@ import Link from "next/link";
 import { ArrowLeft, Crown, Download, FileCheck2, List, PanelLeft, Search, UserPlus } from "lucide-react";
 import { requireContext, can, hasRole } from "@/lib/auth";
 import { avatarSrc } from "@/lib/avatar";
-import { getLookups, getStaffList, getStaffSummary, parseStaffQuery, staffParams, type StaffQuery, type StaffRow } from "@/lib/hr";
+import { getLookups, getStaffList, parseStaffQuery, staffParams, type StaffQuery, type StaffRow } from "@/lib/hr";
 import { getProfile } from "@/lib/hr-profile";
 import { badge, EMPLOYMENT_STATUS, WORK_FORM, opts } from "@/lib/status-maps";
 import { cn } from "@/lib/utils";
 import { PageHeader, Avatar } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Disclosure } from "@/components/disclosure";
-import { AccountCreateForm } from "@/components/account-forms";
+import { CreateStaffDialog } from "@/components/hr/create-staff-dialog";
 import { EmptyState } from "@/components/ui/alert";
 import { NoAccess } from "@/components/data-table";
 import { Chip, Pager, SELECT, SortTh, TABLE, THEAD } from "@/components/hr/ui";
@@ -44,7 +43,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   const muc = (PROFILE_TABS.find(([k]) => k === sp.muc)?.[0] ?? "tong-quan") as ProfileTab;
   const isAdmin = can(ctx, "users.manage");
 
-  const [list, summary, lookups] = await Promise.all([getStaffList(q), getStaffSummary(q), getLookups()]);
+  const [list, lookups] = await Promise.all([getStaffList(q), getLookups()]);
   const selectedId = detail ? wantId ?? list.rows[0]?.id : undefined;
   const data = selectedId ? await getProfile(ctx, selectedId) : null;
   const deptName = new Map(lookups.departments.map((d) => [d.id, d.name]));
@@ -65,31 +64,10 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       <PageHeader title="Nhân viên" eyebrow={`${list.total} người${filtered ? " khớp bộ lọc" : ""}`}
         description="Danh sách và hồ sơ nhân viên: phòng ban, chức vụ, hình thức làm việc, liên hệ, tài liệu, công việc, lương và tài khoản — mỗi mục chỉ hiện với người có quyền."
         actions={<>
+          {isAdmin ? <CreateStaffDialog departments={lookups.departments.map((d) => ({ id: d.id, name: d.name }))} /> : null}
           {can(ctx, "staff.manage") || isAdmin ? <Link href="/nhan-su/giay-to" data-testid="link-docs" className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted"><FileCheck2 className="size-4" aria-hidden />Giấy tờ nhân viên</Link> : null}
           <a href={exportHref} className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted" data-testid="export-staff"><Download className="size-4" aria-hidden />Xuất CSV</a>
         </>} />
-      {isAdmin ? (
-        <Disclosure summary="Tạo tài khoản nhân viên" icon={<UserPlus className="size-4" aria-hidden />}>
-          <AccountCreateForm departments={lookups.departments.map((d) => ({ id: d.id, name: d.name }))} />
-        </Disclosure>
-      ) : null}
-
-      <section aria-label="Tổng hợp" className="flex flex-col gap-2" data-testid="staff-summary">
-        <div className="flex flex-wrap gap-2">
-          {Object.entries(EMPLOYMENT_STATUS).map(([k, [label]]) => <Chip key={k} label={label} count={summary.by_status[k] ?? 0} href={url({ status: q.status === k ? undefined : k, page: 1 })} active={q.status === k} />)}
-          <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />
-          {Object.entries(WORK_FORM).map(([k, [label]]) => <Chip key={k} label={label} count={summary.by_work_form[k] ?? 0} href={url({ form: q.form === k ? undefined : k, page: 1 })} active={q.form === k} />)}
-          <Chip label="Chưa thuộc phòng nào" count={summary.unassigned} href={url({ none: !q.none, page: 1 })} active={q.none} />
-        </div>
-        <details className="text-sm">
-          <summary className="w-fit cursor-pointer text-muted-foreground hover:text-foreground">Theo phòng ban và chức vụ ({summary.by_department.length} phòng · {summary.by_position.length} chức vụ)</summary>
-          <div className="mt-2 flex flex-col gap-2">
-            <div className="flex flex-wrap gap-2" data-testid="summary-depts">{summary.by_department.map((d) => <Chip key={d.id} label={d.name} count={d.count} href={url({ dept: q.dept === d.id ? undefined : d.id, page: 1 })} active={q.dept === d.id} />)}</div>
-            <div className="flex flex-wrap gap-2" data-testid="summary-positions">{summary.by_position.map((p) => <Chip key={p.id} label={p.name} count={p.count} href={url({ position: q.position === p.id ? undefined : p.id, page: 1 })} active={q.position === p.id} />)}</div>
-            <p className="text-xs text-muted-foreground">Số liệu tính trên toàn bộ kết quả khớp bộ lọc. Một người giữ nhiều chức vụ hoặc thuộc nhiều phòng được tính ở từng nhóm.</p>
-          </div>
-        </details>
-      </section>
 
       <form action="/nhan-su" method="get" role="search" aria-label="Tìm và lọc nhân viên" className="flex flex-col gap-2 lg:flex-row lg:items-center">
         {detail ? <input type="hidden" name="xem" value="chi-tiet" /> : null}

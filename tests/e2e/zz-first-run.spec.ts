@@ -33,7 +33,7 @@ test("khởi tạo lần đầu, tạo tài khoản nhân viên, đặt lại m�
 
   // Tạo tài khoản nhân viên
   await page.getByRole("link", { name: "Nhân viên", exact: true }).click();
-  await page.getByText("Tạo tài khoản nhân viên").click();
+  await page.getByRole("button", { name: "Tạo nhân viên" }).click();
   await page.getByLabel("Họ tên").fill("Nhân Viên Mới");
   await page.getByLabel("Email đăng nhập").fill("nhanvien.moi@vidu.vn");
   await page.getByLabel("Mật khẩu ban đầu").fill("BanDau123");
@@ -59,5 +59,5 @@ test("khởi tạo lần đầu, tạo tài khoản nhân viên, đặt lại m�
   // Danh bạ nhân viên mở cho mọi nhân viên, nhưng tạo tài khoản chỉ dành cho quản trị
   await other.getByRole("link", { name: "Nhân viên", exact: true }).click();
   await expect(other.getByRole("heading", { name: "Nhân viên", exact: true })).toBeVisible();
-  await expect(other.getByText("Tạo tài khoản nhân viên")).toHaveCount(0);
+  await expect(other.getByRole("button", { name: "Tạo nhân viên" })).toHaveCount(0);
 });
