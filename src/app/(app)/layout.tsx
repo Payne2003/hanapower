@@ -1,4 +1,5 @@
 import { NotificationListener } from "@/components/notification-listener";
+import { PushSetup } from "@/components/push-setup";
 import { CallProvider } from "@/components/call/call-provider";
 import { getIceServers, getPublicEnv } from "@/lib/env";
 import { AppNav, type NavGroup, type NavItem } from "@/components/app-nav";
@@ -65,6 +66,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <AppNav searchable={staff} groups={groups} orgName={ctx.org_name} userName={ctx.full_name} userId={ctx.user_id} avatarVersion={ctx.avatar_updated_at ?? null} roleLabel={roleLabel} logoutAction={signOut}>
       <main id="noi-dung" className="min-w-0 px-4 py-5 sm:px-6 lg:px-8 lg:pt-6 lg:pb-8">
+        <PushSetup key={`push-${ctx.user_id}`} />
         <NotificationListener key={ctx.user_id} initialId={newestNotification?.id ?? 0} />
         {can(ctx, "chat.use") ? <CallProvider key={ctx.user_id} rtEnv={getPublicEnv()} iceServers={getIceServers()}>{children}</CallProvider> : children}
       </main>

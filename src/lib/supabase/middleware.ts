@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_COOKIE_NAME, cookieSecure, getPublicEnv, getServerSupabaseUrl } from "@/lib/env";
 
-const PUBLIC_PATHS = ["/dang-nhap", "/khoi-tao", "/offline", "/manifest.webmanifest", "/sw.js", "/icons"];
+const PUBLIC_PATHS = ["/dang-nhap", "/khoi-tao", "/offline", "/manifest.webmanifest", "/sw.js", "/icons", "/api/push/send"];
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
