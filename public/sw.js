@@ -18,6 +18,8 @@ self.addEventListener("push", (event) => {
       body: data.body || "",
       tag: data.tag || undefined,
       renotify: !!data.tag,
+      silent: false, // tiếng do hệ điều hành phát (trang web không tự chọn được âm thanh)
+      vibrate: [200, 100, 200],
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
       lang: "vi",
