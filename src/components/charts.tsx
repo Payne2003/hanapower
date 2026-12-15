@@ -17,12 +17,12 @@ export function compactVnd(n: number): string {
 
 export function ChartCard({ title, subtitle, children, className, empty }: { title: string; subtitle?: string; children: ReactNode; className?: string; empty?: boolean }) {
   return (
-    <section className={cn("flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-5 shadow-[var(--shadow-card)]", className)}>
+    <section className={cn("hana-card flex min-w-0 flex-col gap-3 p-5", className)}>
       <div>
-        <h3 className="text-[15px] font-semibold leading-tight">{title}</h3>
-        {subtitle ? <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p> : null}
+        <h3 className="text-[17px] font-semibold leading-tight tracking-tight">{title}</h3>
+        {subtitle ? <p className="mt-1 text-[13px] text-muted-foreground">{subtitle}</p> : null}
       </div>
-      {empty ? <p className="py-8 text-center text-sm text-muted-foreground">Chưa có dữ liệu để vẽ biểu đồ.</p> : children}
+      {empty ? <p className="py-8 text-center text-sm text-muted-foreground">Chưa có dữ liệu để vẽ biểu đồ.</p> : <div className="chart-well">{children}</div>}
     </section>
   );
 }
@@ -72,6 +72,18 @@ export function ColumnChart({ labels, series, format = (n) => String(n), height 
   );
 }
 
+/** Đường cong mượt (Catmull-Rom → Bézier) đi qua các điểm. */
+function smooth(p: readonly (readonly [number, number])[]): string {
+  if (p.length < 2) return p[0] ? `M${p[0][0]},${p[0][1]}` : "";
+  let d = `M${p[0]![0]},${p[0]![1]}`;
+  for (let i = 0; i < p.length - 1; i++) {
+    const p0 = p[i - 1] ?? p[i]!, p1 = p[i]!, p2 = p[i + 1]!, p3 = p[i + 2] ?? p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0]},${Math.min(100, Math.max(0, c1[1]!))} ${c2[0]},${Math.min(100, Math.max(0, c2[1]!))} ${p2[0]},${p2[1]}`;
+  }
+  return d;
+}
+
 /** Đường (có vùng tô nhẹ) theo nhãn; nhiều chuỗi dùng chung trục. */
 export function LineChart({ labels, series, height = 150, label, format = (n) => String(n) }: { labels: string[]; series: Series[]; height?: number; label: string; format?: (n: number) => string }) {
   const max = Math.max(1, ...series.flatMap((s) => s.values));
@@ -83,19 +95,28 @@ export function LineChart({ labels, series, height = 150, label, format = (n) =>
     <div className="flex flex-col gap-2">
       <div role="img" aria-label={summary} className="relative" style={{ height }}>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden>
-          {[25, 50, 75].map((g) => <line key={g} x1="0" x2="100" y1={g} y2={g} stroke="currentColor" strokeOpacity="0.08" vectorEffect="non-scaling-stroke" />)}
-          {series.map((s) => {
-            const pts = s.values.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+          <defs>
+            {series.map((s, k) => (
+              <linearGradient key={s.name} id={`lc-fill-${k}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" style={{ stopColor: s.color }} stopOpacity=".26" />
+                <stop offset="1" style={{ stopColor: s.color }} stopOpacity=".02" />
+              </linearGradient>
+            ))}
+          </defs>
+          {[0, 25, 50, 75, 100].map((g) => <line key={g} x1="0" x2="100" y1={g} y2={g} stroke="var(--line)" strokeDasharray="3 6" vectorEffect="non-scaling-stroke" />)}
+          {series.map((s, k) => {
+            const pts = s.values.map((v, i) => [x(i), y(v)] as const);
+            const d = smooth(pts);
             return (
               <g key={s.name}>
-                <polygon points={`0,100 ${pts} 100,100`} style={{ fill: s.color }} fillOpacity="0.08" />
-                <polyline points={pts} fill="none" style={{ stroke: s.color }} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                <path d={`${d} L100,100 L0,100 Z`} fill={`url(#lc-fill-${k})`} />
+                <path d={d} fill="none" style={{ stroke: s.color }} strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
               </g>
             );
           })}
         </svg>
         {series.map((s) => s.values.map((v, i) => (
-          <span key={`${s.name}${i}`} className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card" style={{ left: `${x(i)}%`, top: `${y(v)}%`, background: s.color }} title={`${labels[i]} — ${s.name}: ${format(v)}`} aria-hidden />
+          <span key={`${s.name}${i}`} className="chart-dot" style={{ left: `${x(i)}%`, top: `${y(v)}%`, borderColor: s.color }} title={`${labels[i]} — ${s.name}: ${format(v)}`} aria-hidden />
         )))}
       </div>
       <div className="flex justify-between gap-1" aria-hidden>

@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Clapperboard, AlarmClock, Send, Inbox, ChevronRight } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clapperboard, AlarmClock, Send, Inbox, ChevronRight, ListChecks } from "lucide-react";
 import { requireContext } from "@/lib/auth";
 import { getOpenVideos, getPeople, getVideos } from "@/lib/queries";
 import { EmptyState } from "@/components/ui/alert";
-import { PageHeader, StatCard, Avatar } from "@/components/ui/page-header";
+import { PageHeader, Avatar } from "@/components/ui/page-header";
+import { OverviewKpis } from "@/components/overview-kpis";
 import { OverdueBadge, STAGE_DOT, StageBadge } from "@/components/status";
 import { PIPELINE, STAGE } from "@/lib/labels";
 import { isOverdue, monthRange, monthlyKpi, myAction } from "@/lib/pipeline";
@@ -35,6 +36,7 @@ export default async function DashboardPage() {
     .filter((x): x is { v: typeof x.v; action: string } => !!x.action);
   const kpi = monthlyKpi(monthVideos, ctx.today);
   const overdue = open.filter((v) => isOverdue(v, ctx.today));
+  const pct = kpi.total ? Math.round((kpi.published / kpi.total) * 100) : 0;
   const flow = [...PIPELINE.filter((s) => s !== "published"), "on_hold" as const];
 
   return (
@@ -47,12 +49,17 @@ export default async function DashboardPage() {
         actions={<Link href="/video" className="inline-flex h-10 items-center gap-2 rounded-[0.8rem] border border-transparent px-4 text-sm font-semibold text-foreground [background:var(--raised-background)] shadow-[var(--button-shadow)] hover:shadow-[var(--button-hover-shadow)]"><Clapperboard className="size-4" aria-hidden />Danh sách video</Link>}
       />
 
-      <section aria-label="Chỉ số tháng" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label={`Video tháng ${month.slice(5)}`} value={kpi.total} icon={<Clapperboard />} tone="green" />
-        <StatCard label="Đã bàn giao Edit" value={kpi.handedOver} icon={<Send />} tone="violet" />
-        <StatCard label="Đã đăng" value={kpi.published} icon={<CheckCircle2 />} tone="sky" />
-        <StatCard label="Quá hạn đăng" value={overdue.length} icon={<AlarmClock />} tone={overdue.length ? "orange" : "slate"} />
-      </section>
+      <OverviewKpis
+        ariaLabel="Chỉ số tháng"
+        label={`Video tháng ${month.slice(5)}`}
+        value={kpi.total}
+        comparison={<><span className="period-change positive">{pct}%</span>đã đăng trong tháng</>}
+        stats={[
+          { icon: <Send />, label: "Đã bàn giao Edit", value: kpi.handedOver, note: "video đã chuyển sang dựng" },
+          { icon: <CheckCircle2 />, label: "Đã đăng", value: kpi.published, note: `${pct}% tổng video tháng` },
+          { icon: <AlarmClock />, label: "Quá hạn đăng", value: overdue.length, note: overdue.length ? "cần xử lý sớm" : "không có video quá hạn" },
+        ]}
+      />
 
       <BusinessOverview ctx={ctx} />
       <AttentionCard ctx={ctx} />
@@ -91,7 +98,16 @@ export default async function DashboardPage() {
         </section>
 
         <div className="flex flex-col gap-6">
-          <section aria-labelledby="pipe-h" className="rounded-xl border bg-card p-5 shadow-[var(--shadow-card)]">
+          <section className="hana-card dispatch-card" aria-label="Việc cần xử lý">
+            <div className="dispatch-hero" aria-hidden><ListChecks /></div>
+            <div className="dispatch-copy">
+              <span className="section-tag"><Clapperboard aria-hidden />Việc của tôi</span>
+              <h3>{todo.length ? `${todo.length} việc cần xử lý` : "Đã xong hết"}</h3>
+              <p>{todo.length ? "Video được giao, cần xác nhận, cần dựng hoặc cần duyệt." : "Hiện không có việc nào đang chờ bạn."}</p>
+              <Link href="/cong-viec" className="inline-flex h-9 items-center rounded-[0.8rem] border border-transparent px-3.5 text-sm font-semibold [background:var(--raised-background)] shadow-[var(--button-shadow)] hover:shadow-[var(--button-hover-shadow)]">Xem công việc</Link>
+            </div>
+          </section>
+          <section aria-labelledby="pipe-h" className="hana-card p-5">
             <h2 id="pipe-h" className="mb-3 text-[15px] font-semibold">Dây chuyền sản xuất</h2>
             <ul className="flex flex-col gap-1">
               {flow.map((s) => {

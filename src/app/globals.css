@@ -773,3 +773,73 @@
   #noi-dung tbody tr:hover { background-color: var(--hover); }
   #noi-dung tbody tr + tr > td { border-color: color-mix(in srgb, var(--line) 72%, transparent); }
 }
+
+/* ---- Dashboard theo bản mẫu: vòng tròn nổi, dòng chỉ số nổi, thẻ biểu đồ có ô lõm, thẻ cần xử lý ---- */
+@layer components {
+  .metric-icon {
+    display: inline-grid; place-items: center; flex: 0 0 auto; width: 32px; height: 32px;
+    border: 1px solid transparent; border-radius: 10px;
+    background: var(--recessed-background); box-shadow: var(--inset-shadow);
+  }
+  .metric-icon > svg { width: 17px; height: 17px; }
+  .overview-kpis {
+    display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: center;
+    gap: clamp(22px, 4vw, 56px); padding: clamp(20px, 3vw, 35px) clamp(12px, 3vw, 36px);
+    border-block: 1px solid var(--line);
+  }
+  .overview-total { display: grid; justify-items: center; gap: 14px; min-width: 0; }
+  .overview-dial {
+    position: relative; isolation: isolate; display: grid; justify-items: center; align-content: center; gap: 5px;
+    width: min(100%, clamp(175px, 18vw, 247px)); aspect-ratio: 1; border: 1px solid transparent; border-radius: 50%;
+    overflow: clip; background: var(--raised-background); box-shadow: var(--frame-shadow); text-align: center;
+  }
+  .overview-dial::before, .overview-dial::after { content: ""; position: absolute; z-index: -1; border: 1px solid transparent; border-radius: inherit; }
+  .overview-dial::before { inset: 8%; background: var(--recessed-background); box-shadow: var(--well-shadow); }
+  .overview-dial::after { inset: 16%; background: var(--raised-background); box-shadow: var(--workspace-shadow); }
+  .overview-dial > span { max-width: 70%; color: var(--ink-muted); font-size: .81rem; font-weight: 550; line-height: 1.3; }
+  .overview-dial > strong { font-size: clamp(1.9rem, 3.2vw, 2.9rem); font-weight: 560; font-variant-numeric: tabular-nums; letter-spacing: -.05em; line-height: 1.1; white-space: nowrap; }
+  .overview-comparison { margin: 0; color: var(--ink-muted); font-size: .78rem; text-align: center; }
+  .period-change { display: inline-block; margin-right: 4px; padding: 1px 6px; border-radius: 6px; background: var(--well); font-weight: 690; font-variant-numeric: tabular-nums; box-shadow: var(--button-shadow); }
+  .period-change.positive { background: var(--success-bg); color: var(--success-ink); }
+  .period-change.negative { background: var(--danger-bg); color: var(--danger-ink); }
+  .overview-stats { min-width: 0; margin: 0; }
+  .overview-stat {
+    position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 12px;
+    padding: 12px clamp(8px, 1.5vw, 16px);
+  }
+  .overview-stat::before {
+    content: ""; position: absolute; inset: 4px -8px; z-index: -1; border: 1px solid transparent; border-radius: 14px;
+    background: var(--raised-background); box-shadow: var(--workspace-shadow);
+  }
+  .overview-stat dt { display: flex; align-items: center; gap: 10px; font-size: .875rem; font-weight: 550; }
+  .overview-stat .metric-icon { border-radius: 50%; }
+  .overview-stat dd { min-width: 0; margin: 0; text-align: end; overflow-wrap: anywhere; }
+  .overview-stat dd > strong { display: block; font-size: clamp(1.22rem, 2vw, 1.8rem); font-weight: 560; font-variant-numeric: tabular-nums; letter-spacing: -.04em; line-height: 1.12; }
+  .overview-stat small { display: block; margin-top: 5px; color: var(--ink-muted); font-size: .75rem; line-height: 1.4; }
+  @media (max-width: 760px) {
+    .overview-kpis { grid-template-columns: 1fr; gap: 18px; padding: 18px 3px; }
+    .overview-dial { width: min(100%, 174px); }
+    .overview-stat { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 8px; padding-block: 9px; }
+    .overview-stat dt { gap: 7px; }
+    .overview-stat .metric-icon { width: 28px; height: 28px; }
+  }
+
+  /* Thẻ biểu đồ: khung nổi + ô lõm chứa đồ thị */
+  .hana-card { border: 1px solid transparent; border-radius: 19px; background: var(--raised-background); box-shadow: var(--workspace-shadow); }
+  .chart-well { padding: 12px 14px; border: 1px solid transparent; border-radius: 15px; background: var(--recessed-background); box-shadow: var(--well-shadow); }
+  .chart-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid transparent; border-radius: 9999px; background: var(--well); color: var(--ink-muted); font-size: 11.5px; font-weight: 600; box-shadow: var(--inset-shadow); }
+  .chart-pill > i { width: 8px; height: 8px; border-radius: 50%; background: var(--chart-main); }
+  .chart-dot { position: absolute; width: 7px; height: 7px; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px solid var(--chart-main); background: var(--raised-face); box-shadow: var(--button-shadow); pointer-events: none; }
+
+  /* Thẻ cần xử lý (dispatch card) */
+  .dispatch-card { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+  .dispatch-hero { position: relative; height: 135px; overflow: hidden; background: linear-gradient(135deg, color-mix(in srgb, var(--accent-color) 78%, #000), color-mix(in srgb, var(--accent-color) 45%, var(--surface))); }
+  .dispatch-hero::before { content: ""; position: absolute; inset: -30% -10% auto auto; width: 70%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .28), transparent 65%); }
+  .dispatch-hero::after { content: ""; position: absolute; inset: auto auto -45% 8%; width: 55%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, .14), transparent 65%); }
+  .dispatch-hero > svg { position: absolute; right: 20px; bottom: 16px; width: 64px; height: 64px; color: rgba(255, 255, 255, .85); z-index: 1; }
+  .dispatch-copy { display: flex; flex: 1 0 auto; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; padding: 14px 18px 18px; }
+  .section-tag { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-muted); font-size: 11px; font-weight: 690; letter-spacing: .045em; text-transform: uppercase; }
+  .section-tag > svg { width: 14px; height: 14px; }
+  .dispatch-copy h3 { margin: 3px 0 0; font-size: clamp(20px, 2vw, 27px); font-weight: 710; letter-spacing: -.03em; line-height: 1.22; }
+  .dispatch-copy p { margin: 0 0 8px; color: var(--ink-muted); font-size: 13px; line-height: 1.45; }
+}
