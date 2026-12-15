@@ -1,4 +1,5 @@
 import { NotificationListener } from "@/components/notification-listener";
+import { TAM_AN_KINH_DOANH } from "@/lib/feature-flags";
 import { PushSetup } from "@/components/push-setup";
 import { CallProvider } from "@/components/call/call-provider";
 import { getIceServers, getPublicEnv } from "@/lib/env";
@@ -21,7 +22,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ]);
 
   // Tạm ẩn khỏi menu: Bán hàng (CRM), Sản phẩm, Tài chính, Cộng tác viên. Đổi thành false để hiện lại.
-  const TAM_AN_KINH_DOANH = true;
   const crm = can(ctx, "crm.view") && !TAM_AN_KINH_DOANH;
   const staff = !hasRole(ctx, "collaborator");
   const groups: NavGroup[] = [];

@@ -4,12 +4,13 @@ import { can } from "@/lib/auth";
 import { money } from "@/lib/form-spec";
 import type { MyContext } from "@/lib/types";
 import { StatCard } from "@/components/ui/page-header";
+import { TAM_AN_KINH_DOANH } from "@/lib/feature-flags";
 
 /** Tóm tắt kinh doanh – dự án – tài chính theo quyền của người xem (số liệu lấy qua RLS). */
 export async function BusinessOverview({ ctx }: { ctx: MyContext }) {
   const supabase = await createSupabaseServerClient();
   const month = ctx.today.slice(0, 7);
-  const crm = can(ctx, "crm.view"), fin = can(ctx, "finance.view");
+  const crm = can(ctx, "crm.view") && !TAM_AN_KINH_DOANH, fin = can(ctx, "finance.view") && !TAM_AN_KINH_DOANH;
   const cnt = (t: string) => supabase.from(t).select("id", { count: "exact", head: true });
   const [leads, opps, quotes, contracts, projects, tasks, inc, exp, ms, pay, pend] = await Promise.all([
     crm ? cnt("leads").is("deleted_at", null).in("status", ["new", "contacted", "working"]) : null,
@@ -22,7 +23,7 @@ export async function BusinessOverview({ ctx }: { ctx: MyContext }) {
     fin ? supabase.from("expenses").select("amount").is("deleted_at", null).eq("approval", "approved").gte("occurred_on", `${month}-01`).lte("occurred_on", ctx.today) : null,
     fin ? supabase.from("project_milestones").select("amount").eq("acceptance", "accepted").neq("payment", "paid") : null,
     fin ? supabase.from("expenses").select("amount").is("deleted_at", null).eq("approval", "approved").eq("payment", "unpaid") : null,
-    can(ctx, "finance.approve") ? cnt("expenses").is("deleted_at", null).eq("approval", "submitted") : null,
+    fin && can(ctx, "finance.approve") ? cnt("expenses").is("deleted_at", null).eq("approval", "submitted") : null,
   ]);
   const sum = (r: { data: { amount: unknown }[] | null } | null) => (r?.data ?? []).reduce((s, x) => s + Number(x.amount), 0);
   const pipeline = (opps?.data ?? []).reduce((s, o) => s + Number(o.expected_revenue) * Number(o.win_probability) / 100, 0);
