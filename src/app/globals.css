@@ -539,3 +539,152 @@
     main td a:not([class*="px-"]), main a.hover\:underline { padding-block: 0.6rem; margin-block: -0.6rem; }
   }
 }
+
+/* ---- Khung ứng dụng theo mẫu Daymark Supply: dock có khe + tấm kính có khe tiêu đề / tìm kiếm ---- */
+@layer components {
+  .hana-shell {
+    --dock-scale: 1;
+    --detail-scale: .66;
+    --dock-left: max(14px, 2.8vw);
+    --dock-gap: clamp(10px, 1.1vw, 16px);
+    --sub-inset: 28px;
+    --panel-radius: clamp(22px, 2.6vw, 40px);
+  }
+  .hana-dock-position, .hana-title, .hana-submenu, .hana-panel-outline { display: none; }
+  .hana-topbar { display: flex; align-items: center; gap: .75rem; padding: 1rem 1rem 0; }
+  .hana-search { position: relative; flex: 1 1 auto; min-width: 0; }
+  .hana-account { margin-left: auto; }
+
+  @media (min-width: 1024px) {
+    .hana-shell {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      padding: max(20px, 3vh) max(20px, 3.8vw) max(22px, 4.3vh) calc(var(--dock-left) + 124px * var(--dock-scale) * var(--detail-scale) + var(--dock-gap));
+    }
+    .hana-panel { position: relative; height: 100%; border-radius: var(--panel-radius); }
+    .hana-panel-outline {
+      display: block;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      shape-rendering: geometricPrecision;
+      filter: drop-shadow(5px 12px 12px color-mix(in srgb, var(--shade) 45%, transparent));
+    }
+    .hana-panel-fill { fill: var(--surface); }
+    #hana-panel-edge > stop:nth-child(1) { stop-color: var(--edge-light); }
+    #hana-panel-edge > stop:nth-child(2) { stop-color: var(--rim); }
+    #hana-panel-edge > stop:nth-child(3) { stop-color: var(--edge-shade); }
+
+    .hana-title {
+      position: absolute;
+      z-index: 2;
+      top: 11px;
+      left: var(--title-left, 53px);
+      width: var(--title-width, 180px);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0;
+      color: var(--ink);
+      font-size: 18px;
+      font-weight: 600;
+      line-height: 28px;
+      letter-spacing: .01em;
+      white-space: nowrap;
+    }
+    .hana-topbar { display: contents; }
+    .hana-search { position: absolute; z-index: 8; top: 10px; left: var(--search-center, 55%); width: var(--search-width, 280px); transform: translateX(-50%); }
+    .hana-account { position: absolute; z-index: 9; top: 22px; right: 26px; margin: 0; }
+    .hana-submenu {
+      display: flex;
+      flex-direction: column;
+      position: absolute;
+      z-index: 2;
+      top: calc(52px + var(--sub-inset));
+      left: var(--sub-inset);
+      bottom: var(--sub-inset);
+      width: clamp(220px, 18%, 250px);
+      border-radius: max(8px, calc(var(--panel-radius) - var(--sub-inset)));
+    }
+    .hana-content {
+      position: absolute;
+      z-index: 2;
+      top: calc(52px + var(--sub-inset));
+      bottom: var(--sub-inset);
+      left: calc(var(--content-left, 276px) - 12px);
+      right: 14px;
+      overflow: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      padding: 0 14px;
+      border-radius: 18px;
+    }
+
+    .hana-dock-position { display: block; position: absolute; z-index: 3; left: var(--dock-left); top: 50%; width: 134px; transform: translateY(-50%); }
+    .hana-dock { position: relative; width: 134px; transform: scale(calc(var(--dock-scale) * var(--detail-scale))); transform-origin: left center; }
+    .hana-dock-outline {
+      position: absolute;
+      inset: 0;
+      width: 134px;
+      overflow: visible;
+      pointer-events: none;
+      shape-rendering: geometricPrecision;
+      filter: drop-shadow(5px 8px 7px var(--shade)) drop-shadow(-4px -4px 6px var(--highlight));
+    }
+    #hana-dock-face > stop:first-child { stop-color: var(--face-light); }
+    #hana-dock-face > stop:last-child { stop-color: var(--face-shade); }
+    #hana-dock-edge > stop:first-child { stop-color: var(--edge-light); }
+    #hana-dock-edge > stop:last-child { stop-color: var(--edge-shade); }
+    .hana-indicator {
+      position: absolute;
+      z-index: 1;
+      left: 52px;
+      top: 0;
+      width: 72px;
+      height: 72px;
+      border: 1px solid transparent;
+      border-radius: 50%;
+      background: var(--raised-background);
+      box-shadow: var(--frame-shadow);
+      will-change: transform;
+      pointer-events: none;
+    }
+    .hana-nav-button {
+      position: absolute;
+      z-index: 2;
+      left: 24px;
+      display: grid;
+      place-items: center;
+      width: 46px;
+      height: 46px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 50%;
+      color: var(--ink-muted);
+      cursor: pointer;
+      transition: color .22s, transform .32s cubic-bezier(.2, .7, .3, 1);
+    }
+    .hana-nav-button > svg { position: relative; z-index: 1; }
+    .hana-nav-button:hover { color: var(--ink); }
+    .hana-nav-button:focus-visible { outline: 2px solid var(--focus-accent); outline-offset: 3px; }
+    .hana-nav-button[aria-pressed="true"] { transform: translateX(41px); color: var(--accent-color); }
+    .hana-nav-button[aria-pressed="true"]::before {
+      content: "";
+      position: absolute;
+      inset: 3px;
+      border-radius: inherit;
+      background: var(--recessed-background);
+      box-shadow: var(--inset-shadow);
+    }
+    .hana-dock-theme { position: absolute !important; z-index: 3; left: 16.5px; bottom: 20px; width: 64px !important; height: 64px !important; }
+    .hana-dock-theme .theme-icon-frame { width: 52% !important; height: 52% !important; }
+  }
+  @media (min-width: 1700px) { .hana-shell { --dock-scale: 1.08; } }
+  @media (max-width: 1150px) { .hana-shell { --dock-scale: .83; --sub-inset: 20px; } }
+  @media (max-height: 700px) and (min-width: 1024px) { .hana-shell { --dock-scale: .78; } }
+  @media (prefers-reduced-motion: reduce) { .hana-nav-button { transition: none; } }
+}

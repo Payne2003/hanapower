@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   LayoutDashboard, Clapperboard, FileText, Bell, MessagesSquare, Users, Settings, Menu, X, LogOut, UserPlus, Building2, Contact, Target,
   FileSignature, ScrollText, ShoppingCart, Package, Tags, Ruler, BookOpen, FolderKanban, Handshake, Wallet, CheckSquare, Network,
-  BadgeCheck, CalendarCheck, Banknote, Briefcase, Layers, Megaphone, Factory, BarChart3, Search, Home, Plus, LayoutGrid, UserRound,
+  BadgeCheck, CalendarCheck, Banknote, Briefcase, Layers, Megaphone, Factory, BarChart3, Search, Home, UserRound, ChevronDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/page-header";
@@ -69,11 +69,12 @@ const isActive = (pathname: string, href: string) => (href === "/" ? pathname ==
 
 /**
  * Khung ứng dụng Soft UI (theo mẫu DL_SoftUI_Dashboard):
- * dock icon theo nhóm · menu con lõm liệt kê các mục · glass panel chứa thanh trên và nội dung.
- * Menu con luôn có đủ liên kết của mọi nhóm (nhãn "Điều hướng chính"); dock dùng để nhảy nhanh tới nhóm.
+ * dock icon theo nhóm (khe tròn trượt theo nhóm đang chọn) · tấm kính có khe tiêu đề và khe tìm kiếm ·
+ * menu con lõm liệt kê các mục của nhóm · nội dung cuộn bên trong khung. Điện thoại: thanh trên + ngăn kéo.
  */
 export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleLabel, logoutAction, searchable = false, children }: Props) {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const listRef = useRef<HTMLElement>(null);
 
@@ -125,20 +126,6 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
   }, [groups, pathname]);
   const [focusGroup, setFocusGroup] = useState<number>(current?.gi ?? 0);
   useEffect(() => { if (current) setFocusGroup(current.gi); }, [current]);
-
-  // Menu con thu gọn: chỉ hiện khi bấm một nhóm trên dock, đóng khi chuyển trang / bấm ra ngoài / Esc
-  const [flyout, setFlyout] = useState<number | null>(null);
-  const asideRef = useRef<HTMLElement>(null);
-  useEffect(() => setFlyout(null), [pathname]);
-  useEffect(() => {
-    if (flyout === null) return;
-    const onDown = (e: PointerEvent) => { if (!asideRef.current?.contains(e.target as Node)) setFlyout(null); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setFlyout(null); };
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
-  }, [flyout]);
-
 
   const brand = (compact: boolean) => (
     <Link href="/" className="flex min-w-0 items-center gap-2.5 rounded-xl px-1 py-1 text-foreground" aria-label={compact ? "HANA Studio – trang chủ" : undefined}>
@@ -194,12 +181,12 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
 
   const allItems = groups.flatMap((g) => g.items);
   const notify = allItems.find((it) => it.href === "/thong-bao");
-  const createLinks = CREATE_HREFS.map((h) => allItems.find((it) => it.href === h)).filter((it): it is NavItem => !!it);
-
   const roundBtn = "border border-transparent [background:var(--raised-background)] shadow-[var(--button-shadow)] hover:shadow-[var(--button-hover-shadow)] active:[background:var(--recessed-background)] active:shadow-[var(--inset-shadow)]";
+  const activeGroup = groups[focusGroup] ? focusGroup : 0;
+  const TitleIcon = ICONS[(current ? groups[current.gi]?.icon ?? current.item.icon : groups[activeGroup]?.icon) ?? "home"];
 
   return (
-    <div className="lg:flex lg:min-h-dvh lg:items-start lg:gap-5 lg:p-5">
+    <>
       {/* Thanh trên cùng: điện thoại, máy tính bảng, cửa sổ hẹp */}
       <header className="sticky top-0 z-30 flex h-14 items-center gap-2 bg-canvas/90 px-3 shadow-[0_6px_12px_-10px_var(--shade)] backdrop-blur-md lg:hidden">
         <button
@@ -244,155 +231,303 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
         </div>
       </div>
 
-      {/* Màn hình rộng: dock + menu con */}
-      <aside ref={asideRef} className="sticky top-5 z-40 hidden h-[calc(100dvh-2.5rem)] shrink-0 lg:flex">
-        <div className="dock-rail flex w-[4.25rem] flex-col items-center gap-2 py-3">
-          {brand(true)}
-          <div className="my-1 h-px w-8 bg-line" aria-hidden />
-          <div className="scrollbar-thin flex min-h-0 flex-1 flex-col items-center gap-2.5 overflow-y-auto px-1 py-1" role="group" aria-label="Nhóm chức năng">
-            {groups.map((g, gi) => {
-              const Icon = ICONS[g.icon ?? g.items[0]?.icon ?? "home"];
-              const here = gi === (current?.gi ?? -1);
-              return (
-                <button
-                  key={groupKey(gi)}
-                  type="button"
-                  className="dock-button"
-                  aria-current={here ? "true" : undefined}
-                  aria-expanded={flyout === gi}
-                  aria-controls="menu-con"
-                  aria-label={`Nhóm ${groupName(g)}`}
-                  title={groupName(g)}
-                  onClick={() => { setFocusGroup(gi); setFlyout((f) => (f === gi ? null : gi)); }}
-                >
-                  <Icon className="size-5" aria-hidden />
-                </button>
-              );
-            })}
-          </div>
-          <ThemeToggle />
-        </div>
-        {flyout !== null ? (
-          <div id="menu-con" className="sub-menu-well fx-pop absolute left-[calc(100%+0.75rem)] top-0 flex max-h-full w-60 flex-col shadow-[var(--overlay-shadow)]">
-            {groups[flyout] && !groups[flyout]!.label ? <p className="px-5 pt-4 text-[11px] font-semibold uppercase tracking-wider text-primary">Chung</p> : null}
-            {navList(true, flyout)}
-          </div>
-        ) : null}
-      </aside>
+      {/* Khung ứng dụng theo mẫu: dock có khe trượt theo nhóm + tấm kính có khe tiêu đề / tìm kiếm */}
+      <div className="hana-shell">
+        <ShellDock
+          groups={groups}
+          active={activeGroup}
+          here={current?.gi ?? -1}
+          onPick={(gi) => {
+            setFocusGroup(gi);
+            const first = groups[gi]?.items[0];
+            if (first && current?.gi !== gi) router.push(first.href);
+          }}
+        />
+        <ShellPanel active={activeGroup} groupCount={groups.length} pathname={pathname} searchable={searchable}>
+          <h1 className="hana-title" aria-hidden>
+            <TitleIcon className="size-[18px] shrink-0 text-primary" />
+            <span className="truncate">{current?.item.label ?? orgName}</span>
+          </h1>
 
-      {/* Glass panel: thanh trên + nội dung */}
-      <div className="glass-panel min-h-[calc(100dvh-3.5rem)] min-w-0 flex-1 max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none lg:min-h-[calc(100dvh-2.5rem)]">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-3 px-4 pt-4 sm:px-6 lg:px-8 lg:pt-6">
-          {/* Tên trang đang mở */}
-          <div className="min-w-0 flex-1" aria-hidden>
-            <p className="truncate text-lg font-bold leading-tight tracking-tight sm:text-xl">{current?.item.label ?? orgName}</p>
-            <p className="truncate text-xs text-muted-foreground">{current && groups[current.gi]!.label ? groups[current.gi]!.label : orgName}</p>
-          </div>
-
-          {searchable ? (
-            <form action="/tim-kiem" method="get" role="search" className="relative order-last w-full sm:order-none sm:w-56 xl:w-72">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <input
-                id="tim-kiem-nhanh"
-                name="q"
-                type="search"
-                placeholder="Tìm kiếm nhanh…"
-                aria-label="Tìm kiếm nhanh"
-                className="h-11 w-full rounded-full border border-transparent pl-10 pr-14 text-sm [background:var(--recessed-background)] shadow-[var(--inset-shadow)] placeholder:text-muted-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-              />
-              <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground shadow-[var(--button-shadow)] sm:block" aria-hidden>Ctrl K</kbd>
-            </form>
-          ) : null}
-          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
-
-            {createLinks.length ? (
-              <TopMenu label="Tạo mới" icon={<Plus className="size-5" />} buttonClass={cn("hidden size-11 place-items-center rounded-full sm:grid", roundBtn)}>
-                <p className="px-3 pb-1 pt-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Tạo mới</p>
-                {createLinks.map((it) => {
-                  const Icon = ICONS[it.icon];
-                  return (
-                    <Link key={it.href} href={`${it.href}?tao=1`} role="menuitem" className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm hover:bg-hover">
-                      <Icon className="size-4 text-muted-foreground" aria-hidden />
-                      {it.label}
-                    </Link>
-                  );
-                })}
-              </TopMenu>
-            ) : null}
-
-            <TopMenu label="Mở nhanh" icon={<LayoutGrid className="size-5" />} buttonClass={cn("hidden size-11 place-items-center rounded-full sm:grid", roundBtn)} wide>
-              <div className="grid grid-cols-3 gap-1.5">
-                {groups.flatMap((g) => g.items).slice(0, 12).map((it) => {
-                  const Icon = ICONS[it.icon];
-                  return (
-                    <Link key={it.href} href={it.href} role="menuitem" className="flex flex-col items-center gap-1.5 rounded-2xl px-1 py-2.5 text-center text-[11px] leading-tight hover:bg-hover">
-                      <span className="grid size-10 place-items-center rounded-full [background:var(--raised-background)] shadow-[var(--button-shadow)]">
-                        <Icon className="size-[18px]" aria-hidden />
-                      </span>
-                      <span className="line-clamp-2">{it.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </TopMenu>
-
-            {notify ? (
-              <Link
-                href={notify.href}
-                aria-label={notify.badge ? `Thông báo — ${notify.badge} chưa đọc` : "Thông báo"}
-                title="Thông báo"
-                className={cn("relative grid size-11 place-items-center rounded-full", roundBtn)}
-              >
-                <Bell className="size-5" aria-hidden />
-                {notify.badge ? (
-                  <span className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full px-1 text-[10px] [background:var(--action-face)] font-bold leading-5 text-primary-foreground shadow-[0_0_0_2px_var(--canvas)]" aria-hidden>
-                    {notify.badge > 99 ? "99+" : notify.badge}
-                  </span>
-                ) : null}
-              </Link>
-            ) : null}
-
-            <TopMenu
-              label="Tài khoản của tôi"
-              testId="sidebar-profile"
-              icon={
-                <span className="relative">
-                  <Avatar name={userName} src={avatarSrc(userId, avatarVersion)} className="size-11 text-sm" />
-                  <span className="absolute bottom-0 right-0 size-3 rounded-full bg-[var(--chart-green)] shadow-[0_0_0_2px_var(--canvas)]" aria-hidden />
-                </span>
-              }
-              buttonClass="grid size-12 place-items-center rounded-full p-0.5 [background:var(--raised-background)] shadow-[var(--button-shadow)] hover:shadow-[var(--button-hover-shadow)]"
-            >
-              <div className="flex items-center gap-3 px-3 pb-2 pt-1">
-                <Avatar name={userName} src={avatarSrc(userId, avatarVersion)} className="size-10 text-sm" />
-                <span className="min-w-0 leading-tight">
-                  <span className="block truncate text-sm font-semibold">{userName}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{roleLabel}</span>
-                </span>
-              </div>
-              <div className="my-1 h-px bg-line" aria-hidden />
-              <Link href="/cai-dat/ho-so" role="menuitem" className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm hover:bg-hover">
-                <UserRound className="size-4 text-muted-foreground" aria-hidden /> Hồ sơ của tôi
-              </Link>
-              <Link href="/cai-dat" role="menuitem" className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm hover:bg-hover">
-                <Settings className="size-4 text-muted-foreground" aria-hidden /> Cài đặt
-              </Link>
-              <form action={logoutAction}>
-                <button type="submit" role="menuitem" aria-label="Đăng xuất" className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-danger-ink hover:bg-hover">
-                  <LogOut className="size-4" aria-hidden /> Đăng xuất
-                </button>
+          <div className="hana-topbar">
+            {searchable ? (
+              <form action="/tim-kiem" method="get" role="search" className="hana-search">
+                <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <input
+                  id="tim-kiem-nhanh"
+                  name="q"
+                  type="search"
+                  placeholder="Tìm kiếm"
+                  aria-label="Tìm kiếm nhanh"
+                  className="h-11 w-full rounded-full border border-transparent pl-10 pr-14 text-sm [background:var(--recessed-background)] shadow-[var(--well-shadow)] placeholder:text-muted-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                />
+                <kbd className="pointer-events-none absolute right-3.5 top-1/2 hidden -translate-y-1/2 rounded-md px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground shadow-[var(--button-shadow)] sm:block" aria-hidden>Ctrl K</kbd>
               </form>
-            </TopMenu>
+            ) : null}
+
+            <div className="hana-account flex shrink-0 items-center gap-2.5">
+              {notify ? (
+                <Link
+                  href={notify.href}
+                  aria-label={notify.badge ? `Thông báo — ${notify.badge} chưa đọc` : "Thông báo"}
+                  title="Thông báo"
+                  className={cn("relative grid size-11 place-items-center rounded-full", roundBtn)}
+                >
+                  <Bell className="size-5" aria-hidden />
+                  {notify.badge ? (
+                    <span className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full px-1 text-[10px] [background:var(--action-face)] font-bold leading-5 text-primary-foreground shadow-[0_0_0_2px_var(--canvas)]" aria-hidden>
+                      {notify.badge > 99 ? "99+" : notify.badge}
+                    </span>
+                  ) : null}
+                </Link>
+              ) : null}
+
+              <TopMenu
+                label="Tài khoản của tôi"
+                testId="sidebar-profile"
+                icon={
+                  <>
+                    <span className="relative">
+                      <Avatar name={userName} src={avatarSrc(userId, avatarVersion)} className="size-10 text-sm" />
+                      <span className="absolute bottom-0 right-0 size-2.5 rounded-full bg-[var(--chart-green)] shadow-[0_0_0_2px_var(--surface)]" aria-hidden />
+                    </span>
+                    <span className="hidden min-w-0 max-w-36 text-left leading-tight sm:block">
+                      <span className="block text-xs text-muted-foreground">Xin chào</span>
+                      <span className="block truncate text-[15px] font-semibold tracking-tight">{userName}</span>
+                    </span>
+                    <ChevronDown className="hidden size-3.5 text-muted-foreground sm:block" aria-hidden />
+                  </>
+                }
+                buttonClass="flex items-center gap-2.5 rounded-full p-1 pr-1 sm:pr-3 [background:var(--raised-background)] shadow-[var(--button-shadow)] hover:shadow-[var(--button-hover-shadow)]"
+              >
+                <div className="flex items-center gap-3 px-3 pb-2 pt-1">
+                  <Avatar name={userName} src={avatarSrc(userId, avatarVersion)} className="size-10 text-sm" />
+                  <span className="min-w-0 leading-tight">
+                    <span className="block truncate text-sm font-semibold">{userName}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{roleLabel}</span>
+                  </span>
+                </div>
+                <div className="my-1 h-px bg-line" aria-hidden />
+                <Link href="/cai-dat/ho-so" role="menuitem" className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm hover:bg-hover">
+                  <UserRound className="size-4 text-muted-foreground" aria-hidden /> Hồ sơ của tôi
+                </Link>
+                <Link href="/cai-dat" role="menuitem" className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm hover:bg-hover">
+                  <Settings className="size-4 text-muted-foreground" aria-hidden /> Cài đặt
+                </Link>
+                <form action={logoutAction}>
+                  <button type="submit" role="menuitem" aria-label="Đăng xuất" className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-danger-ink hover:bg-hover">
+                    <LogOut className="size-4" aria-hidden /> Đăng xuất
+                  </button>
+                </form>
+              </TopMenu>
+            </div>
           </div>
-        </div>
-        {children}
+
+          {/* Menu con lõm: các mục của nhóm đang chọn */}
+          <div className="hana-submenu sub-menu-well">{navList(true, activeGroup)}</div>
+
+          <div className="hana-content" data-shell-content>{children}</div>
+        </ShellPanel>
       </div>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Hình học khung (chuyển từ js/script.js của mẫu Daymark Supply)        */
+/* ------------------------------------------------------------------ */
+
+const STEP = 52; // độ sâu bậc tiêu đề
+const INSET = 1.5;
+const SEARCH_FLOOR = 62;
+const DOCK_W = 134;
+const NAV_TOP = 113;
+const NAV_GAP = 112;
+const navCenter = (i: number) => NAV_TOP + i * NAV_GAP + 23;
+const dockHeight = (n: number) => Math.max(4, n) * NAV_GAP + 172;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const ease = (t: number) => 1 - (1 - t) ** 3;
+const reducedMotion = () =>
+  typeof window !== "undefined" && (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduced");
+
+/** Đường viền dock có khe tròn ôm vòng chỉ báo tại `center` (toạ độ dock gốc 134 × H). */
+function dockContour(center: number, h: number) {
+  const edge = 94, notch = 52, circleX = 88, fillet = 32, filletX = edge - fillet;
+  const distance = notch + fillet;
+  const shoulder = Math.sqrt(distance ** 2 - (filletX - circleX) ** 2);
+  const tx = circleX + ((filletX - circleX) * notch) / distance;
+  const ty = (shoulder * notch) / distance;
+  const cap = h - 50.5;
+  return `M48.5 5 A45.5 45.5 0 0 1 94 50.5 V${center - shoulder} A${fillet} ${fillet} 0 0 1 ${tx} ${center - ty}
+    A${notch} ${notch} 0 0 0 ${tx} ${center + ty} A${fillet} ${fillet} 0 0 1 ${edge} ${center + shoulder}
+    V${cap} A45.5 45.5 0 0 1 3 ${cap} V50.5 A45.5 45.5 0 0 1 48.5 5 Z`;
+}
+
+function useAnimatedCenter(target: number) {
+  const [pos, setPos] = useState(target);
+  const posRef = useRef(target);
+  useEffect(() => {
+    const from = posRef.current;
+    if (Math.abs(from - target) < 0.01 || reducedMotion()) { posRef.current = target; setPos(target); return; }
+    const dur = Math.min(360, 240 + Math.abs(target - from) * 0.25);
+    let start = 0, raf = 0;
+    const step = (now: number) => {
+      if (!start) start = now;
+      const t = clamp((now - start) / dur, 0, 1);
+      posRef.current = from + (target - from) * ease(t);
+      setPos(posRef.current);
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return pos;
+}
+
+// Vị trí khe dock dùng chung cho tấm kính (để mép trái phình theo)
+const dockBus = { center: navCenter(0), listeners: new Set<() => void>() };
+
+function ShellDock({ groups, active, here, onPick }: { groups: NavGroup[]; active: number; here: number; onPick: (gi: number) => void }) {
+  const h = dockHeight(groups.length);
+  const center = useAnimatedCenter(navCenter(active));
+  useEffect(() => { dockBus.center = center; dockBus.listeners.forEach((f) => f()); }, [center]);
+  return (
+    <div className="hana-dock-position" style={{ height: h }}>
+      <nav className="hana-dock" aria-label="Nhóm chức năng" style={{ height: h }} data-hana-dock>
+        <svg className="hana-dock-outline" viewBox={`0 0 ${DOCK_W} ${h}`} style={{ height: h }} fill="none" aria-hidden>
+          <defs>
+            <linearGradient id="hana-dock-edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" /><stop offset="1" /></linearGradient>
+            <linearGradient id="hana-dock-face" x1="0" y1="0" x2="1" y2="1"><stop offset="0" /><stop offset="1" /></linearGradient>
+          </defs>
+          <path d={dockContour(center, h)} fill="url(#hana-dock-face)" stroke="url(#hana-dock-edge)" strokeWidth="2.8" />
+        </svg>
+        <span className="hana-indicator" aria-hidden style={{ transform: `translate3d(0, ${center - 36}px, 0)` }} />
+        {groups.map((g, gi) => {
+          const Icon = ICONS[g.icon ?? g.items[0]?.icon ?? "home"];
+          return (
+            <button
+              key={groupKey(gi)}
+              type="button"
+              className="hana-nav-button"
+              style={{ top: NAV_TOP + gi * NAV_GAP }}
+              aria-current={gi === here ? "true" : undefined}
+              aria-pressed={gi === active}
+              aria-label={`Nhóm ${groupName(g)}`}
+              title={groupName(g)}
+              onClick={() => onPick(gi)}
+            >
+              <Icon className="size-7" aria-hidden />
+            </button>
+          );
+        })}
+        <ThemeToggle className="hana-dock-theme" />
+      </nav>
     </div>
   );
 }
 
-// Trang hỗ trợ mở biểu mẫu tạo mới qua ?tao=1 (trang tự kiểm tra quyền)
-const CREATE_HREFS = ["/video", "/du-an", "/tai-khoan", "/lien-he", "/co-hoi", "/san-pham", "/bang-gia"];
+function ShellPanel({ active, groupCount, pathname, searchable, children }: { active: number; groupCount: number; pathname: string; searchable: boolean; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const pathRef = useRef<SVGPathElement>(null);
+  const fillRef = useRef<SVGPathElement>(null);
+  const gradRef = useRef<SVGLinearGradientElement>(null);
+
+  // Về đầu trang khi chuyển trang (nội dung cuộn bên trong khung)
+  useEffect(() => { ref.current?.querySelector<HTMLElement>("[data-shell-content]")?.scrollTo({ top: 0 }); }, [pathname]);
+
+  useLayoutEffect(() => {
+    const panel = ref.current;
+    if (!panel) return;
+    let geo: { w: number; h: number; r: number; end: number; sh: number; dockTop: number; scale: number; depth: number; search: { l: number; r: number; s: number } | null } | null = null;
+
+    const draw = () => {
+      if (!geo) return;
+      const { w, h, r, end, sh, search } = geo;
+      const x2 = end + INSET * 0.4, right = w - INSET, bottom = h - INSET, floor = STEP + INSET;
+      const rr = Math.max(8, r - INSET);
+      // Mép trái phình về phía khe dock
+      const span = Math.min(64, Math.max(30, 36 * geo.scale * 2.25), Math.max(12, (h - rr * 2 - STEP) / 2 - 6));
+      const top = rr + floor, end2 = bottom - rr;
+      const cy = clamp(geo.dockTop + dockBus.center * geo.scale, top + span + 4, end2 - span - 4);
+      const tip = INSET - geo.depth;
+      const bend = geo.depth > 0.2
+        ? `V${cy - span} C${INSET} ${cy - span * 0.58} ${tip} ${cy - span * 0.5} ${tip} ${cy} C${tip} ${cy + span * 0.5} ${INSET} ${cy + span * 0.58} ${INSET} ${cy + span}`
+        : "";
+      const cut = search
+        ? `H${search.r + 2 * search.s} C${search.r + search.s} ${INSET} ${search.r + search.s} ${SEARCH_FLOOR + INSET} ${search.r} ${SEARCH_FLOOR + INSET}
+           H${search.l} C${search.l - search.s} ${SEARCH_FLOOR + INSET} ${search.l - search.s} ${INSET} ${search.l - 2 * search.s} ${INSET}`
+        : "";
+      const d = `M${INSET} ${top} ${bend} V${end2} Q${INSET} ${bottom} ${INSET + rr} ${bottom} H${right - rr} Q${right} ${bottom} ${right} ${bottom - rr}
+        V${INSET + rr} Q${right} ${INSET} ${right - rr} ${INSET} ${cut} H${x2}
+        C${x2 - sh} ${INSET} ${x2 - sh} ${floor} ${x2 - 2 * sh} ${floor} H${INSET + rr} Q${INSET} ${floor} ${INSET} ${top} Z`;
+      pathRef.current?.setAttribute("d", d);
+      fillRef.current?.setAttribute("d", d);
+    };
+
+    const measure = () => {
+      if (!window.matchMedia("(min-width: 1024px)").matches) { geo = null; pathRef.current?.removeAttribute("d"); fillRef.current?.removeAttribute("d"); return; }
+      const pr = panel.getBoundingClientRect();
+      const sub = panel.querySelector<HTMLElement>(".hana-submenu");
+      const acc = panel.querySelector<HTMLElement>(".hana-account");
+      const dock = document.querySelector<HTMLElement>("[data-hana-dock]");
+      const search = panel.querySelector<HTMLElement>(".hana-search");
+      if (!sub) return;
+      const w = panel.clientWidth, h = panel.clientHeight;
+      const r = parseFloat(getComputedStyle(panel).borderTopLeftRadius) || 32;
+      const sr = sub.getBoundingClientRect();
+      const sh = Math.min(28, Math.max(12, sub.clientWidth * 0.14));
+      const end = Math.min(sr.right - pr.left + sh, w - r - 12);
+      const accLeft = acc ? acc.getBoundingClientRect().left - pr.left : w - 200;
+      const dr = dock?.getBoundingClientRect();
+      const scale = dock && dock.offsetWidth ? (dr!.width / dock.offsetWidth) : 0.66;
+      panel.style.setProperty("--content-left", `${sr.right - pr.left + 28}px`);
+      panel.style.setProperty("--title-left", `${sr.left - pr.left + 25}px`);
+      panel.style.setProperty("--title-width", `${Math.max(44, end - sh * 2 - 8 - (sr.left - pr.left + 25))}px`);
+      let cut: { l: number; r: number; s: number } | null = null;
+      if (search) {
+        const room = Math.max(100, accLeft - end - 24);
+        const centerX = end + room / 2;
+        const width = Math.min(Math.min(380, Math.max(100, room - 44)), 300);
+        panel.style.setProperty("--search-center", `${centerX}px`);
+        panel.style.setProperty("--search-width", `${width}px`);
+        if (room > 300) {
+          const l = centerX - width / 2 - 10, rt = centerX + width / 2 + 10;
+          const s = clamp(Math.min(l - end, accLeft - 12 - rt) / 2, 0, 24);
+          cut = { l, r: rt, s };
+        }
+      }
+      geo = {
+        w, h, r, end, sh, scale, search: cut,
+        dockTop: dr ? dr.top - pr.top : 0,
+        depth: dr ? clamp(pr.left - (dr.left + 124 * scale) - 3, 0, 18) : 0,
+      };
+      gradRef.current?.setAttribute("gradientTransform", `scale(${w} ${h})`);
+      draw();
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(panel);
+    window.addEventListener("resize", measure);
+    dockBus.listeners.add(draw);
+    return () => { ro.disconnect(); window.removeEventListener("resize", measure); dockBus.listeners.delete(draw); };
+  }, [active, groupCount, searchable]);
+
+  return (
+    <div ref={ref} className="hana-panel">
+      <svg className="hana-panel-outline" aria-hidden fill="none">
+        <defs>
+          <linearGradient ref={gradRef} id="hana-panel-edge" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" /><stop offset=".52" /><stop offset="1" />
+          </linearGradient>
+        </defs>
+        <path ref={fillRef} className="hana-panel-fill" />
+        <path ref={pathRef} stroke="url(#hana-panel-edge)" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+      {children}
+    </div>
+  );
+}
 
 function TopMenu({ label, icon, buttonClass, testId, wide, children }: { label: string; icon: React.ReactNode; buttonClass: string; testId?: string; wide?: boolean; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
