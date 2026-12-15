@@ -17,7 +17,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     supabase.from("notifications").select("id").order("id", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
-  const crm = can(ctx, "crm.view");
+  // Tạm ẩn khỏi menu: Bán hàng (CRM), Sản phẩm, Tài chính. Đổi thành false để hiện lại.
+  const TAM_AN_KINH_DOANH = true;
+  const crm = can(ctx, "crm.view") && !TAM_AN_KINH_DOANH;
   const staff = !hasRole(ctx, "collaborator");
   const groups: NavGroup[] = [];
   if (!staff) {
@@ -45,7 +47,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         { href: "/nguon-lead", label: "Nguồn lead", icon: "source" }, { href: "/nganh-nghe", label: "Ngành nghề", icon: "industry" },
       ] });
     }
-    groups.push({ label: "Tài chính", icon: "finance", items: [{ href: "/thu-chi", label: "Thu chi & công nợ", icon: "finance" }] });
+    if (!TAM_AN_KINH_DOANH) groups.push({ label: "Tài chính", icon: "finance", items: [{ href: "/thu-chi", label: "Thu chi & công nợ", icon: "finance" }] });
     const hr: NavItem[] = [{ href: "/cham-cong", label: "Chấm công", icon: "attendance" }, { href: "/luong", label: "Bảng lương", icon: "payroll" }];
     hr.unshift({ href: "/nhan-su", label: "Nhân viên", icon: "people" });
     hr.push({ href: "/phong-ban", label: "Phòng ban", icon: "department" }, { href: "/chuc-vu", label: "Chức vụ", icon: "position" });

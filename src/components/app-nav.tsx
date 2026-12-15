@@ -126,12 +126,19 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
   const [focusGroup, setFocusGroup] = useState<number>(current?.gi ?? 0);
   useEffect(() => { if (current) setFocusGroup(current.gi); }, [current]);
 
-  const jumpTo = (gi: number) => {
-    setFocusGroup(gi);
-    const el = document.getElementById(groupKey(gi));
-    const list = listRef.current;
-    if (el && list) list.scrollTo({ top: el.offsetTop - list.offsetTop - 12, behavior: document.documentElement.dataset.motion === "reduced" ? "auto" : "smooth" });
-  };
+  // Menu con thu gọn: chỉ hiện khi bấm một nhóm trên dock, đóng khi chuyển trang / bấm ra ngoài / Esc
+  const [flyout, setFlyout] = useState<number | null>(null);
+  const asideRef = useRef<HTMLElement>(null);
+  useEffect(() => setFlyout(null), [pathname]);
+  useEffect(() => {
+    if (flyout === null) return;
+    const onDown = (e: PointerEvent) => { if (!asideRef.current?.contains(e.target as Node)) setFlyout(null); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setFlyout(null); };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [flyout]);
+
 
   const brand = (compact: boolean) => (
     <Link href="/" className="flex min-w-0 items-center gap-2.5 rounded-xl px-1 py-1 text-foreground" aria-label={compact ? "HANA Studio – trang chủ" : undefined}>
@@ -146,13 +153,13 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
     </Link>
   );
 
-  const navList = (withRef: boolean) => (
+  const navList = (withRef: boolean, only?: number) => (
     <nav
       ref={withRef ? listRef : undefined}
       aria-label="Điều hướng chính"
       className="scrollbar-thin relative flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-2.5 py-4"
     >
-      {groups.map((g, gi) => (
+      {groups.map((g, gi) => only !== undefined && gi !== only ? null : (
         <div key={groupKey(gi)} id={withRef ? groupKey(gi) : undefined} className="flex flex-col gap-1">
           {g.label ? (
             <p className={cn("px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider", gi === focusGroup ? "text-primary" : "text-muted-foreground")}>{g.label}</p>
@@ -238,23 +245,25 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
       </div>
 
       {/* Màn hình rộng: dock + menu con */}
-      <aside className="sticky top-5 hidden h-[calc(100dvh-2.5rem)] shrink-0 gap-4 lg:flex">
+      <aside ref={asideRef} className="sticky top-5 z-40 hidden h-[calc(100dvh-2.5rem)] shrink-0 lg:flex">
         <div className="dock-rail flex w-[4.25rem] flex-col items-center gap-2 py-3">
           {brand(true)}
           <div className="my-1 h-px w-8 bg-line" aria-hidden />
           <div className="scrollbar-thin flex min-h-0 flex-1 flex-col items-center gap-2.5 overflow-y-auto px-1 py-1" role="group" aria-label="Nhóm chức năng">
             {groups.map((g, gi) => {
               const Icon = ICONS[g.icon ?? g.items[0]?.icon ?? "home"];
-              const here = gi === focusGroup;
+              const here = gi === (current?.gi ?? -1);
               return (
                 <button
                   key={groupKey(gi)}
                   type="button"
                   className="dock-button"
                   aria-current={here ? "true" : undefined}
+                  aria-expanded={flyout === gi}
+                  aria-controls="menu-con"
                   aria-label={`Nhóm ${groupName(g)}`}
                   title={groupName(g)}
-                  onClick={() => jumpTo(gi)}
+                  onClick={() => { setFocusGroup(gi); setFlyout((f) => (f === gi ? null : gi)); }}
                 >
                   <Icon className="size-5" aria-hidden />
                 </button>
@@ -263,7 +272,12 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
           </div>
           <ThemeToggle />
         </div>
-        <div className="sub-menu-well flex w-60 flex-col">{navList(true)}</div>
+        {flyout !== null ? (
+          <div id="menu-con" className="sub-menu-well fx-pop absolute left-[calc(100%+0.75rem)] top-0 flex max-h-full w-60 flex-col shadow-[var(--overlay-shadow)]">
+            {groups[flyout] && !groups[flyout]!.label ? <p className="px-5 pt-4 text-[11px] font-semibold uppercase tracking-wider text-primary">Chung</p> : null}
+            {navList(true, flyout)}
+          </div>
+        ) : null}
       </aside>
 
       {/* Glass panel: thanh trên + nội dung */}
