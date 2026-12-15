@@ -20,6 +20,7 @@ import { FilterPanel, KpiStrip, PipelineChart, QuickViewChips } from "@/componen
 import { ColumnPicker, KpiPicker, SearchBox, ViewsMenu } from "@/components/opportunities/toolbar";
 import { AnalyticsView, CalendarView, ForecastView, TimelineView } from "@/components/opportunities/views";
 import { cn } from "@/lib/utils";
+import { CreateDialog } from "@/components/create-dialog";
 
 export const metadata: Metadata = { title: "Cơ hội" };
 type SP = Record<string, string | undefined>;
@@ -82,10 +83,12 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
         </>} />
 
       {sp.tao === "1" && canWrite ? (
-        <section className="rounded-xl border bg-card p-4 shadow-[var(--shadow-card)]" data-testid="create-panel" aria-label="Tạo cơ hội mới">
+        <CreateDialog label="Tạo cơ hội mới" autoOpen bare wide>
+          <section data-testid="create-panel" aria-label="Tạo cơ hội mới">
           <div className="mb-3 flex items-center justify-between"><h2 className="text-base font-semibold">Thêm cơ hội</h2><Link href={closeHref} className="text-sm text-muted-foreground hover:text-foreground">Đóng</Link></div>
           <OppForm mode="create" accounts={L.accounts ?? []} contacts={[]} people={people} sources={L.lead_sources ?? []} priceBooks={L.price_books ?? []} pipelines={[]} canAssign={caps.assign} defaultAccount={sp.kh && UUID_RE.test(sp.kh) ? sp.kh : undefined} />
         </section>
+        </CreateDialog>
       ) : null}
 
       {!q.archived ? <KpiStrip shown={prefs.kpis} data={kpis} q={q} /> : null}

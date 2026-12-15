@@ -6,12 +6,12 @@ import { getBooks } from "@/lib/pricing";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Disclosure } from "@/components/disclosure";
 import { RpcForm } from "@/components/rpc-form";
 import { EmptyState } from "@/components/ui/alert";
 import { NoAccess } from "@/components/data-table";
 import { Pager, SELECT, SortTh, TABLE, THEAD } from "@/components/hr/ui";
 import { qs } from "@/lib/finance-ui";
+import { CreateDialog } from "@/components/create-dialog";
 
 export const metadata: Metadata = { title: "Bảng giá" };
 type SP = Record<string, string | undefined>;
@@ -29,10 +29,10 @@ export default async function PriceBooksPage({ searchParams }: { searchParams: P
       <PageHeader title="Bảng giá" eyebrow={`${list.total} bảng giá`} description="Mỗi bảng giá là một tập sản phẩm với đơn giá, % phí và % thuế riêng. Bảng giá cần duyệt chỉ đổi qua đề nghị thay đổi."
         actions={<><Link href="/bang-gia/de-nghi"><Button variant="outline">Đề nghị thay đổi giá</Button></Link>{canWrite ? <Link href={p({ tao: "1" })}><Button><Plus className="size-4" aria-hidden />Thêm bảng giá</Button></Link> : null}</>} />
       {canWrite && sp.tao === "1" ? (
-        <Disclosure summary="Thêm bảng giá" defaultOpen icon={<Plus className="size-4" aria-hidden />}>
+        <CreateDialog label="Thêm bảng giá" autoOpen wide icon={<Plus className="size-4" aria-hidden />}>
           <RpcForm rpc="save_price_book" fixed={{ p_id: null, p_active: true }} submitLabel="Tạo bảng giá" redirectTo="/bang-gia/{}" revalidate={["/bang-gia"]} columns={2}
             fields={[{ name: "p_name", label: "Tên bảng giá *", required: true, wide: true }, { name: "p_description", label: "Mô tả", type: "textarea" }]} />
-        </Disclosure>
+        </CreateDialog>
       ) : null}
       <nav className="flex flex-wrap gap-2 text-sm" aria-label="Lọc bảng giá">
         {([["", "Tất cả"], ["active", "Đang áp dụng"], ["inactive", "Ngừng"], ["approval", "Cần phê duyệt"]] as const).map(([k, l]) => (

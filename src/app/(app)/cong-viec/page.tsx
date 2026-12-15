@@ -8,7 +8,6 @@ import { opts, badge, TASK_PRIORITY, TASK_STATUS, TASK_TYPE } from "@/lib/status
 import { formatDate } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
-import { Disclosure } from "@/components/disclosure";
 import { RpcForm } from "@/components/rpc-form";
 import { RpcButton } from "@/components/rpc-button";
 import { DataTable } from "@/components/data-table";
@@ -17,6 +16,7 @@ import { WorkBoard } from "@/components/work-board";
 import { WorkCalendar } from "@/components/work-calendar";
 import { WorkCardBody } from "@/components/work-card";
 import { WorkDrawer } from "@/components/work-drawer";
+import { CreateDialog } from "@/components/create-dialog";
 
 export const metadata: Metadata = { title: "Công việc" };
 
@@ -72,7 +72,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-5">
       <PageHeader title="Công việc" description="Một bảng cho cả đội: mỗi video đang ở bước nào, tiến độ bao nhiêu, ai xử lý tiếp và việc nào sắp trễ hạn." />
 
-      <Disclosure summary="Thêm công việc" icon={<Plus className="size-4" aria-hidden />}>
+      <CreateDialog label="Thêm công việc" icon={<Plus className="size-4" aria-hidden />} wide>
         <RpcForm rpc="save_task" fixed={{ p_id: null, p_related_type: "project" }} submitLabel="Thêm công việc" revalidate={rev} resetOnSuccess columns={3}
           fields={[
             { name: "p_title", label: "Tiêu đề", required: true, wide: true },
@@ -85,7 +85,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             { name: "p_content", label: "Nội dung", type: "textarea" },
             { name: "p_assignees", label: "Giao cho", type: "checks", options: data.people.filter((p) => p.is_active).map((p) => [p.id, p.full_name] as [string, string]), defaultValue: [ctx.user_id] },
           ]} />
-      </Disclosure>
+      </CreateDialog>
 
       <nav className="flex gap-1 overflow-x-auto border-b" aria-label="Chế độ xem công việc">
         {TABS.map(([k, l]) => (

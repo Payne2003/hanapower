@@ -12,6 +12,7 @@ import { VideoCreateForm } from "@/components/video-create-form";
 import { VideoBoard, type PersonInfo } from "@/components/video-board";
 import { VideoToolbar } from "@/components/video-toolbar";
 import type { VideoStage } from "@/lib/types";
+import { CreateDialog } from "@/components/create-dialog";
 
 export const metadata: Metadata = { title: "Video" };
 
@@ -68,11 +69,13 @@ export default async function VideosPage({ searchParams }: { searchParams: Promi
       />
 
       {can(ctx, "videos.create") && sp.tao === "1" ? (
-        <section aria-label="Tạo video mới" className="rounded-xl border bg-card p-4 shadow-[var(--shadow-card)]" data-testid="create-panel">
+        <CreateDialog label="Tạo video mới" autoOpen bare wide>
+          <section data-testid="create-panel" aria-label="Tạo video mới">
           <div className="mb-3 flex items-center justify-between"><h2 className="text-base font-semibold">Tạo video mới</h2>
             <Link href={keep({ tao: undefined })} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-muted-foreground hover:bg-muted"><X className="size-4" aria-hidden />Đóng</Link></div>
           <VideoCreateForm isManager={isManager} selfId={ctx.user_id} contents={opt("content")} editors={opt("editor")} channels={channels.filter((c) => c.is_active).map((c) => ({ id: c.id, name: c.name }))} />
         </section>
+        </CreateDialog>
       ) : null}
 
       <VideoToolbar

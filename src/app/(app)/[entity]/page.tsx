@@ -7,12 +7,12 @@ import { requireContext, can } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { entityBySlug, loadLookups, type Row } from "@/lib/entities";
 import { PageHeader } from "@/components/ui/page-header";
-import { Disclosure } from "@/components/disclosure";
 import { EntityForm } from "@/components/entity-form";
 import { DataTable, ListToolbar, NoAccess } from "@/components/data-table";
 import { EmptyState } from "@/components/ui/alert";
 import { KanbanBoard, type KanbanColumn } from "@/components/kanban-board";
 import { compactVnd } from "@/components/charts";
+import { CreateDialog } from "@/components/create-dialog";
 
 type Props = { params: Promise<{ entity: string }>; searchParams: Promise<{ q?: string; f?: string; view?: string }> };
 
@@ -55,9 +55,9 @@ export default async function EntityListPage({ params, searchParams }: Props) {
           {canWrite && KIND_BY_SLUG[e.slug] ? <Link href={`/nhap-khach-hang/${e.slug}`} className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-muted"><FileSpreadsheet className="size-4" aria-hidden />Nhập từ Excel</Link> : null}
         </>} />
       {e.creatable && canWrite ? (
-        <Disclosure summary={`Thêm ${e.singular}`} icon={<Plus className="size-4" aria-hidden />}>
+        <CreateDialog label={`Thêm ${e.singular}`} icon={<Plus className="size-4" aria-hidden />} wide>
           <EntityForm entity={e.key} fields={e.fields(L)} />
-        </Disclosure>
+        </CreateDialog>
       ) : null}
       <ListToolbar action={`/${e.slug}`} q={sp.q} filter={e.filter} filterValue={sp.f} hidden={board ? { view: "kanban" } : undefined} />
       {board ? (

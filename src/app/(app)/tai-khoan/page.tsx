@@ -19,6 +19,7 @@ import { PanelShell } from "@/components/accounts/panel-shell";
 import { AccountCards, FilterPanel, KpiStrip, QuickViewChips } from "@/components/accounts/list-parts";
 import { ColumnPicker, KpiPicker, SearchBox, ViewsMenu } from "@/components/accounts/toolbar";
 import { cn } from "@/lib/utils";
+import { CreateDialog } from "@/components/create-dialog";
 
 export const metadata: Metadata = { title: "Tài khoản khách hàng" };
 type SP = Record<string, string | undefined>;
@@ -85,10 +86,12 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
         </>} />
 
       {sp.tao === "1" && canWrite ? (
-        <section className="rounded-xl border bg-card p-4 shadow-[var(--shadow-card)]" data-testid="create-panel" aria-label="Tạo tài khoản mới">
+        <CreateDialog label="Tạo tài khoản mới" autoOpen bare wide>
+          <section data-testid="create-panel" aria-label="Tạo tài khoản mới">
           <div className="mb-3 flex items-center justify-between"><h2 className="text-base font-semibold">Thêm tài khoản</h2><Link href={closeHref} className="text-sm text-muted-foreground hover:text-foreground">Đóng</Link></div>
           <AccountForm mode="create" industries={industries} people={L.people ?? []} sources={sources} canAssign={caps.assign} money={moneyOk} />
         </section>
+        </CreateDialog>
       ) : null}
 
       {!q.archived ? <KpiStrip shown={prefs.kpis} data={kpis} q={q} /> : null}

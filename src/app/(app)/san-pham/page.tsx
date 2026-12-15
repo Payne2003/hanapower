@@ -8,12 +8,12 @@ import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Disclosure } from "@/components/disclosure";
 import { RpcForm } from "@/components/rpc-form";
 import { EmptyState } from "@/components/ui/alert";
 import { NoAccess } from "@/components/data-table";
 import { Chip, Pager, SELECT, SortTh, TABLE, THEAD } from "@/components/hr/ui";
 import { ISSUE_LABEL, ProductThumb } from "@/components/pricing/ui";
+import { CreateDialog } from "@/components/create-dialog";
 
 export const metadata: Metadata = { title: "Sản phẩm / dịch vụ" };
 
@@ -35,7 +35,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       <PageHeader title="Sản phẩm / dịch vụ" eyebrow={`${list.total} sản phẩm`} description="Dịch vụ bán cho khách. Giá nằm ở các bảng giá; mỗi sản phẩm có một bảng giá mặc định để so sánh và ước tính."
         actions={<><a href={`/xuat/san-pham${q.q ? `?q=${encodeURIComponent(q.q)}` : ""}`} className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-muted"><Download className="size-4" aria-hidden />Xuất CSV</a>{canWrite ? <Link href="/nhap-khach-hang/san-pham" className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-muted"><FileSpreadsheet className="size-4" aria-hidden />Nhập từ Excel</Link> : null}{canWrite ? <Link href="/san-pham/dieu-hanh"><Button variant="outline">Điều hành giá</Button></Link> : null}{canWrite ? <Link href={`/san-pham${productParams(q, { tao: "1" })}#tao-san-pham`}><Button><Plus className="size-4" aria-hidden />Thêm sản phẩm</Button></Link> : null}</>} />
       {canWrite && sp.tao === "1" ? (
-        <div id="tao-san-pham"><Disclosure summary="Thêm sản phẩm / dịch vụ" defaultOpen icon={<Plus className="size-4" aria-hidden />}>
+        <div id="tao-san-pham"><CreateDialog label="Thêm sản phẩm / dịch vụ" autoOpen wide icon={<Plus className="size-4" aria-hidden />}>
           <RpcForm rpc="save_product" fixed={{ p_id: null }} submitLabel="Tạo sản phẩm" redirectTo="/san-pham/{}" revalidate={["/san-pham"]} columns={3}
             fields={[
               { name: "p_name", label: "Tên *", required: true, wide: true }, { name: "p_code", label: "Mã" },
@@ -44,7 +44,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               { name: "p_default_book", label: "Bảng giá mặc định", type: "select", as: "uuid", options: L.books.filter((b) => b.is_active).map((b) => [b.id, b.name]) },
               { name: "p_active", label: "Tình trạng", type: "checkbox", placeholder: "Đang kinh doanh", defaultValue: true }, { name: "p_description", label: "Mô tả", type: "textarea" },
             ]} />
-        </Disclosure></div>
+        </CreateDialog></div>
       ) : null}
       <nav aria-label="Tình trạng sử dụng" className="flex flex-wrap gap-2" data-testid="product-views">
         <Chip href={href({ status: undefined })} label="Tất cả" count={list.counts.all} active={!q.status} />

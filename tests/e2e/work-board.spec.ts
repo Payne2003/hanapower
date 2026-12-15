@@ -219,7 +219,7 @@ test("phân quyền: cộng tác viên và Editor khác không thấy việc vid
   const leader = await login(browser, "leader@hanamedia.local");
   await leader.goto("/cong-viec?tab=cho");
   const title = `Họp duyệt kịch bản ${Date.now() % 100000}`;
-  await leader.locator("summary").filter({ hasText: "Thêm công việc" }).click();
+  await leader.getByRole("button", { name: "Thêm công việc" }).click();
   await leader.getByLabel("Tiêu đề *").fill(title);
   const checks = leader.locator("form").filter({ has: leader.getByLabel("Tiêu đề *") }).getByRole("checkbox");
   await checks.nth(1).check();
@@ -262,7 +262,7 @@ test("nhóm công việc (thêm / xếp / đổi tên / xóa) và liên kết d�
   // tạo việc có dự án bằng biểu mẫu
   const title = `Duyệt storyboard ${Date.now() % 100000}`;
   await p.goto("/cong-viec");
-  await p.locator("summary").filter({ hasText: "Thêm công việc" }).click();
+  await p.getByRole("button", { name: "Thêm công việc" }).click();
   await p.getByLabel("Tiêu đề *").fill(title);
   await p.getByLabel("Dự án liên quan").selectOption({ label: `${code} · ${pname}` });
   await p.getByRole("button", { name: "Thêm công việc" }).click();

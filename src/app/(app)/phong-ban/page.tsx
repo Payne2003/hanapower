@@ -6,11 +6,11 @@ import { getDepartments, parseDeptQuery, type DeptQuery } from "@/lib/hr";
 import { entityBySlug, loadLookups } from "@/lib/entities";
 import { PageHeader, StatCard } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Disclosure } from "@/components/disclosure";
 import { EntityForm } from "@/components/entity-form";
 import { EmptyState } from "@/components/ui/alert";
 import { NoAccess } from "@/components/data-table";
 import { Pager, SELECT, SortTh, TABLE, THEAD } from "@/components/hr/ui";
+import { CreateDialog } from "@/components/create-dialog";
 
 export const metadata: Metadata = { title: "Phòng ban" };
 
@@ -42,7 +42,7 @@ export default async function DepartmentsPage({ searchParams }: { searchParams: 
         <StatCard label="Nhân viên đã vào phòng" value={t.members} tone="violet" hint="Mỗi người tính một lần" href="/nhan-su" />
         <StatCard label="Chưa thuộc phòng nào" value={t.unassigned} tone={t.unassigned ? "orange" : "slate"} href="/nhan-su?chua-phan-phong=1" />
       </section>
-      {canEdit ? <Disclosure summary="Thêm phòng ban" icon={<Plus className="size-4" aria-hidden />}><EntityForm entity="department" fields={e.fields(L)} /></Disclosure> : null}
+      {canEdit ? <CreateDialog label="Thêm phòng ban" icon={<Plus className="size-4" aria-hidden />}><EntityForm entity="department" fields={e.fields(L)} /></CreateDialog> : null}
 
       <form action="/phong-ban" method="get" role="search" aria-label="Tìm và lọc phòng ban" className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">

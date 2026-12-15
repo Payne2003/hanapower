@@ -20,6 +20,7 @@ import { Chip, Pager, SELECT, SortTh, TABLE, THEAD } from "@/components/hr/ui";
 import { KanbanBoard, type KanbanColumn } from "@/components/kanban-board";
 import { DueText, ProgressBar, RiskBadge } from "@/components/projects/parts";
 import { ProjectTimeline, type MilestoneDot } from "@/components/projects/timeline";
+import { CreateDialog } from "@/components/create-dialog";
 
 export const metadata: Metadata = { title: "Dự án" };
 type SP = Record<string, string | undefined>;
@@ -73,7 +74,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
 
       {canCreate && sp.tao === "1" ? (
         <div id="tao-du-an">
-          <Disclosure summary="Tạo dự án" defaultOpen icon={<Plus className="size-4" aria-hidden />}>
+          <CreateDialog label="Tạo dự án" autoOpen wide icon={<Plus className="size-4" aria-hidden />}>
             <RpcForm rpc="create_project" submitLabel="Tạo dự án" redirectTo="/du-an/{}" revalidate={["/du-an"]} columns={3}
               fields={[
                 { name: "p_name", label: "Tên dự án", required: true, wide: true },
@@ -85,7 +86,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                 { name: "p_description", label: "Phạm vi / mô tả", type: "textarea" },
                 { name: "p_members", label: "Thành viên (từ nhiều bộ phận)", type: "checks", options: (L.people ?? []).filter(([v]) => v !== ctx.user_id) },
               ]} />
-          </Disclosure>
+          </CreateDialog>
         </div>
       ) : null}
 

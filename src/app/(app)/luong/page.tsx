@@ -9,11 +9,11 @@ import { BONUS, PAYROLL, badge } from "@/lib/status-maps";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Disclosure } from "@/components/disclosure";
 import { DataTable } from "@/components/data-table";
 import { RpcForm } from "@/components/rpc-form";
 import { RpcButton } from "@/components/rpc-button";
 import { EmptyState } from "@/components/ui/alert";
+import { CreateDialog } from "@/components/create-dialog";
 
 export const metadata: Metadata = { title: "Bảng lương" };
 
@@ -72,11 +72,11 @@ async function Periods({ supabase, manage, today }: { supabase: SB; manage: bool
   return (
     <>
       {manage ? (
-        <Disclosure summary="Tạo / tính lại bảng lương một tháng">
+        <CreateDialog label="Tạo / tính lại bảng lương một tháng" wide>
           <RpcForm rpc="generate_payroll" submitLabel="Tạo bảng lương" revalidate={["/luong"]} columns={2} redirectTo="/luong/{}"
             fields={[{ name: "p_year", label: "Năm", type: "number", as: "number", required: true, defaultValue: Number(today.slice(0, 4)) }, { name: "p_month", label: "Tháng", type: "number", as: "number", required: true, defaultValue: Number(today.slice(5, 7)) }]} />
           <p className="mt-2 text-xs text-muted-foreground">Lấy lương cơ bản, phụ cấp, công thực tế từ chấm công, bảo hiểm và thưởng dự án đã duyệt của tháng. Chỉ tạo / tính lại được khi kỳ ở trạng thái nháp.</p>
-        </Disclosure>
+        </CreateDialog>
       ) : null}
       <DataTable rows={rows as (Row & { id: string })[]} href={(r) => `/luong/${r.id}`} testId="list-payroll" empty={<EmptyState title="Chưa có kỳ lương" description="Tạo bảng lương cho tháng đầu tiên." />}
         cols={[{ label: "Kỳ", cell: (r) => <span className="font-medium">Tháng {String(r.month)}/{String(r.year)}</span> }, { label: "Trạng thái", cell: (r) => badge(PAYROLL, r.status) }, { label: "Số người", cell: (r) => tot.get(String(r.id))?.n ?? 0, className: "text-right" },
@@ -98,7 +98,7 @@ async function Profiles({ supabase, manage }: { supabase: SB; manage: boolean })
   return (
     <>
       {manage ? (
-        <Disclosure summary="Thêm / sửa hồ sơ lương">
+        <CreateDialog label="Thêm / sửa hồ sơ lương" wide>
           <RpcForm rpc="save_salary_profile" submitLabel="Lưu hồ sơ lương" revalidate={["/luong"]} columns={3}
             fields={[
               { name: "p_user", label: "Nhân viên", type: "select", as: "uuid", required: true, options: (L.people ?? []).filter(([v]) => !collab.has(v)) },
@@ -110,7 +110,7 @@ async function Profiles({ supabase, manage }: { supabase: SB; manage: boolean })
             <RpcForm rpc="save_allowance" fixed={{ p_id: null }} submitLabel="Thêm phụ cấp" revalidate={["/luong"]} columns={3} resetOnSuccess
               fields={[{ name: "p_user", label: "Nhân viên", type: "select", as: "uuid", required: true, options: (L.people ?? []).filter(([v]) => have.has(v)) }, { name: "p_name", label: "Tên phụ cấp", required: true }, { name: "p_amount", label: "Số tiền (₫/tháng)", type: "number", required: true }]} />
           </div>
-        </Disclosure>
+        </CreateDialog>
       ) : null}
       <DataTable rows={rows as (Row & { id: string })[]} testId="list-salary" empty={<EmptyState title="Chưa có hồ sơ lương" />}
         cols={[{ label: "Nhân viên", cell: (r) => <span className="font-medium">{nameOf(L, "people", r.user_id)}</span> }, { label: "Lương cơ bản", cell: (r) => money(r.base_salary as number), className: "text-right" },

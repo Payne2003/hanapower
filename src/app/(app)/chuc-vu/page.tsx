@@ -6,11 +6,11 @@ import { getPositions } from "@/lib/hr";
 import { entityBySlug, loadLookups } from "@/lib/entities";
 import { PageHeader, StatCard } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Disclosure } from "@/components/disclosure";
 import { EntityForm } from "@/components/entity-form";
 import { EmptyState } from "@/components/ui/alert";
 import { NoAccess } from "@/components/data-table";
 import { TABLE, THEAD } from "@/components/hr/ui";
+import { CreateDialog } from "@/components/create-dialog";
 
 export const metadata: Metadata = { title: "Chức vụ" };
 
@@ -29,7 +29,7 @@ export default async function PositionsPage() {
         <StatCard label="Đang có người giữ" value={used} tone="sky" />
         <StatCard label="Chưa có người giữ" value={rows.length - used} tone={rows.length - used ? "orange" : "slate"} />
       </section>
-      {canEdit ? <Disclosure summary="Thêm chức vụ" icon={<Plus className="size-4" aria-hidden />}><EntityForm entity="position" fields={e.fields(L)} /></Disclosure> : null}
+      {canEdit ? <CreateDialog label="Thêm chức vụ" icon={<Plus className="size-4" aria-hidden />}><EntityForm entity="position" fields={e.fields(L)} /></CreateDialog> : null}
       {rows.length === 0 ? <EmptyState title="Chưa có chức vụ" description="Thêm chức vụ đầu tiên ở khung phía trên." /> : (
         <div className={TABLE}>
           <table className="w-full min-w-[480px] text-sm" data-testid="position-table">

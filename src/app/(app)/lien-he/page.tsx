@@ -20,6 +20,7 @@ import { ContactCards, FilterPanel, KpiStrip, OrgView, QuickViewChips } from "@/
 import { ColumnPicker, KpiPicker, SearchBox, ViewsMenu } from "@/components/contacts/toolbar";
 import { RelationshipMap, type MapEdge, type MapNode } from "@/components/contacts/relationship-map";
 import { cn } from "@/lib/utils";
+import { CreateDialog } from "@/components/create-dialog";
 
 export const metadata: Metadata = { title: "Liên hệ" };
 type SP = Record<string, string | undefined>;
@@ -96,10 +97,12 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
         </>} />
 
       {sp.tao === "1" && canWrite ? (
-        <section className="rounded-xl border bg-card p-4 shadow-[var(--shadow-card)]" data-testid="create-panel" aria-label="Tạo liên hệ mới">
+        <CreateDialog label="Tạo liên hệ mới" autoOpen bare wide>
+          <section data-testid="create-panel" aria-label="Tạo liên hệ mới">
           <div className="mb-3 flex items-center justify-between"><h2 className="text-base font-semibold">Thêm liên hệ</h2><Link href={closeHref} className="text-sm text-muted-foreground hover:text-foreground">Đóng</Link></div>
           <ContactForm mode="create" accounts={L.accounts ?? []} people={people} sources={sources} canAssign={caps.assign} canPii={can(ctx, "contacts.view_pii")} defaultAccount={sp.cty && UUID_RE.test(sp.cty) ? sp.cty : undefined} />
         </section>
+        </CreateDialog>
       ) : null}
 
       {!q.archived ? <KpiStrip shown={prefs.kpis} data={kpis} q={q} /> : null}

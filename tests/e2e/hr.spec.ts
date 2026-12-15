@@ -219,7 +219,7 @@ test("lương & tài khoản chỉ đúng người; xuất CSV theo bộ lọc k
 test("công việc trong hồ sơ: một task nhiều người giao chỉ một dòng ở phòng; quá hạn theo hạn của Công việc", async ({ browser }) => {
   const a = await login(browser, "admin@hanamedia.local");
   await a.goto("/cong-viec");
-  await a.locator("summary").filter({ hasText: "Thêm công việc" }).click();
+  await a.getByRole("button", { name: "Thêm công việc" }).click();
   const title = `Dựng teaser nhóm ${Date.now() % 100000}`;
   await a.getByLabel("Tiêu đề *").fill(title);
   await a.getByLabel("Thời hạn / giờ hẹn").fill("2026-01-05T10:00");

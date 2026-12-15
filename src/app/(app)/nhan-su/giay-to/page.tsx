@@ -8,11 +8,11 @@ import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 
-import { Disclosure } from "@/components/disclosure";
 import { RpcForm } from "@/components/rpc-form";
 import { EmptyState } from "@/components/ui/alert";
 import { NoAccess } from "@/components/data-table";
 import { Chip, Pager, SELECT, TABLE, THEAD } from "@/components/hr/ui";
+import { CreateDialog } from "@/components/create-dialog";
 
 export const metadata: Metadata = { title: "Giấy tờ nhân viên" };
 
@@ -54,8 +54,8 @@ export default async function DocStatusPage({ searchParams }: { searchParams: Pr
         <Chip label="Chưa giao yêu cầu" count={s.none} href={href({ "tinh-trang": "none", trang: undefined })} active={status === "none"} />
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Disclosure summary="Giao yêu cầu tài liệu" icon={<FilePlus2 className="size-4" aria-hidden />} defaultOpen={false}>
+      <div className="flex flex-wrap justify-end gap-2 [&>div]:contents">
+        <CreateDialog label="Giao yêu cầu tài liệu" icon={<FilePlus2 className="size-4" aria-hidden />} wide>
           <div data-testid="assign-bulk">
             <RpcForm rpc="assign_document_request" submitLabel="Giao yêu cầu" okMessage="Đã giao yêu cầu." revalidate={rev} columns={2} resetOnSuccess
               fields={[
@@ -66,8 +66,8 @@ export default async function DocStatusPage({ searchParams }: { searchParams: Pr
                 { name: "p_users", label: "Hoặc chọn từng người", type: "checks", options: everyone.rows.filter((r) => r.status !== "resigned").map((r) => [r.id, `${r.code} · ${r.name}`] as [string, string]) },
               ]} />
           </div>
-        </Disclosure>
-        <Disclosure summary="Loại tài liệu (mẫu yêu cầu)" icon={<Settings2 className="size-4" aria-hidden />} defaultOpen={false}>
+        </CreateDialog>
+        <CreateDialog variant="outline" label="Loại tài liệu (mẫu yêu cầu)" icon={<Settings2 className="size-4" aria-hidden />} wide>
           <div className="flex flex-col gap-4" data-testid="doc-types">
             {types.map((t) => (
               <details key={t.id} className="rounded-lg border p-3"><summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm font-medium">{t.name}
@@ -78,7 +78,7 @@ export default async function DocStatusPage({ searchParams }: { searchParams: Pr
             ))}
             <details className="rounded-lg border border-dashed p-3"><summary className="cursor-pointer text-sm font-medium text-primary">+ Thêm loại tài liệu</summary><TypeForm rev={rev} /></details>
           </div>
-        </Disclosure>
+        </CreateDialog>
       </div>
 
       <form action="/nhan-su/giay-to" method="get" role="search" aria-label="Lọc giấy tờ" className="flex flex-col gap-2 lg:flex-row lg:items-center">

@@ -8,10 +8,10 @@ import { formatDate } from "@/lib/dates";
 import { ASSIGNMENT, PAYMENT, badge } from "@/lib/status-maps";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Disclosure } from "@/components/disclosure";
 import { DataTable, NoAccess } from "@/components/data-table";
 import { FreelancerForm } from "@/components/freelancer-forms";
 import { Badge } from "@/components/ui/badge";
+import { CreateDialog } from "@/components/create-dialog";
 
 export const metadata: Metadata = { title: "Cộng tác viên" };
 
@@ -36,7 +36,7 @@ export default async function FreelancersPage() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5">
       <PageHeader title="Cộng tác viên" eyebrow={`${rows.length} hồ sơ`} description="Hồ sơ freelancer, giao đầu việc theo hạn bàn giao, nghiệm thu và theo dõi thanh toán thù lao." />
-      {canManage ? <Disclosure summary="Thêm cộng tác viên" icon={<Plus className="size-4" aria-hidden />}><FreelancerForm collabUsers={collabUsers} revalidate={["/cong-tac-vien"]} /></Disclosure> : null}
+      {canManage ? <CreateDialog label="Thêm cộng tác viên" icon={<Plus className="size-4" aria-hidden />} wide><FreelancerForm collabUsers={collabUsers} revalidate={["/cong-tac-vien"]} /></CreateDialog> : null}
       <Card>
         <CardHeader><CardTitle>Việc đang mở ({open.length})</CardTitle></CardHeader>
         <CardContent>
