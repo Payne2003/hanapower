@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bell, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-type Notice = { id: number; message: string };
+type Notice = { id: number; message: string; link?: string | null };
 
 export function NotificationListener({ initialId }: {
   initialId: number;
@@ -48,8 +48,10 @@ export function NotificationListener({ initialId }: {
         const latest: Notice | null = await response.json();
         if (disposed || !latest) return;
         cursor.current = latest.id;
-        setNotice(latest);
         router.refresh();
+        // Đang mở đúng cuộc trò chuyện của tin này thì tin đã hiện ngay trên màn hình: không báo, không kêu chuông.
+        if (latest.link?.startsWith("/tro-chuyen?c=") && `${location.pathname}${location.search}`.includes(latest.link.slice("/tro-chuyen".length))) return;
+        setNotice(latest);
         const player = audio.current;
         if (player && soundEnabled.current) {
           player.currentTime = 0;
