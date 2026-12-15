@@ -17,7 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     supabase.from("notifications").select("id").order("id", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
-  // Tạm ẩn khỏi menu: Bán hàng (CRM), Sản phẩm, Tài chính. Đổi thành false để hiện lại.
+  // Tạm ẩn khỏi menu: Bán hàng (CRM), Sản phẩm, Tài chính, Cộng tác viên. Đổi thành false để hiện lại.
   const TAM_AN_KINH_DOANH = true;
   const crm = can(ctx, "crm.view") && !TAM_AN_KINH_DOANH;
   const staff = !hasRole(ctx, "collaborator");
@@ -32,7 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     groups.push({ label: "Sản xuất video", icon: "videos", items: [
       { href: "/video", label: "Video", icon: "videos" }, { href: "/bao-cao", label: "Báo cáo", icon: "reports" },
       { href: "/du-an", label: "Dự án", icon: "project" },
-      ...(can(ctx, "freelancers.manage") || can(ctx, "projects.create") ? [{ href: "/cong-tac-vien", label: "Cộng tác viên", icon: "freelancer" as const }] : []),
+      ...(!TAM_AN_KINH_DOANH && (can(ctx, "freelancers.manage") || can(ctx, "projects.create")) ? [{ href: "/cong-tac-vien", label: "Cộng tác viên", icon: "freelancer" as const }] : []),
     ] });
     if (crm) {
       groups.push({ label: "Bán hàng (CRM)", icon: "opportunity", items: [
