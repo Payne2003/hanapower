@@ -63,6 +63,41 @@ type Props = {
   children: React.ReactNode;
 };
 
+const EASE = "cubic-bezier(.2,.8,.2,1)";
+
+/** Hiệu ứng vào trang (bản mẫu: GlassMotion.mount): trang trôi lên, khối đầu trang nổi lần lượt, dòng bảng trượt vào. */
+function usePageMotion(host: React.RefObject<HTMLElement | null>, pathname: string) {
+  useEffect(() => {
+    const el = host.current;
+    if (!el || typeof el.animate !== "function" || document.hidden) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduced") return;
+    const anims: Animation[] = [];
+    const play = (t: Element, frames: Keyframe[], opt: KeyframeAnimationOptions) => { anims.push(t.animate(frames, { fill: "backwards", easing: EASE, ...opt })); };
+
+    play(el, [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: 240 });
+
+    // Khối cấp đầu của trang: đi xuống qua các lớp bọc chỉ có một con
+    let node: Element | null = el.querySelector("#noi-dung") ?? el;
+    const flow = (parent: Element) => [...parent.children].filter((c) => {
+      const cs = getComputedStyle(c);
+      return (c as HTMLElement).offsetHeight > 0 && cs.position !== "fixed" && cs.position !== "absolute";
+    });
+    for (let depth = 0; depth < 4 && node; depth++) {
+      const kids = flow(node);
+      if (kids.length === 1) node = kids[0]!; else break;
+    }
+    if (node) {
+      flow(node).slice(0, 8).forEach((c, i) => {
+        play(c, [{ opacity: 0, transform: "translateY(13px) scale(.985)" }, { opacity: 1, transform: "translateY(0) scale(1)" }], { duration: 350, delay: 40 + i * 34 });
+      });
+    }
+    [...el.querySelectorAll("tbody > tr")].slice(0, 8).forEach((r, i) => {
+      play(r, [{ opacity: 0, transform: "translateX(6px)" }, { opacity: 1, transform: "translateX(0)" }], { duration: 240, delay: 90 + i * 22 });
+    });
+    return () => anims.forEach((a) => a.cancel());
+  }, [host, pathname]);
+}
+
 const groupKey = (i: number) => `nhom-${i}`;
 const groupName = (g: NavGroup) => g.label ?? "Tổng quan";
 const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
@@ -77,6 +112,8 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const listRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  usePageMotion(contentRef, pathname);
 
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
@@ -140,12 +177,25 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
     </Link>
   );
 
+  // Mặt nổi trượt tới mục đang mở (chỉ ở menu con trên máy tính)
+  const [pill, setPill] = useState<{ y: number; h: number; x: number; w: number } | null>(null);
+  const activeGroupIdx = groups[focusGroup] ? focusGroup : 0;
+  useLayoutEffect(() => {
+    const nav = listRef.current;
+    const link = nav?.querySelector<HTMLElement>('a[aria-current="page"]');
+    if (!nav || !link || !link.offsetHeight) { setPill(null); return; }
+    setPill({ y: link.offsetTop, h: link.offsetHeight, x: link.offsetLeft, w: link.offsetWidth });
+  }, [pathname, activeGroupIdx, groups]);
+
   const navList = (withRef: boolean, only?: number) => (
     <nav
       ref={withRef ? listRef : undefined}
       aria-label="Điều hướng chính"
       className="scrollbar-thin relative flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-2.5 py-4"
     >
+      {withRef ? (
+        <span aria-hidden className="submenu-pill" style={pill ? { transform: `translate(${pill.x}px, ${pill.y}px)`, height: pill.h, width: pill.w } : { opacity: 0, height: 0, width: 0 }} />
+      ) : null}
       {groups.map((g, gi) => only !== undefined && gi !== only ? null : (
         <div key={groupKey(gi)} id={withRef ? groupKey(gi) : undefined} className="flex flex-col gap-1">
           {g.label ? (
@@ -326,7 +376,7 @@ export function AppNav({ groups, orgName, userName, userId, avatarVersion, roleL
           {/* Menu con lõm: các mục của nhóm đang chọn */}
           <div className="hana-submenu sub-menu-well">{navList(true, activeGroup)}</div>
 
-          <div className="hana-content" data-shell-content>{children}</div>
+          <div ref={contentRef} className="hana-content" data-shell-content>{children}</div>
         </ShellPanel>
       </div>
     </>
@@ -385,12 +435,42 @@ function useAnimatedCenter(target: number) {
 }
 
 // Vị trí khe dock dùng chung cho tấm kính (để mép trái phình theo)
-const dockBus = { center: navCenter(0), listeners: new Set<() => void>() };
+const dockBus = { center: navCenter(0), hoverY: navCenter(0), hover: 0, listeners: new Set<() => void>() };
+const smooth = (lo: number, hi: number, v: number) => { const t = clamp((v - lo) / (hi - lo), 0, 1); return t * t * (3 - 2 * t); };
+const bendPath = (x: number, y: number, above: number, below: number, depth: number) => {
+  const tip = x - depth;
+  return `V${y - above} C${x} ${y - above * 0.58} ${tip} ${y - above * 0.5} ${tip} ${y} C${tip} ${y + below * 0.5} ${x} ${y + below * 0.58} ${x} ${y + below}`;
+};
+
+// Thứ tự vẽ: khúc phình phía trên trước (đường đi từ trên xuống dưới)
+function hoverAbove(_p: string, _s: string, cy: number, bus: typeof dockBus, geo: { dockTop: number; scale: number }) {
+  return geo.dockTop + bus.hoverY * geo.scale < cy;
+}
 
 function ShellDock({ groups, active, here, onPick }: { groups: NavGroup[]; active: number; here: number; onPick: (gi: number) => void }) {
   const h = dockHeight(groups.length);
   const center = useAnimatedCenter(navCenter(active));
   useEffect(() => { dockBus.center = center; dockBus.listeners.forEach((f) => f()); }, [center]);
+
+  // Rê chuột qua biểu tượng: mép khung phình nhẹ theo (mẫu: hoverStrength / hoverY)
+  const hoverTarget = useRef<{ y: number; on: number }>({ y: navCenter(active), on: 0 });
+  const raf = useRef(0);
+  const run = () => {
+    if (raf.current || reducedMotion()) return;
+    let last = 0;
+    const step = (now: number) => {
+      const dt = last ? Math.min((now - last) / 1000, 0.05) : 1 / 60;
+      last = now;
+      const t = hoverTarget.current;
+      dockBus.hover += (t.on - dockBus.hover) * (1 - Math.exp(-dt * 20));
+      if (t.on) dockBus.hoverY += (t.y - dockBus.hoverY) * (1 - Math.exp(-dt * 24));
+      dockBus.listeners.forEach((f) => f());
+      if (Math.abs(dockBus.hover - t.on) < 0.003 && (!t.on || Math.abs(dockBus.hoverY - t.y) < 0.2)) { dockBus.hover = t.on; raf.current = 0; dockBus.listeners.forEach((f) => f()); return; }
+      raf.current = requestAnimationFrame(step);
+    };
+    raf.current = requestAnimationFrame(step);
+  };
+  useEffect(() => () => { cancelAnimationFrame(raf.current); dockBus.hover = 0; }, []);
   return (
     <div className="hana-dock-position" style={{ height: h }}>
       <nav className="hana-dock" aria-label="Nhóm chức năng" style={{ height: h }} data-hana-dock>
@@ -415,6 +495,8 @@ function ShellDock({ groups, active, here, onPick }: { groups: NavGroup[]; activ
               aria-label={`Nhóm ${groupName(g)}`}
               title={groupName(g)}
               onClick={() => onPick(gi)}
+              onPointerEnter={() => { if (!hoverTarget.current.on) dockBus.hoverY = navCenter(gi); hoverTarget.current = { y: navCenter(gi), on: 1 }; run(); }}
+              onPointerLeave={() => { hoverTarget.current = { ...hoverTarget.current, on: 0 }; run(); }}
             >
               <Icon className="size-7" aria-hidden />
             </button>
@@ -449,10 +531,18 @@ function ShellPanel({ active, groupCount, pathname, searchable, children }: { ac
       const span = Math.min(64, Math.max(30, 36 * geo.scale * 2.25), Math.max(12, (h - rr * 2 - STEP) / 2 - 6));
       const top = rr + floor, end2 = bottom - rr;
       const cy = clamp(geo.dockTop + dockBus.center * geo.scale, top + span + 4, end2 - span - 4);
-      const tip = INSET - geo.depth;
-      const bend = geo.depth > 0.2
-        ? `V${cy - span} C${INSET} ${cy - span * 0.58} ${tip} ${cy - span * 0.5} ${tip} ${cy} C${tip} ${cy + span * 0.5} ${INSET} ${cy + span * 0.58} ${INSET} ${cy + span}`
-        : "";
+      const selected = geo.depth > 0.2 ? bendPath(INSET, cy, span, span, geo.depth) : "";
+      let preview = "";
+      if (dockBus.hover > 0.003 && geo.depth > 0.2) {
+        const hs = span * 0.85;
+        const hy = clamp(geo.dockTop + dockBus.hoverY * geo.scale, top + span + 4, end2 - span - 4);
+        const upper = hy < cy;
+        const above = Math.min(hs, hy - (upper ? top : cy + span));
+        const below = Math.min(hs, (upper ? cy - span : end2) - hy);
+        const pd = geo.depth * 0.38 * dockBus.hover * smooth(0, hs / 2, Math.min(above, below));
+        if (pd >= 0.005) preview = bendPath(INSET, hy, above, below, pd);
+      }
+      const bend = preview ? (hoverAbove(preview, selected, cy, dockBus, geo) ? preview + selected : selected + preview) : selected;
       const cut = search
         ? `H${search.r + 2 * search.s} C${search.r + search.s} ${INSET} ${search.r + search.s} ${SEARCH_FLOOR + INSET} ${search.r} ${SEARCH_FLOOR + INSET}
            H${search.l} C${search.l - search.s} ${SEARCH_FLOOR + INSET} ${search.l - search.s} ${INSET} ${search.l - 2 * search.s} ${INSET}`

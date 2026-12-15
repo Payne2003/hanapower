@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { RollNumber } from "@/components/roll-number";
 
 /** Tiêu đề trang thống nhất: tiêu đề + mô tả bên trái, nút thao tác bên phải (xuống dòng trên điện thoại). */
 export function PageHeader({ title, description, actions, eyebrow, className }: {
@@ -53,7 +54,7 @@ export function StatCard({ label, value, icon, tone = "green", hint, testId, hre
       </div>
       <div className="mt-auto flex items-end justify-between gap-2">
         {hint ? <p className="min-w-0 text-[11px] leading-snug text-muted-foreground sm:text-xs">{hint}</p> : <span />}
-        <p className="shrink-0 text-right text-lg leading-none font-semibold tracking-tight tabular-nums sm:text-xl" data-testid={testId}>{value}</p>
+        <p className="shrink-0 text-right text-lg leading-none font-semibold tracking-tight tabular-nums sm:text-xl" data-testid={testId}><RollNumber value={value} /></p>
       </div>
     </div>
   );

@@ -688,3 +688,50 @@
   @media (max-height: 700px) and (min-width: 1024px) { .hana-shell { --dock-scale: .78; } }
   @media (prefers-reduced-motion: reduce) { .hana-nav-button { transition: none; } }
 }
+
+/* ---- Hiệu ứng chuyển động (bản mẫu: css/motion.css + js/motion.js) ---- */
+@layer components {
+  :root { --fx-ease: cubic-bezier(.2, .8, .2, 1); }
+  /* Số lăn */
+  .fx-counter-digit { display: inline-block; clip-path: inset(0 -.2em); }
+  .fx-counter-reel {
+    position: relative;
+    display: block;
+    animation: fx-roll var(--t, 560ms) cubic-bezier(.23, .72, .28, 1) var(--d, 80ms) backwards;
+  }
+  .fx-counter-trail { position: absolute; inset: auto 0 100%; pointer-events: none; user-select: none; }
+  .fx-counter-trail > span { display: block; block-size: 1lh; }
+  .fx-counter-trail > span::before { content: attr(data-digit); }
+  @keyframes fx-roll { from { transform: translate3d(0, calc(var(--steps) * 100%), 0); } to { transform: translate3d(0, 0, 0); } }
+
+  /* Mặt nổi trượt giữa các mục của menu con */
+  .hana-submenu nav { position: relative; }
+  .hana-submenu .sub-menu-link { z-index: 1; }
+  .hana-submenu .sub-menu-link[aria-current="page"] { background: transparent; box-shadow: none; }
+  .submenu-pill {
+    position: absolute;
+    z-index: 0;
+    left: 0;
+    border-radius: .8rem;
+    background: var(--raised-background);
+    box-shadow: var(--button-shadow);
+    pointer-events: none;
+    transition: transform .34s var(--fx-ease), height .22s var(--fx-ease), width .22s var(--fx-ease), opacity .18s;
+  }
+
+  /* Nút: nhấn lún nhẹ, nhả thì nảy lại */
+  [data-ripple] { transition: scale .16s var(--fx-ease), box-shadow .16s ease, color .15s, background .15s; }
+  [data-ripple]:active:not(:disabled) { scale: .97; }
+  .fx-ripple { z-index: -1; opacity: .6; animation-duration: 480ms !important; }
+  .fx-ripple { background: var(--highlight) !important; }
+
+  [data-motion="reduced"] .fx-counter-reel { animation: none; }
+  [data-motion="reduced"] .fx-counter-trail { display: none; }
+  [data-motion="reduced"] .submenu-pill { transition: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .fx-counter-reel { animation: none; }
+    .fx-counter-trail { display: none; }
+    .submenu-pill, [data-ripple] { transition: none; }
+    [data-ripple]:active:not(:disabled) { scale: none; }
+  }
+}
