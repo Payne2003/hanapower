@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarCheck2, CalendarX2, Clock3, LogIn, LogOut, Timer, UserCheck } from "lucide-react";
+import { CalendarCheck2, CalendarX2, Clock3, LogIn, LogOut, Timer, UserCheck, Wifi } from "lucide-react";
 import { requireContext, can } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadLookups, type Row } from "@/lib/entities";
@@ -39,11 +39,15 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const supabase = await createSupabaseServerClient();
   const manage = can(ctx, "payroll.manage");
   const view = can(ctx, "payroll.view");
-  const [{ data }, L, locked] = await Promise.all([
+  const [{ data }, L, locked, wifiCfgRes] = await Promise.all([
     supabase.from("attendance_records").select("*").gte("work_date", from).lte("work_date", to).order("work_date", { ascending: false }),
     loadLookups(["people"]),
     supabase.from("payroll_periods").select("status").eq("year", Number(month.slice(0, 4))).eq("month", Number(month.slice(5))).maybeSingle(),
+    view
+      ? supabase.from("wifi_attendance_config").select("enabled, last_sync_at").eq("org_id", ctx.org_id).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
   ]);
+  const wifiEnabled = Boolean(!wifiCfgRes.error && wifiCfgRes.data?.enabled);
   const rows = (data ?? []) as Row[];
   const mine = rows.filter((r) => r.user_id === ctx.user_id);
   const today = rows.find((r) => r.user_id === ctx.user_id && r.work_date === ctx.today);
@@ -92,7 +96,29 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5">
-      <PageHeader title="Chấm công" description="Chấm công vào / ra mỗi ngày. Nhân sự có thể điều chỉnh công khi kỳ lương còn ở trạng thái nháp." />
+      <PageHeader
+        title="Chấm công"
+        description="Chấm công vào / ra mỗi ngày (hỗ trợ tự động theo Wi-Fi văn phòng). Nhân sự có thể điều chỉnh công khi kỳ lương còn ở trạng thái nháp."
+        actions={
+          view ? (
+            <Link
+              href="/cham-cong/wifi"
+              className="inline-flex h-10 items-center gap-2 rounded-[0.8rem] px-3.5 text-sm font-medium text-foreground [background:var(--raised-background)] shadow-[var(--button-shadow)] hover:shadow-[var(--button-hover-shadow)]"
+            >
+              <Wifi className={cn("size-4", wifiEnabled ? "text-emerald-600" : "text-muted-foreground")} aria-hidden />
+              Wi-Fi tự động
+              <span
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                  wifiEnabled ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-300" : "bg-muted text-muted-foreground",
+                )}
+              >
+                {wifiEnabled ? "Đang bật" : "Chưa bật"}
+              </span>
+            </Link>
+          ) : undefined
+        }
+      />
 
       {/* Hôm nay */}
       <Card>

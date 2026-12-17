@@ -6,6 +6,7 @@ export const PUBLIC_PATHS = [
   "/sw.js",
   "/icons",
   "/api/push/send",
+  "/api/attendance/wifi-sync",
 ] as const;
 
 export function isPublicPath(pathname: string): boolean {
