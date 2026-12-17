@@ -179,7 +179,7 @@ export function WifiConfigPanel({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "hana-wifi-cham-cong.bat";
+    a.download = "cai-dat-cham-cong-wifi.bat";
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -438,7 +438,7 @@ export function WifiConfigPanel({
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" size="sm" onClick={handleDownloadWindowsBat}>
                     <Download className="size-3.5" aria-hidden />
-                    Tải tệp Windows (.bat — dùng chung mọi VP)
+                    Tải bộ cài Windows (.bat — bấm 1 lần tự chạy ngầm)
                   </Button>
                   <Button
                     type="button"
@@ -451,12 +451,12 @@ export function WifiConfigPanel({
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Mẹo Windows: nhấn <kbd className="rounded border px-1">Win + R</kbd>, gõ <code>shell:startup</code> rồi thả tệp <code>hana-wifi-cham-cong.bat</code> vào 2–3 máy tính ở mỗi văn phòng (nếu bật Location Services trên Windows sẽ gửi kèm GPS lên Google Maps).
+                  Chỉ cần <strong>bấm đúp đúng 1 lần duy nhất</strong> trên 2–3 máy tính ở mỗi văn phòng: tệp tự đăng ký khởi động cùng Windows và chạy ngầm hoàn toàn (không hiện cửa sổ đen, không cần mở <code>shell:startup</code>).
                 </p>
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Bấm <strong>{config.sync_token_preview ? "Tạo khóa mới" : "Tạo khóa kết nối"}</strong> để tải tệp <code>hana-wifi-cham-cong.bat</code> điền sẵn cấu hình (không cần cài Node/Python).
+                Bấm <strong>{config.sync_token_preview ? "Tạo khóa mới" : "Tạo khóa kết nối"}</strong> để tải bộ cài 1-bấm <code>cai-dat-cham-cong-wifi.bat</code> (tự chạy ngầm cùng Windows, không cần cài Node/Python).
               </p>
             )}
 
@@ -579,7 +579,7 @@ export function WifiConfigPanel({
 
           {approvedRouters.length === 0 && pendingRouters.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Chưa có Router văn phòng nào. Hãy tải tệp <code>hana-wifi-cham-cong.bat</code> chạy thử trên 1 máy ở Văn phòng 1 và 1 máy ở Văn phòng 2 — hệ thống sẽ tự gửi mã Router + tọa độ GPS về đây để bạn xem trên Google Maps và bấm Duyệt.
+              Chưa có Router văn phòng nào. Hãy tải tệp <code>cai-dat-cham-cong-wifi.bat</code> và bấm đúp 1 lần trên máy tính ở Văn phòng 1 và Văn phòng 2 — hệ thống sẽ tự gửi mã Router + tọa độ GPS về đây để bạn xem trên Google Maps và bấm Duyệt.
             </p>
           ) : null}
 

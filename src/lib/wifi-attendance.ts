@@ -307,11 +307,12 @@ export function resolveRouterDecision(input: {
 }
 
 /**
- * Tạo 1 tệp `.bat` DUY NHẤT dùng chung cho MỌI văn phòng (Windows 10/11, không cần cài Node/Python).
- * Tự động đọc:
- *   1. Gateway MAC của cục Router văn phòng (để phân biệt VP1 / VP2 / mạng ngoài công ty).
- *   2. Tọa độ GPS từ Windows Location Services (nếu máy bật Vị trí) để quản trị xem Google Maps và bấm Duyệt.
- *   3. Toàn bộ thiết bị đang nối mạng LAN/Wi-Fi để chấm công tự động.
+ * Tạo 1 tệp cài đặt DUY NHẤT (`cai-dat-cham-cong-wifi.bat`) dùng chung cho MỌI văn phòng (Windows 10/11).
+ * Chỉ cần bấm đúp 1 LẦN DUY NHẤT (không cần quyền Admin, không cần Node/Python, không phải mở shell:startup):
+ *   1. Tự cài script vào `%LOCALAPPDATA%\HanaPower\wifi-agent.ps1` & tự thay thế bản cũ nếu đang chạy.
+ *   2. Tự đăng ký khởi động cùng Windows (`HKCU\...\Run`) qua launcher ẩn (`run-hidden.vbs`, không hiện cửa sổ đen).
+ *   3. Tự chạy ngầm ngay lập tức + kiểm tra đồng bộ thử 1 lần để báo kết quả trực tiếp.
+ *   4. Tự tạo sẵn tệp `go-bo-cham-cong-wifi.bat` để gỡ sạch khi không dùng nữa.
  */
 export function buildWindowsBatScript(appUrl: string, token: string, intervalSeconds = 60): string {
   const cleanUrl = appUrl.replace(/\/+$/, "");
@@ -322,49 +323,128 @@ export function buildWindowsBatScript(appUrl: string, token: string, intervalSec
   return [
     "@echo off",
     "chcp 65001 >nul",
-    "title HANA Power - Cham Cong Wi-Fi Tu Dong (Da Van Phong)",
-    "echo =========================================================",
-    "echo   HANA Power - Agent Cham Cong Wi-Fi Tu Dong",
-    "echo   Dung chung 1 tep cho moi van phong (tu nhan Router + GPS)",
-    "echo   Giu cua so nay chay (hoac tha vao shell:startup)",
-    "echo   Nhan Ctrl+C de dung.",
-    "echo =========================================================",
-    "powershell -NoProfile -ExecutionPolicy Bypass -Command ^",
-    `  "$url='${safeUrl}/api/attendance/wifi-sync'; $token='${safeToken}'; $interval=${interval}; $hostName=$env:COMPUTERNAME; ` +
-      "function Get-WinGps { try { Add-Type -AssemblyName System.Device -ErrorAction Stop; $w = New-Object System.Device.Location.GeoCoordinateWatcher('Default'); $w.Start(); for ($i=0; $i -lt 25; $i++) { if (-not $w.Position.Location.IsUnknown) { break }; Start-Sleep -Milliseconds 100 }; $loc = $w.Position.Location; $w.Stop(); $w.Dispose(); if (-not $loc.IsUnknown) { return @{ lat=[math]::Round($loc.Latitude,6); lng=[math]::Round($loc.Longitude,6); accuracy=[math]::Round($loc.HorizontalAccuracy,1) } } } catch {}; return $null }; " +
-      "while ($true) { " +
-      "try { " +
-      "$gwRoute = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric | Select-Object -First 1; " +
-      "$gwIp = if ($gwRoute) { $gwRoute.NextHop } else { $null }; " +
-      "$ipCfg = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -match '^(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.)' -and $_.PrefixOrigin -ne 'WellKnown' } | Select-Object -First 1; " +
-      "if ($ipCfg) { " +
-      "$parts = $ipCfg.IPAddress.Split('.'); $prefix = $parts[0]+'.'+$parts[1]+'.'+$parts[2]+'.'; " +
-      "$tasks = 1..254 | ForEach-Object { $p = New-Object System.Net.NetworkInformation.Ping; $p.SendPingAsync($prefix+$_, 180) }; " +
-      "[void][System.Threading.Tasks.Task]::WhenAll($tasks).Wait(2500); " +
-      "}; " +
-      "$devs = @(); $seen = @{}; $gwMac = $null; " +
-      "foreach ($line in (arp -a)) { " +
-      "if ($line -match '(\\d+\\.\\d+\\.\\d+\\.\\d+)\\s+([0-9a-fA-F]{2}(?:-[0-9a-fA-F]{2}){5})') { " +
-      "$ip = $matches[1]; $mac = $matches[2].Replace('-',':').ToUpper(); " +
-      "if ($gwIp -and $ip -eq $gwIp) { $gwMac = $mac }; " +
-      "$first = [int]$ip.Split('.')[0]; " +
-      "if ($first -lt 224 -and $mac -ne 'FF:FF:FF:FF:FF:FF' -and -not $seen.ContainsKey($mac)) { $seen[$mac]=$true; $devs += @{ ip=$ip; mac=$mac }; } " +
-      "} " +
-      "}; " +
-      "$gps = Get-WinGps; " +
-      "$payload = @{ host=$hostName; gatewayIp=$gwIp; gatewayMac=$gwMac; gps=$gps; devices=$devs }; " +
-      "$body = $payload | ConvertTo-Json -Depth 5 -Compress; " +
-      "$headers = @{ Authorization=('Bearer ' + $token); 'Content-Type'='application/json' }; " +
-      "$res = Invoke-RestMethod -Uri $url -Method Post -Headers $headers -Body ([System.Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 20; " +
-      "if ($res.routerStatus -eq 'pending') { Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] Cho quan tri duyet van phong (Router ' + $gwMac + ') tren /cham-cong/wifi.') -ForegroundColor Cyan; } " +
-      "elseif ($res.routerStatus -eq 'rejected') { Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] Mang ngoai cong ty (da chan) - khong ghi cham cong.') -ForegroundColor DarkGray; } " +
-      "else { Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] [' + $res.office + '] Dong bo OK: quet ' + $devs.Count + ' thiet bi, khop ' + $res.matched + ' nhan vien.'); } " +
-      "} catch { " +
-      "Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] Loi dong bo: ' + $_.Exception.Message) -ForegroundColor Yellow; " +
-      "}; " +
-      "Start-Sleep -Seconds $interval; " +
-      "}\"",
+    "title Cai dat HANA Power - Cham cong Wi-Fi tu dong",
+    "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$c = Get-Content -LiteralPath '%~f0' -Raw -Encoding UTF8; $ps = ($c -split '###PS_START###', 2)[1]; Invoke-Expression $ps\"",
+    "echo.",
     "pause",
+    "exit /b",
+    "###PS_START###",
+    "$ErrorActionPreference = 'Stop'",
+    "$dir = Join-Path $env:LOCALAPPDATA 'HanaPower'",
+    "New-Item -ItemType Directory -Force -Path $dir | Out-Null",
+    "$agentPath = Join-Path $dir 'wifi-agent.ps1'",
+    "$vbsPath = Join-Path $dir 'run-hidden.vbs'",
+    "$logPath = Join-Path $dir 'wifi-agent.log'",
+    "$uninstallPath = Join-Path $dir 'go-bo-cham-cong-wifi.bat'",
+    "",
+    "# Dung tien trinh agent cu neu dang chay",
+    "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like '*HanaPower*wifi-agent.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }",
+    "",
+    "$agentCode = @'",
+    `$url = '${safeUrl}/api/attendance/wifi-sync'`,
+    `$token = '${safeToken}'`,
+    `$interval = ${interval}`,
+    "$hostName = $env:COMPUTERNAME",
+    "$logFile = Join-Path $env:LOCALAPPDATA 'HanaPower\\wifi-agent.log'",
+    "function Write-AgentLog($msg) {",
+    "  $line = '[' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '] ' + $msg",
+    "  try {",
+    "    if ((Test-Path $logFile) -and (Get-Item $logFile).Length -gt 524288) { Remove-Item $logFile -Force -ErrorAction SilentlyContinue }",
+    "    Add-Content -LiteralPath $logFile -Value $line -Encoding UTF8",
+    "  } catch {}",
+    "}",
+    "function Get-WinGps {",
+    "  try {",
+    "    Add-Type -AssemblyName System.Device -ErrorAction Stop",
+    "    $w = New-Object System.Device.Location.GeoCoordinateWatcher('Default')",
+    "    $w.Start()",
+    "    for ($i = 0; $i -lt 25; $i++) {",
+    "      if (-not $w.Position.Location.IsUnknown) { break }",
+    "      Start-Sleep -Milliseconds 100",
+    "    }",
+    "    $loc = $w.Position.Location",
+    "    $w.Stop(); $w.Dispose()",
+    "    if (-not $loc.IsUnknown) {",
+    "      return @{ lat = [math]::Round($loc.Latitude, 6); lng = [math]::Round($loc.Longitude, 6); accuracy = [math]::Round($loc.HorizontalAccuracy, 1) }",
+    "    }",
+    "  } catch {}",
+    "  return $null",
+    "}",
+    "function Invoke-HanaWifiSync {",
+    "  $gwRoute = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric | Select-Object -First 1",
+    "  $gwIp = if ($gwRoute) { $gwRoute.NextHop } else { $null }",
+    "  $ipCfg = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -match '^(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.)' -and $_.PrefixOrigin -ne 'WellKnown' } | Select-Object -First 1",
+    "  if ($ipCfg) {",
+    "    $parts = $ipCfg.IPAddress.Split('.')",
+    "    $prefix = $parts[0] + '.' + $parts[1] + '.' + $parts[2] + '.'",
+    "    $tasks = 1..254 | ForEach-Object { $p = New-Object System.Net.NetworkInformation.Ping; $p.SendPingAsync($prefix + $_, 180) }",
+    "    [void][System.Threading.Tasks.Task]::WhenAll($tasks).Wait(2500)",
+    "  }",
+    "  $devs = @(); $seen = @{}; $gwMac = $null",
+    "  foreach ($line in (arp -a)) {",
+    "    if ($line -match '(\\d+\\.\\d+\\.\\d+\\.\\d+)\\s+([0-9a-fA-F]{2}(?:-[0-9a-fA-F]{2}){5})') {",
+    "      $ip = $matches[1]; $mac = $matches[2].Replace('-', ':').ToUpper()",
+    "      if ($gwIp -and $ip -eq $gwIp) { $gwMac = $mac }",
+    "      $first = [int]$ip.Split('.')[0]",
+    "      if ($first -lt 224 -and $mac -ne 'FF:FF:FF:FF:FF:FF' -and -not $seen.ContainsKey($mac)) { $seen[$mac] = $true; $devs += @{ ip = $ip; mac = $mac } }",
+    "    }",
+    "  }",
+    "  $gps = Get-WinGps",
+    "  $payload = @{ host = $hostName; gatewayIp = $gwIp; gatewayMac = $gwMac; gps = $gps; devices = $devs }",
+    "  $body = $payload | ConvertTo-Json -Depth 5 -Compress",
+    "  $headers = @{ Authorization = ('Bearer ' + $token); 'Content-Type' = 'application/json' }",
+    "  $res = Invoke-RestMethod -Uri $url -Method Post -Headers $headers -Body ([System.Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 20",
+    "  if ($res.routerStatus -eq 'pending') { Write-AgentLog ('Cho duyet van phong (Router ' + $gwMac + ')') }",
+    "  elseif ($res.routerStatus -eq 'rejected') { Write-AgentLog 'Mang ngoai cong ty (da chan)' }",
+    "  else { Write-AgentLog ('[' + $res.office + '] OK: quet ' + $devs.Count + ' thiet bi, khop ' + $res.matched + ' NV') }",
+    "  return @{ res = $res; count = $devs.Count; gwMac = $gwMac; hasGps = ($null -ne $gps) }",
+    "}",
+    "if ($args -contains '-Once') {",
+    "  $r = Invoke-HanaWifiSync",
+    "  if ($r.res.routerStatus -eq 'pending') { Write-Host ('  -> Router ' + $r.gwMac + ' da gui len HANA Power (GPS: ' + $(if ($r.hasGps) {'CO'} else {'CHUA BAT VI TRI'}) + '). Vao /cham-cong/wifi bam Duyet!') -ForegroundColor Cyan }",
+    "  elseif ($r.res.routerStatus -eq 'rejected') { Write-Host '  -> Mang nay da bi chan (mang ngoai cong ty).' -ForegroundColor DarkGray }",
+    "  else { Write-Host ('  -> [' + $r.res.office + '] Dong bo OK: quet ' + $r.count + ' thiet bi, khop ' + $r.res.matched + ' nhan vien.') -ForegroundColor Green }",
+    "  exit 0",
+    "}",
+    "while ($true) {",
+    "  try { [void](Invoke-HanaWifiSync) } catch { Write-AgentLog ('Loi: ' + $_.Exception.Message) }",
+    "  Start-Sleep -Seconds $interval",
+    "}",
+    "'@",
+    "Set-Content -LiteralPath $agentPath -Value $agentCode -Encoding UTF8",
+    "",
+    "$vbsCode = 'CreateObject(\"WScript.Shell\").Run \"powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File \"\"' + $agentPath + '\"\"\", 0, False'",
+    "Set-Content -LiteralPath $vbsPath -Value $vbsCode -Encoding ASCII",
+    "",
+    "# Dang ky tu dong chay ngam moi khi bat Windows (khong can quyen Admin)",
+    "$runKey = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'",
+    "New-ItemProperty -Path $runKey -Name 'HanaPowerWifiAttendance' -Value ('wscript.exe \"' + $vbsPath + '\"') -PropertyType String -Force | Out-Null",
+    "",
+    "# Tao san tep go bo",
+    "$uninstallCode = @(",
+    "  '@echo off',",
+    "  'chcp 65001 >nul',",
+    "  'powershell -NoProfile -ExecutionPolicy Bypass -Command \"Remove-ItemProperty -Path HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run -Name HanaPowerWifiAttendance -ErrorAction SilentlyContinue; Get-CimInstance Win32_Process -Filter \\\"Name=''powershell.exe''\\\" | Where-Object { $_.CommandLine -like ''*HanaPower*wifi-agent.ps1*'' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }\"',",
+    "  'echo Da tat va go bo tu dong cham cong Wi-Fi HANA Power.',",
+    "  'pause'",
+    ") -join \"`r`n\"",
+    "Set-Content -LiteralPath $uninstallPath -Value $uninstallCode -Encoding ASCII",
+    "",
+    "Write-Host '=========================================================' -ForegroundColor Cyan",
+    "Write-Host '  CAI DAT THANH CONG - HANA POWER CHAM CONG WI-FI TU DONG' -ForegroundColor Green",
+    "Write-Host '=========================================================' -ForegroundColor Cyan",
+    "Write-Host '  1. Da dang ky TU DONG CHAY NGAM moi khi bat may Windows.'",
+    "Write-Host '  2. Khong hien cua so den, khong can mo lai tep nay nua.'",
+    "Write-Host ('  3. Thu muc cai dat & go bo: ' + $dir)",
+    "Write-Host '  4. Dang kiem tra ket noi lan dau...'",
+    "try {",
+    "  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $agentPath -Once",
+    "} catch {",
+    "  Write-Host ('  -> Loi ket noi thu: ' + $_.Exception.Message) -ForegroundColor Yellow",
+    "}",
+    "Start-Process -FilePath 'wscript.exe' -ArgumentList ('\"' + $vbsPath + '\"')",
+    "Write-Host ''",
+    "Write-Host 'He thong dang chay ngam. Ban co the DONG cua so nay ngay bay gio!' -ForegroundColor Green",
     "",
   ].join("\r\n");
 }

@@ -167,12 +167,15 @@ describe("parseArpDevices & buildWindowsBatScript", () => {
     ]);
   });
 
-  it("tạo 1 tệp .bat dùng chung chứa đúng URL, khóa, đọc Gateway MAC và Windows GPS", () => {
+  it("tạo 1 bộ cài Windows (.bat) bấm 1 lần tự khởi động cùng Windows, chạy ngầm và đọc Gateway MAC + GPS", () => {
     const bat = buildWindowsBatScript("https://hanapower.vercel.app/", "hpw_secret123", 60);
     expect(bat).toContain("https://hanapower.vercel.app/api/attendance/wifi-sync");
     expect(bat).toContain("hpw_secret123");
     expect(bat).toContain("GeoCoordinateWatcher");
-    expect(bat).toContain("gatewayMac=$gwMac");
+    expect(bat).toContain("gatewayMac = $gwMac");
+    expect(bat).toContain("HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run");
+    expect(bat).toContain("run-hidden.vbs");
+    expect(bat).toContain("go-bo-cham-cong-wifi.bat");
   });
 });
 
