@@ -54,6 +54,7 @@ export default async function WifiAttendancePage() {
   const rawCfg = cfgRes.data as Record<string, unknown> | null;
   const config: WifiConfigDto = {
     enabled: Boolean(rawCfg?.enabled ?? false),
+    block_overnight: rawCfg?.block_overnight !== false,
     office_ssid: String(rawCfg?.office_ssid ?? ""),
     sync_token_preview: (rawCfg?.sync_token_preview as string | null) ?? null,
     min_checkout_minutes: Number(rawCfg?.min_checkout_minutes ?? 10),
@@ -72,6 +73,8 @@ export default async function WifiAttendancePage() {
     device_label: (d.device_label as string | null) ?? null,
     is_active: Boolean(d.is_active),
     last_seen_at: (d.last_seen_at as string | null) ?? null,
+    overnight_seen_date: (d.overnight_seen_date as string | null) ?? null,
+    overnight_seen_at: (d.overnight_seen_at as string | null) ?? null,
   }));
 
   const assignedMacs = new Set(devices.map((d) => d.mac_address));
@@ -113,6 +116,7 @@ export default async function WifiAttendancePage() {
           unassignedSeen={unassignedSeen}
           officeAgents={officeAgents}
           people={staffPeople}
+          today={ctx.today}
           timezone={ctx.timezone}
           canManage={canManage}
         />

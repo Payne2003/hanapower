@@ -13,6 +13,7 @@ import { Disclosure } from "@/components/disclosure";
 import { DataTable } from "@/components/data-table";
 import { RpcButton } from "@/components/rpc-button";
 import { RpcForm } from "@/components/rpc-form";
+import { Alert } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Chấm công" };
@@ -39,15 +40,27 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const supabase = await createSupabaseServerClient();
   const manage = can(ctx, "payroll.manage");
   const view = can(ctx, "payroll.view");
-  const [{ data }, L, locked, wifiCfgRes] = await Promise.all([
+  const [{ data }, L, locked, wifiCfgRes, overnightRes] = await Promise.all([
     supabase.from("attendance_records").select("*").gte("work_date", from).lte("work_date", to).order("work_date", { ascending: false }),
     loadLookups(["people"]),
     supabase.from("payroll_periods").select("status").eq("year", Number(month.slice(0, 4))).eq("month", Number(month.slice(5))).maybeSingle(),
     view
-      ? supabase.from("wifi_attendance_config").select("enabled, last_sync_at").eq("org_id", ctx.org_id).maybeSingle()
+      ? supabase.from("wifi_attendance_config").select("enabled, block_overnight, last_sync_at").eq("org_id", ctx.org_id).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    supabase
+      .from("staff_wifi_devices")
+      .select("user_id, mac_address, device_label, overnight_seen_at")
+      .eq("org_id", ctx.org_id)
+      .eq("is_active", true)
+      .eq("overnight_seen_date", ctx.today),
   ]);
   const wifiEnabled = Boolean(!wifiCfgRes.error && wifiCfgRes.data?.enabled);
+  const overnightDevices = overnightRes.error ? [] : ((overnightRes.data ?? []) as Row[]);
+  const myOvernight = overnightDevices.find((d) => d.user_id === ctx.user_id);
+  const peopleMap = new Map(L.people ?? []);
+  const overnightNames = Array.from(
+    new Set(overnightDevices.map((d) => peopleMap.get(String(d.user_id)) ?? "Nhân viên")),
+  );
   const rows = (data ?? []) as Row[];
   const mine = rows.filter((r) => r.user_id === ctx.user_id);
   const today = rows.find((r) => r.user_id === ctx.user_id && r.work_date === ctx.today);
@@ -119,6 +132,22 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
           ) : undefined
         }
       />
+
+      {view && overnightNames.length > 0 ? (
+        <Alert tone="warning">
+          <strong>Cảnh báo thiết bị ở lại văn phòng qua đêm ({overnightNames.length} nhân sự):</strong>{" "}
+          {overnightNames.join(", ")} có điện thoại vẫn kết nối Wi-Fi trong khung 01:00–05:30 hôm nay nên hệ thống đã tạm chặn tự ghi giờ vào (nghi để quên máy hoặc ở lại văn phòng).{" "}
+          <Link href="/cham-cong/wifi" className="font-semibold underline">
+            Xem chi tiết / Bỏ chặn
+          </Link>
+        </Alert>
+      ) : null}
+
+      {myOvernight && !today?.check_in ? (
+        <Alert tone="info">
+          Điện thoại của bạn có mặt ở Wi-Fi văn phòng xuyên đêm lúc <strong>{clock(myOvernight.overnight_seen_at)}</strong> nên hệ thống tạm không tự ghi giờ vào. Nếu hôm nay bạn làm việc, chỉ cần bấm <strong>Chấm công vào</strong> bên dưới (giờ ra cuối ngày vẫn tự ghi bình thường).
+        </Alert>
+      ) : null}
 
       {/* Hôm nay */}
       <Card>

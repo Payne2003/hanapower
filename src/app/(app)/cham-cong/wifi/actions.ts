@@ -12,6 +12,7 @@ const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 const configSchema = z.object({
   enabled: z.string().optional(),
+  block_overnight: z.string().optional(),
   office_ssid: z.string().trim().max(120).optional(),
   min_checkout_minutes: z.coerce.number().int().min(0).max(480),
   active_start_time: z.string().trim().regex(HHMM, "Giờ bắt đầu phải theo định dạng HH:MM (ví dụ 06:30)"),
@@ -25,8 +26,8 @@ const assignSchema = z.object({
 });
 
 function dbErrorMessage(message: string): string {
-  if (/does not exist|could not find the table|schema cache/i.test(message)) {
-    return "Cơ sở dữ liệu chưa chạy bản cập nhật Wi-Fi chấm công (migration 20261217000300_wifi_attendance.sql). Vào GitHub Actions chạy 'Cập nhật cơ sở dữ liệu cloud' rồi thử lại.";
+  if (/does not exist|could not find the table|schema cache|column .* does not exist/i.test(message)) {
+    return "Cơ sở dữ liệu chưa chạy bản cập nhật Wi-Fi chấm công mới nhất. Vào GitHub Actions chạy 'Cập nhật cơ sở dữ liệu cloud' rồi thử lại.";
   }
   return message;
 }
@@ -46,11 +47,13 @@ export async function saveWifiConfigAction(
   }
 
   const enabled = parsed.data.enabled === "on" || parsed.data.enabled === "true";
+  const blockOvernight = parsed.data.block_overnight === "on" || parsed.data.block_overnight === "true";
   const admin = createSupabaseAdminClient();
   const { error } = await admin.from("wifi_attendance_config").upsert(
     {
       org_id: ctx.org_id,
       enabled,
+      block_overnight: blockOvernight,
       office_ssid: parsed.data.office_ssid || null,
       min_checkout_minutes: parsed.data.min_checkout_minutes,
       active_start_time: parsed.data.active_start_time,
@@ -174,6 +177,23 @@ export async function toggleWifiDeviceAction(deviceId: string, isActive: boolean
   if (error) return { ok: false, error: dbErrorMessage(error.message) };
   revalidatePath("/cham-cong/wifi");
   return { ok: true };
+}
+
+export async function clearOvernightFlagAction(deviceId: string): Promise<ActionResult> {
+  const ctx = await requireContext();
+  if (!can(ctx, "payroll.manage")) {
+    return { ok: false, error: "Bạn không có quyền bỏ chặn thiết bị." };
+  }
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin
+    .from("staff_wifi_devices")
+    .update({ overnight_seen_date: null, overnight_seen_at: null })
+    .eq("id", deviceId)
+    .eq("org_id", ctx.org_id);
+  if (error) return { ok: false, error: dbErrorMessage(error.message) };
+  revalidatePath("/cham-cong/wifi");
+  revalidatePath("/cham-cong");
+  return { ok: true, message: "Đã bỏ chặn qua đêm cho thiết bị hôm nay." };
 }
 
 export async function deleteWifiDeviceAction(deviceId: string): Promise<ActionResult> {

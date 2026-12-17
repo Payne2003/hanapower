@@ -21,6 +21,7 @@ import { Field, Input, Select } from "@/components/ui/form";
 import { buildWindowsBatScript, guessDeviceKind, isRandomizedMac } from "@/lib/wifi-attendance";
 import {
   assignWifiDeviceAction,
+  clearOvernightFlagAction,
   deleteWifiDeviceAction,
   regenerateWifiTokenAction,
   saveWifiConfigAction,
@@ -29,6 +30,7 @@ import {
 
 export type WifiConfigDto = {
   enabled: boolean;
+  block_overnight: boolean;
   office_ssid: string;
   sync_token_preview: string | null;
   min_checkout_minutes: number;
@@ -47,6 +49,8 @@ export type StaffWifiDeviceDto = {
   device_label: string | null;
   is_active: boolean;
   last_seen_at: string | null;
+  overnight_seen_date: string | null;
+  overnight_seen_at: string | null;
 };
 
 export type SeenWifiDeviceDto = {
@@ -99,6 +103,7 @@ export function WifiConfigPanel({
   unassignedSeen,
   officeAgents,
   people,
+  today,
   timezone,
   canManage,
 }: {
@@ -107,6 +112,7 @@ export function WifiConfigPanel({
   unassignedSeen: SeenWifiDeviceDto[];
   officeAgents: OfficeAgentDto[];
   people: [string, string][];
+  today: string;
   timezone: string;
   canManage: boolean;
 }) {
@@ -190,6 +196,14 @@ export function WifiConfigPanel({
     });
   };
 
+  const handleClearOvernight = (device: StaffWifiDeviceDto) => {
+    setActionMsg(null);
+    startTransition(async () => {
+      const res = await clearOvernightFlagAction(device.id);
+      setActionMsg({ ok: res.ok, text: res.ok ? (res.message ?? "Đã bỏ chặn hôm nay.") : res.error });
+    });
+  };
+
   const handleDeleteDevice = (device: StaffWifiDeviceDto) => {
     if (!window.confirm(`Xóa thiết bị ${device.mac_address} của ${device.user_name}?`)) return;
     setActionMsg(null);
@@ -226,6 +240,22 @@ export function WifiConfigPanel({
                   className="size-4 accent-primary"
                 />
                 Bật tự động chấm công khi điện thoại nhân viên nối Wi-Fi công ty
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  name="block_overnight"
+                  defaultChecked={config.block_overnight}
+                  disabled={!canManage}
+                  className="mt-0.5 size-4 accent-primary"
+                />
+                <span>
+                  <span className="font-medium">Chặn tự ghi giờ vào nếu điện thoại ở lại qua đêm (01:00–05:30)</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    Phát hiện máy bị bỏ quên hoặc ở lại văn phòng xuyên đêm: hiện cảnh báo vàng, buộc bấm Chấm công vào tay (nếu hôm sau làm việc; giờ ra vẫn tự ghi).
+                  </span>
+                </span>
               </label>
 
               <Field
@@ -559,6 +589,7 @@ export function WifiConfigPanel({
                 <tbody>
                   {devices.map((d) => {
                     const randomMac = isRandomizedMac(d.mac_address);
+                    const overnightToday = d.overnight_seen_date === today;
                     return (
                       <tr key={d.id} className="border-b last:border-0">
                         <td className="py-2.5 pr-3 font-medium">{d.user_name}</td>
@@ -567,12 +598,21 @@ export function WifiConfigPanel({
                           {d.device_label ? (
                             <div className="text-xs text-muted-foreground">{d.device_label}</div>
                           ) : null}
-                          {randomMac ? (
-                            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-300">
-                              <AlertTriangle className="size-3" aria-hidden />
-                              MAC ngẫu nhiên — có thể tự đổi sau vài ngày
-                            </span>
-                          ) : null}
+                          <div className="mt-1 flex flex-wrap gap-1.5">
+                            {overnightToday ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-300">
+                                <AlertTriangle className="size-3" aria-hidden />
+                                Qua đêm tại văn phòng ({fmtDateTime(d.overnight_seen_at, timezone)})
+                                {config.block_overnight ? " · Đã chặn tự vào hôm nay" : ""}
+                              </span>
+                            ) : null}
+                            {randomMac ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-300">
+                                <AlertTriangle className="size-3" aria-hidden />
+                                MAC ngẫu nhiên — có thể tự đổi sau vài ngày
+                              </span>
+                            ) : null}
+                          </div>
                         </td>
                         <td className="py-2.5 pr-3 text-xs tabular-nums text-muted-foreground">
                           {fmtDateTime(d.last_seen_at, timezone)}
@@ -590,7 +630,18 @@ export function WifiConfigPanel({
                         </td>
                         {canManage ? (
                           <td className="py-2.5 text-right">
-                            <div className="inline-flex items-center gap-1.5">
+                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                              {overnightToday ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="soft"
+                                  disabled={isPending}
+                                  onClick={() => handleClearOvernight(d)}
+                                >
+                                  Bỏ chặn hôm nay
+                                </Button>
+                              ) : null}
                               <Button
                                 type="button"
                                 size="sm"

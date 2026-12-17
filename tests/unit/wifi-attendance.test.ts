@@ -3,6 +3,8 @@ import {
   buildWindowsBatScript,
   computeWifiAttendancePatch,
   guessDeviceKind,
+  isBlockedByOvernight,
+  isOvernightWindow,
   isRandomizedMac,
   isWithinWorkWindow,
   normalizeMac,
@@ -38,7 +40,7 @@ describe("normalizeMac & isRandomizedMac", () => {
   });
 });
 
-describe("orgTodayIso & isWithinWorkWindow", () => {
+describe("orgTodayIso, isWithinWorkWindow & overnight guard", () => {
   it("tính đúng ngày và khung giờ theo múi giờ Việt Nam (Asia/Ho_Chi_Minh)", () => {
     // 2026-12-17T01:05:00Z = 08:05 sáng giờ Việt Nam
     const morningVN = new Date("2026-12-17T01:05:00Z");
@@ -53,6 +55,24 @@ describe("orgTodayIso & isWithinWorkWindow", () => {
     const midnightVN = new Date("2026-12-16T20:00:00Z");
     expect(orgTodayIso(midnightVN, "Asia/Ho_Chi_Minh").workDate).toBe("2026-12-17");
     expect(isWithinWorkWindow(midnightVN, "Asia/Ho_Chi_Minh", "06:30", "22:00")).toBe(false);
+  });
+
+  it("phát hiện đúng khung xuyên đêm 01:00–05:30 và chỉ chặn đúng ngày đó khi bật block_overnight", () => {
+    // 00:30 VN (UTC+7 -> 17:30 UTC hôm trước): vẫn chưa vào khung xuyên đêm (cho phép tăng ca khuya về muộn)
+    expect(isOvernightWindow(new Date("2026-12-16T17:30:00Z"), "Asia/Ho_Chi_Minh")).toBe(false);
+    // 01:00 VN -> bắt đầu khung xuyên đêm
+    expect(isOvernightWindow(new Date("2026-12-16T18:00:00Z"), "Asia/Ho_Chi_Minh")).toBe(true);
+    // 03:15 VN -> trong khung xuyên đêm
+    expect(isOvernightWindow(new Date("2026-12-16T20:15:00Z"), "Asia/Ho_Chi_Minh")).toBe(true);
+    // 05:30 VN -> cuối khung xuyên đêm
+    expect(isOvernightWindow(new Date("2026-12-16T22:30:00Z"), "Asia/Ho_Chi_Minh")).toBe(true);
+    // 06:00 VN -> hết khung xuyên đêm
+    expect(isOvernightWindow(new Date("2026-12-16T23:00:00Z"), "Asia/Ho_Chi_Minh")).toBe(false);
+
+    expect(isBlockedByOvernight("2026-12-17", "2026-12-17", true)).toBe(true);
+    expect(isBlockedByOvernight("2026-12-16", "2026-12-17", true)).toBe(false);
+    expect(isBlockedByOvernight("2026-12-17", "2026-12-17", false)).toBe(false);
+    expect(isBlockedByOvernight(null, "2026-12-17", true)).toBe(false);
   });
 });
 

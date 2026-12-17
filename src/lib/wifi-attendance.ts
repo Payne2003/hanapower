@@ -130,6 +130,28 @@ export function isWithinWorkWindow(now: Date, timezone: string, startHHMM: strin
   return cur >= startMin || cur <= endMin;
 }
 
+export const OVERNIGHT_START_HHMM = "01:00";
+export const OVERNIGHT_END_HHMM = "05:30";
+
+/** Kiểm tra thời điểm hiện tại có nằm trong khung đêm khuya (01:00–05:30) để phát hiện thiết bị ở lại văn phòng xuyên đêm. */
+export function isOvernightWindow(
+  now: Date,
+  timezone: string,
+  startHHMM = OVERNIGHT_START_HHMM,
+  endHHMM = OVERNIGHT_END_HHMM,
+): boolean {
+  return isWithinWorkWindow(now, timezone, startHHMM, endHHMM);
+}
+
+/** Thiết bị bị chặn tự chấm công hôm nay nếu bật `blockOvernight` và vừa bị phát hiện xuyên đêm cùng ngày `workDate`. */
+export function isBlockedByOvernight(
+  overnightSeenDate: string | null | undefined,
+  workDate: string,
+  blockOvernight: boolean,
+): boolean {
+  return Boolean(blockOvernight && overnightSeenDate && overnightSeenDate === workDate);
+}
+
 /** Gợi ý nhanh loại thiết bị dựa trên tên máy trong mạng LAN để nhắc HR không gán nhầm máy tính để cố định ở văn phòng. */
 export function guessDeviceKind(hostname: string | null | undefined): "phone" | "computer" | "unknown" {
   const h = (hostname ?? "").trim();

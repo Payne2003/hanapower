@@ -3,6 +3,8 @@ import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
   computeWifiAttendancePatch,
+  isBlockedByOvernight,
+  isOvernightWindow,
   isWithinWorkWindow,
   normalizeMac,
   orgTodayIso,
@@ -63,7 +65,7 @@ export async function POST(request: NextRequest) {
   const tokenHash = hashSyncToken(rawToken);
   const { data: cfg, error: cfgErr } = await admin
     .from("wifi_attendance_config")
-    .select("org_id, enabled, sync_token_hash, min_checkout_minutes, active_start_time, active_end_time")
+    .select("org_id, enabled, sync_token_hash, min_checkout_minutes, active_start_time, active_end_time, block_overnight")
     .eq("sync_token_hash", tokenHash)
     .maybeSingle();
 
@@ -147,7 +149,7 @@ export async function POST(request: NextRequest) {
   // Tìm thiết bị nhân viên khớp MAC
   const { data: matchedDevices, error: devErr } = await admin
     .from("staff_wifi_devices")
-    .select("id, user_id, mac_address")
+    .select("id, user_id, mac_address, overnight_seen_date")
     .eq("org_id", orgId)
     .eq("is_active", true)
     .in("mac_address", macList);
@@ -180,6 +182,27 @@ export async function POST(request: NextRequest) {
 
   const timezone = (orgRow?.timezone as string | undefined) ?? "Asia/Ho_Chi_Minh";
   const { workDate, year, month } = orgTodayIso(now, timezone);
+
+  // Phát hiện thiết bị ở lại văn phòng xuyên đêm (01:00–05:30)
+  if (isOvernightWindow(now, timezone)) {
+    if (deviceIds.length > 0) {
+      await admin
+        .from("staff_wifi_devices")
+        .update({ overnight_seen_date: workDate, overnight_seen_at: nowIso })
+        .in("id", deviceIds);
+    }
+    return NextResponse.json({
+      ok: true,
+      enabled: true,
+      workDate,
+      scanned: macList.length,
+      matched: activeUserIds.length,
+      checkedIn: 0,
+      checkedOut: 0,
+      overnightFlagged: deviceIds.length,
+      outsideWorkWindow: true,
+    });
+  }
 
   const startHHMM = (cfg.active_start_time as string | undefined) ?? "06:30";
   const endHHMM = (cfg.active_end_time as string | undefined) ?? "22:00";
@@ -223,6 +246,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, enabled: true, workDate, scanned: macList.length, matched: 0, checkedIn: 0, checkedOut: 0 });
   }
 
+  const blockOvernight = cfg.block_overnight !== false;
+  // Nhân viên chỉ bị chặn tự check-in nếu TẤT CẢ các thiết bị khớp hôm nay đều bị đánh dấu ở qua đêm
+  const userHasCleanDevice = new Set<string>();
+  for (const d of matchedDevices ?? []) {
+    const uid = d.user_id as string;
+    if (!isBlockedByOvernight(d.overnight_seen_date as string | null, workDate, blockOvernight)) {
+      userHasCleanDevice.add(uid);
+    }
+  }
+
   const { data: existingRows } = await admin
     .from("attendance_records")
     .select("id, user_id, status, check_in, check_out")
@@ -245,9 +278,17 @@ export async function POST(request: NextRequest) {
   const minCheckoutMinutes = Number(cfg.min_checkout_minutes ?? 10);
   let checkedIn = 0;
   let checkedOut = 0;
+  let blockedOvernight = 0;
 
   for (const userId of activeUserIds) {
-    const decision = computeWifiAttendancePatch(byUser.get(userId) ?? null, nowIso, minCheckoutMinutes, officeName);
+    const existing = byUser.get(userId) ?? null;
+    // Nếu thiết bị ở lại qua đêm: chặn tự check-in buổi sáng, nhưng nếu nhân viên đã tự bấm Chấm công vào rồi thì vẫn tự ghi giờ ra khi về.
+    if (!userHasCleanDevice.has(userId) && (!existing || !existing.check_in)) {
+      blockedOvernight++;
+      continue;
+    }
+
+    const decision = computeWifiAttendancePatch(existing, nowIso, minCheckoutMinutes, officeName);
     if (decision.kind === "insert") {
       const { error: insErr } = await admin.from("attendance_records").insert({
         org_id: orgId,
@@ -278,6 +319,7 @@ export async function POST(request: NextRequest) {
     matched: activeUserIds.length,
     checkedIn,
     checkedOut,
+    blockedOvernight,
     skippedLocked: false,
   });
 }
