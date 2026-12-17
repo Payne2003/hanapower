@@ -7,15 +7,18 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Input } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/alert";
+import { TAM_AN_KINH_DOANH } from "@/lib/feature-flags";
 
 export const metadata: Metadata = { title: "Tìm kiếm" };
 
 type Hit = { id: string; label: string; sub?: string | null };
-const GROUPS: [string, string, (id: string) => string | null][] = [
+const BIZ_KEYS = new Set(["leads", "accounts", "contacts", "opportunities", "quotes", "contracts", "products"]);
+const ALL_GROUPS: [string, string, (id: string) => string | null][] = [
   ["leads", "Lead", (id) => `/lead/${id}`], ["accounts", "Tài khoản", (id) => `/tai-khoan/${id}`], ["contacts", "Liên hệ", (id) => `/lien-he/${id}`],
   ["opportunities", "Cơ hội", (id) => `/co-hoi/${id}`], ["quotes", "Báo giá", (id) => `/bao-gia/${id}`], ["contracts", "Hợp đồng", (id) => `/hop-dong/${id}`],
   ["products", "Sản phẩm", (id) => `/san-pham/${id}`], ["projects", "Dự án", (id) => `/du-an/${id}`], ["videos", "Video", (id) => `/video/${id}`], ["people", "Nhân viên", () => null],
 ];
+const GROUPS = TAM_AN_KINH_DOANH ? ALL_GROUPS.filter(([k]) => !BIZ_KEYS.has(k)) : ALL_GROUPS;
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const [, sp] = await Promise.all([requireContext(), searchParams]);

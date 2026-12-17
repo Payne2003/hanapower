@@ -109,7 +109,7 @@ export function ViewToggle({ kanban }: { kanban: boolean }) {
   const sp = useSearchParams();
   const set = (k: boolean) => {
     const p = new URLSearchParams(sp.toString());
-    if (k) p.set("xem", "kanban"); else p.delete("xem");
+    if (k) p.delete("xem"); else p.set("xem", "bang");
     p.delete("trang");
     router.push(`/video?${p.toString()}`, { scroll: false });
   };

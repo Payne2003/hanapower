@@ -163,7 +163,7 @@ test("điện thoại: danh sách video dạng thẻ, không cuộn ngang", asyn
   await page.getByRole("button", { name: "Mở menu" }).click();
   await page.getByRole("link", { name: "Video", exact: true }).click();
   await page.goto("/video?thang=2026-11");
-  await expect(page.getByTestId("video-card").first()).toBeVisible();
+  await expect(page.getByTestId("video-kanban-card").first()).toBeVisible();
   const w = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(w).toBeLessThanOrEqual(390);
 });

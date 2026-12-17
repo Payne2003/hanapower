@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { toUserMessage } from "@/lib/errors";
+import { kickPush } from "@/lib/push";
 import type { ActionResult } from "@/lib/types";
 
 const id = z.guid("Mã không hợp lệ");
@@ -117,6 +118,7 @@ export async function videoAction(_prev: ActionResult | null, fd: FormData): Pro
       return { ok: false, error: "Thao tác không hợp lệ." };
   }
   if (err) return { ok: false, error: err };
+  kickPush();
   revalidatePath(`/video/${p_video_id}`);
   revalidatePath("/video");
   revalidatePath("/");
@@ -143,6 +145,7 @@ export async function createVideoAction(_prev: ActionResult | null, fd: FormData
     p_due_date: s.data.due_date, p_priority: s.data.priority,
   });
   if (error) return { ok: false, error: toUserMessage(error) };
+  kickPush();
   revalidatePath("/video");
   redirect(`/video/${(data as { id: string }).id}`);
 }

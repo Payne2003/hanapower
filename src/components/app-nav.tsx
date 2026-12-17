@@ -82,7 +82,11 @@ function usePageMotion(host: React.RefObject<HTMLElement | null>, routeKey: stri
       const root = el.querySelector("#noi-dung") ?? el;
       for (const r of root.querySelectorAll(ROW_SELECTOR)) {
         if (count >= 16) return;
-        if (seen.has(r) || r.closest("[role=dialog], dialog, [role=menu]") || (r as HTMLElement).offsetHeight === 0) continue;
+        if (
+          seen.has(r) ||
+          r.closest("[role=dialog], dialog, [role=menu], nav[aria-label='Phân trang'], .chart-well, [data-row] ul, dl") ||
+          (r as HTMLElement).offsetHeight === 0
+        ) continue;
         seen.add(r);
         anims.push(r.animate(
           [{ opacity: 0, transform: "translateX(46px)" }, { opacity: 1, transform: "translateX(0)" }],

@@ -16,12 +16,20 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
   }
   const sp = await searchParams;
   const supabase = await createSupabaseServerClient();
-  const [{ data: list }, { data: people }] = await Promise.all([supabase.rpc("chat_list"), supabase.rpc("chat_directory")]);
+  const [{ data: list }, { data: people }, { data: profileAvatars }] = await Promise.all([
+    supabase.rpc("chat_list"),
+    supabase.rpc("chat_directory"),
+    supabase.from("profiles").select("id, avatar_updated_at"),
+  ]);
+  const avatars = Object.fromEntries(
+    ((profileAvatars ?? []) as { id: string; avatar_updated_at: string | null }[]).map((p) => [p.id, p.avatar_updated_at]),
+  );
   return (
     <ChatWorkspace
       me={{ id: ctx.user_id, name: ctx.full_name }}
       initialList={(list ?? []) as never}
       people={(people ?? []) as never}
+      avatars={avatars}
       canCreateChannel={can(ctx, "chat.create_channel")}
       canAnnounce={can(ctx, "chat.announce")}
       canAdmin={can(ctx, "chat.admin")}

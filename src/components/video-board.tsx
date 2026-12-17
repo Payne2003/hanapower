@@ -265,6 +265,7 @@ export function VideoBoard({ videos, selectedVideo, kanban, stages, people, toda
   contents: Opt[]; editors: Opt[]; initialSelected: string | null;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(initialSelected);
+  useEffect(() => { setSelectedId(initialSelected); }, [initialSelected]);
   const [openChecklist, setOpenChecklist] = useState<string | null>(null);
   const lastRow = useRef<string | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);

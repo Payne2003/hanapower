@@ -6,17 +6,16 @@ import { RollNumber } from "@/components/roll-number";
 export function PageHeader({ title, description, actions, eyebrow, className }: {
   title: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode; eyebrow?: React.ReactNode; className?: string;
 }) {
-  // Tên trang đã hiện ở thanh trên, nên tiêu đề lớn chỉ dành cho trình đọc màn hình
-  // (trừ banner chào ở trang chủ). Các nút hành động vẫn hiện.
+  // Tên trang đã hiện ở thanh trên trên máy tính (≥lg), nhưng vẫn cần hiện ở màn hình nhỏ và luôn giữ mô tả (số lượng, ngữ cảnh).
   const banner = className?.includes("studio-banner");
   if (!banner) {
     return (
-      <header className={cn("flex flex-wrap items-center justify-end gap-2", !actions && "contents", className)}>
-        <div className="sr-only">
-          <h1>{title}</h1>
-          {description ? <p>{description}</p> : null}
+      <header className={cn("flex flex-wrap items-center justify-between gap-2", !actions && !description && "lg:contents", className)}>
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight lg:sr-only">{title}</h1>
+          {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div> : null}
       </header>
     );
   }

@@ -1,14 +1,17 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, BellOff, BarChart3, Bookmark, Download, Link2, Mic, Paperclip, ShieldCheck, Square, CornerUpLeft, Hash, Megaphone, MessagesSquare, Pencil, Pin, Plus, Search, Send, SquareCheck, Trash2, Users, X, Phone, Video, MoreVertical, ChevronDown, ChevronRight, MessageSquareReply, Eye } from "lucide-react";
+import { Bell, BellOff, BarChart3, Bookmark, Download, Link2, Mic, Paperclip, ShieldCheck, SmilePlus, Square, CornerUpLeft, Hash, Megaphone, MessagesSquare, Pencil, Pin, Plus, Search, Send, SquareCheck, Trash2, Users, X, Phone, Video, MoreVertical, ChevronDown, ChevronRight, MessageSquareReply, Eye } from "lucide-react";
 import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import type { PublicEnv } from "@/lib/env";
+import { avatarSrc } from "@/lib/avatar";
+import { Avatar as SharedAvatar } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useCall } from "@/components/call/call-provider";
+import { EmojiPicker } from "./emoji-picker";
 
-type Conv = { id: string; kind: "direct" | "group" | "channel" | "announcement"; visibility: string; name: string | null; description: string | null; last_at: string | null; archived: boolean; role: string; pinned: boolean; favorite: boolean; muted: boolean; notify_level: string; post_policy: string; member_count: number; unread: number; mentions: number; last_message: { body: string; sender: string | null; kind: string } | null; other_title: string | null };
+type Conv = { id: string; kind: "direct" | "group" | "channel" | "announcement"; visibility: string; name: string | null; description: string | null; last_at: string | null; archived: boolean; role: string; pinned: boolean; favorite: boolean; muted: boolean; notify_level: string; post_policy: string; member_count: number; unread: number; mentions: number; last_message: { body: string; sender: string | null; kind: string } | null; other_id?: string | null; other_title: string | null };
 type Msg = { id: string; seq: number; kind: string; sender_id: string | null; sender_name: string | null; body: string | null; deleted: boolean; edited: boolean; created_at: string; client_id: string | null; entity: ({ type: string; id: string } & Record<string, unknown>) | null; thread_root: string | null; reply_to: { id: string; seq: number; sender_name: string | null; body: string | null } | null; thread_count: number; reactions: { emoji: string; count: number; mine: boolean }[]; pinned: boolean; bookmarked: boolean; mentions_me: boolean };
 type Pending = { entity?: Record<string, unknown>; client_id: string; body: string; reply_to: string | null; thread: string | null; state: "sending" | "failed"; created_at: string };
 type Person = { id: string; name: string; job_title: string | null; department: string | null };
@@ -24,18 +27,23 @@ async function api<T = unknown>(fn: string, args: Record<string, unknown> = {}):
   } catch { return { error: "Mất kết nối mạng", offline: true }; }
 }
 const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}-xxxxxxxx`);
-const initials = (n: string | null) => (n ?? "?").split(/\s+/).filter(Boolean).slice(-2).map((x) => x[0]).join("").toUpperCase();
 const hhmm = (s: string) => new Date(s).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 const day = (s: string) => { const d = new Date(s), t = new Date(); const y = new Date(); y.setDate(t.getDate() - 1); return d.toDateString() === t.toDateString() ? "Hôm nay" : d.toDateString() === y.toDateString() ? "Hôm qua" : d.toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" }); };
 const short = (s: string | null) => { if (!s) return ""; const d = new Date(s), t = new Date(); return d.toDateString() === t.toDateString() ? hhmm(s) : d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" }); };
 const EMOJI = ["👍", "❤️", "😂", "✅", "🎉"];
 
-function Avatar({ name, kind }: { name: string | null; kind?: string }) {
-  return <span className={cn("grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold", kind === "channel" || kind === "announcement" ? "bg-primary-soft text-primary" : "bg-muted text-foreground")}>
-    {kind === "channel" ? <Hash className="size-4" /> : kind === "announcement" ? <Megaphone className="size-4" /> : initials(name)}</span>;
+function Avatar({ name, kind, userId, avatars }: { name: string | null; kind?: string; userId?: string | null; avatars?: Record<string, string | null> }) {
+  if (kind === "channel" || kind === "announcement") {
+    return (
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
+        {kind === "channel" ? <Hash className="size-4" /> : <Megaphone className="size-4" />}
+      </span>
+    );
+  }
+  return <SharedAvatar name={name} src={avatarSrc(userId, userId ? avatars?.[userId] : null)} className="size-9 text-xs" />;
 }
 
-export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAnnounce, canAdmin, rtEnv, initialConv }: { rtEnv: PublicEnv; canAdmin: boolean; me: { id: string; name: string }; initialList: Conv[]; people: Person[]; canCreateChannel: boolean; canAnnounce: boolean; initialConv: string | null }) {
+export function ChatWorkspace({ me, initialList, people, avatars = {}, canCreateChannel, canAnnounce, canAdmin, rtEnv, initialConv }: { rtEnv: PublicEnv; canAdmin: boolean; me: { id: string; name: string }; initialList: Conv[]; people: Person[]; avatars?: Record<string, string | null>; canCreateChannel: boolean; canAnnounce: boolean; initialConv: string | null }) {
   const [list, setList] = useState<Conv[]>(initialList);
   const [active, setActive] = useState<string | null>(initialConv && initialList.some((c) => c.id === initialConv) ? initialConv : null);
   const [filter, setFilter] = useState<"all" | "unread" | "mentions" | "favorite">("all");
@@ -61,6 +69,22 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
   const [shareDlg, setShareDlg] = useState(false);
   const [recording, setRecording] = useState<null | { rec: MediaRecorder; chunks: Blob[]; started: number }>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const insertEmoji = useCallback((emoji: string) => {
+    const el = composerRef.current;
+    if (!el) { setText((t) => t + emoji); return; }
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    setText((prev) => {
+      const next = prev.slice(0, start) + emoji + prev.slice(end);
+      return next.length <= 8000 ? next : prev;
+    });
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = Math.min(start + emoji.length, 8000);
+      el.setSelectionRange(pos, pos);
+    });
+  }, []);
   const lastTyping = useRef(0);
   const kick = useRef<(() => void) | null>(null);
   const rtLive = useRef(false);
@@ -225,7 +249,7 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
     const grouped = !!prev && prev.sender_id === m.sender_id && !sys && new Date(m.created_at).getTime() - new Date(prev.created_at).getTime() < 5 * 60000 && !prev.deleted;
     return (
       <div key={m.id} id={`m-${m.seq}`} className={cn("group relative flex gap-3 px-4 py-0.5 hover:bg-muted/50", !grouped && "mt-3", m.mentions_me && "bg-primary-soft/40")}>
-        <div className="w-9 shrink-0">{!grouped && <Avatar name={m.sender_name} />}</div>
+        <div className="w-9 shrink-0">{!grouped && <Avatar name={m.sender_name} userId={m.sender_id} avatars={avatars} />}</div>
         <div className="min-w-0 flex-1">
           {!grouped && <div className="flex items-baseline gap-2"><span className="text-sm font-semibold">{m.sender_name ?? "Hệ thống"}</span><span className="text-xs text-muted-foreground">{hhmm(m.created_at)}</span>{m.edited && <span className="text-xs text-muted-foreground">(đã sửa)</span>}</div>}
           {m.reply_to && <div className="mb-0.5 flex items-center gap-1 border-l-2 border-primary/40 pl-2 text-xs text-muted-foreground"><CornerUpLeft className="size-3" />{m.reply_to.sender_name}: {m.reply_to.body ?? "Tin nhắn đã bị xóa"}</div>}
@@ -237,8 +261,9 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
           {(m.pinned || m.bookmarked) && <div className="mt-0.5 flex gap-2 text-xs text-muted-foreground">{m.pinned && <span className="flex items-center gap-0.5"><Pin className="size-3" />Đã ghim</span>}{m.bookmarked && <span className="flex items-center gap-0.5"><Bookmark className="size-3" />Đã lưu</span>}</div>}
         </div>
         {!m.deleted && !sys && (
-          <div className="absolute -top-3 right-4 hidden max-w-full flex-wrap items-center gap-0.5 rounded-lg border bg-card p-0.5 shadow-sm group-hover:flex" role="toolbar" aria-label="Thao tác tin nhắn">
+          <div className="absolute -top-3 right-4 hidden max-w-full flex-wrap items-center gap-0.5 rounded-lg border bg-card p-0.5 shadow-sm group-hover:flex group-focus-within:flex" role="toolbar" aria-label="Thao tác tin nhắn">
             {EMOJI.slice(0, 3).map((e) => <button key={e} className="rounded px-1 text-sm hover:bg-muted" aria-label={`Thả ${e}`} onClick={() => act("chat_react", { p_msg: m.id, p_emoji: e })}>{e}</button>)}
+            <EmojiPicker onPick={(e) => { void act("chat_react", { p_msg: m.id, p_emoji: e }); }} label="Thả biểu tượng" side="bottom" align="right" size="icon-sm" icon={<SmilePlus className="size-3.5" />} />
             <button title="Trả lời" aria-label="Trả lời" className="rounded p-1 hover:bg-muted" onClick={() => setReply(m)}><CornerUpLeft className="size-3.5" /></button>
             {!inThread && <button title="Chuỗi trả lời" aria-label="Chuỗi trả lời" className="rounded p-1 hover:bg-muted" onClick={() => openThread(m)}><MessageSquareReply className="size-3.5" /></button>}
             <button title={m.bookmarked ? "Bỏ lưu" : "Lưu tin"} aria-label="Lưu tin" className="rounded p-1 hover:bg-muted" onClick={() => act("chat_bookmark", { p_msg: m.id, p_on: !m.bookmarked })}><Bookmark className="size-3.5" /></button>
@@ -272,7 +297,7 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
               <button className="flex w-full items-center gap-1 px-3 py-1.5 text-xs font-semibold uppercase text-muted-foreground" onClick={() => setCollapsed((c) => ({ ...c, [s.key]: !c[s.key] }))} aria-expanded={!collapsed[s.key]}>{collapsed[s.key] ? <ChevronRight className="size-3" /> : <ChevronDown className="size-3" />}{s.label}</button>
               {!collapsed[s.key] && s.items.map((c) => (
                 <button key={c.id} onClick={() => open(c.id)} className={cn("flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-muted", active === c.id && "bg-primary-soft")} aria-current={active === c.id}>
-                  <Avatar name={c.name} kind={c.kind} />
+                  <Avatar name={c.name} kind={c.kind} userId={c.kind === "direct" ? c.other_id : null} avatars={avatars} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1"><span className={cn("truncate text-sm", c.unread > 0 ? "font-semibold" : "font-medium")}>{c.name}</span>{c.muted && <BellOff className="size-3 shrink-0 text-muted-foreground" />}{c.pinned && <Pin className="size-3 shrink-0 text-muted-foreground" />}<span className="ml-auto shrink-0 text-xs text-muted-foreground">{short(c.last_at)}</span></span>
                     <span className="flex items-center gap-1"><span className="truncate text-xs text-muted-foreground">{c.last_message ? `${c.last_message.sender ? c.last_message.sender + ": " : ""}${c.last_message.body}` : "Chưa có tin nhắn"}</span>
@@ -291,7 +316,7 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
         ) : (<>
           <header className="flex items-center gap-2 border-b px-3 py-2.5 sm:gap-3 sm:px-4">
             <button className="md:hidden" aria-label="Quay lại" onClick={() => { setActive(null); history.replaceState(null, "", "/tro-chuyen"); }}><ChevronRight className="size-5 rotate-180" /></button>
-            <Avatar name={conv.name} kind={conv.kind} />
+            <Avatar name={conv.name} kind={conv.kind} userId={conv.kind === "direct" ? conv.other_id : null} avatars={avatars} />
             <div className="min-w-0 flex-1"><h2 className="truncate text-sm font-semibold">{conv.name}</h2><p className="truncate text-xs text-muted-foreground">{conv.kind === "direct" ? <>{status && status.online.length > 0 && <span className="mr-1 text-primary">● Đang hoạt động ·</span>}{conv.other_title ?? "Tin nhắn trực tiếp"}</> : `${conv.member_count} thành viên${conv.description ? " · " + conv.description : ""}`}{conv.archived ? " · Đã lưu trữ" : ""}</p></div>
             {conv.kind === "direct" && caller && !conv.archived ? <>
               <Button size="icon-sm" variant="ghost" aria-label="Gọi thoại" title="Gọi thoại" disabled={caller.inCall} onClick={() => caller.startCall(conv.id, conv.name ?? "Đồng nghiệp", false)}><Phone /></Button>
@@ -348,9 +373,10 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
                   {recording && <p className="mb-2 flex items-center gap-2 text-xs text-destructive" role="status"><span className="size-2 animate-pulse rounded-full bg-destructive" />Đang ghi âm… bấm ■ để gửi (tối đa 2 phút)</p>}
                   {(reply || editing) && <div className="mb-2 flex items-center gap-2 rounded-lg bg-muted px-3 py-1.5 text-xs">{editing ? <><Pencil className="size-3" />Đang sửa tin nhắn</> : <><CornerUpLeft className="size-3" />Trả lời {reply?.sender_name}: <span className="truncate text-muted-foreground">{reply?.body}</span></>}<button className="ml-auto" aria-label="Hủy" onClick={() => { setReply(null); setEditing(null); setText(""); }}><X className="size-3" /></button></div>}
                   <div className="flex items-end gap-2">
-                    <textarea value={text} onChange={(e) => { setText(e.target.value); if (active && Date.now() - lastTyping.current > 3000) { lastTyping.current = Date.now(); void api("chat_heartbeat", { p_conv: active, p_typing: true }); } }} rows={1} maxLength={8000} aria-label="Soạn tin nhắn" placeholder={thread ? "Trả lời trong chuỗi…" : "Nhập tin nhắn…"} title="Enter để gửi, Shift+Enter xuống dòng"
+                    <textarea ref={composerRef} value={text} onChange={(e) => { setText(e.target.value); if (active && Date.now() - lastTyping.current > 3000) { lastTyping.current = Date.now(); void api("chat_heartbeat", { p_conv: active, p_typing: true }); } }} rows={1} maxLength={8000} aria-label="Soạn tin nhắn" placeholder={thread ? "Trả lời trong chuỗi…" : "Nhập tin nhắn…"} title="Enter để gửi, Shift+Enter xuống dòng"
                       onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit(); } if (e.key === "Escape") { setReply(null); setEditing(null); } }}
                       className="max-h-40 min-h-10 min-w-0 flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-sm" />
+                    <EmojiPicker onPick={insertEmoji} label="Chọn biểu tượng" />
                     <input ref={fileInput} type="file" hidden aria-label="Chọn tệp" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain,text/csv,.docx,.xlsx,.pptx" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadBlob(f, f.name, f.type || "application/octet-stream", "📎"); }} />
                     {/* Điện thoại: gom vào một nút "+" mở menu phía trên; máy tính: hiện đủ các nút */}
                     {recording ? <Button size="icon" variant="destructive" aria-label="Dừng và gửi ghi âm" title="Dừng và gửi" onClick={() => recording.rec.stop()}><Square /></Button> : null}
@@ -381,18 +407,18 @@ export function ChatWorkspace({ me, initialList, people, canCreateChannel, canAn
                 </div>
               ) : <p className="border-t p-3 text-center text-xs text-muted-foreground">{conv.archived ? "Cuộc trò chuyện đã lưu trữ." : "Bạn chỉ có quyền đọc trong kênh này."}</p>}
             </div>
-            {panel && <ContextPanel status={status} kind={panel} conv={conv} me={me} people={people} close={() => setPanel(null)} jump={(seq) => { document.getElementById(`m-${seq}`)?.scrollIntoView({ block: "center" }); }} onChanged={refreshList} />}
+            {panel && <ContextPanel status={status} kind={panel} conv={conv} me={me} people={people} avatars={avatars} close={() => setPanel(null)} jump={(seq) => { document.getElementById(`m-${seq}`)?.scrollIntoView({ block: "center" }); }} onChanged={refreshList} />}
           </div>
         </>)}
       </section>
       {pollDlg && conv && <PollDialog conv={conv.id} close={() => setPollDlg(false)} done={() => { setPollDlg(false); }} />}
       {shareDlg && conv && <ShareDialog conv={conv.id} close={() => setShareDlg(false)} done={() => setShareDlg(false)} />}
-      {newDlg && <NewDialog people={people} canCreateChannel={canCreateChannel} canAnnounce={canAnnounce} close={() => setNewDlg(false)} created={async (id) => { setNewDlg(false); await refreshList(); await open(id); }} />}
+      {newDlg && <NewDialog people={people} avatars={avatars} canCreateChannel={canCreateChannel} canAnnounce={canAnnounce} close={() => setNewDlg(false)} created={async (id) => { setNewDlg(false); await refreshList(); await open(id); }} />}
     </div>
   );
 }
 
-function ContextPanel({ kind, conv, me, people, close, jump, onChanged, status }: { status: Status | null; kind: "members" | "pins" | "saved" | "search"; conv: Conv; me: { id: string }; people: Person[]; close: () => void; jump: (seq: number) => void; onChanged: () => void }) {
+function ContextPanel({ kind, conv, me, people, avatars, close, jump, onChanged, status }: { status: Status | null; kind: "members" | "pins" | "saved" | "search"; conv: Conv; me: { id: string }; people: Person[]; avatars: Record<string, string | null>; close: () => void; jump: (seq: number) => void; onChanged: () => void }) {
   const [rows, setRows] = useState<unknown[] | null>(null); const [term, setTerm] = useState(""); const [add, setAdd] = useState(""); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(async () => {
     setRows(null);
@@ -415,7 +441,7 @@ function ContextPanel({ kind, conv, me, people, close, jump, onChanged, status }
         {rows === null && <p className="text-muted-foreground">Đang tải…</p>}
         {rows !== null && rows.length === 0 && kind !== "members" && <p className="text-muted-foreground">{kind === "search" ? (term.trim().length < 2 ? "Nhập ít nhất 2 ký tự." : "Không tìm thấy kết quả.") : "Chưa có mục nào."}</p>}
         {kind === "members" && mem.map((m) => (
-          <div key={m.user_id} className="flex items-center gap-2"><Avatar name={m.name} /><div className="min-w-0 flex-1"><p className="truncate font-medium">{status?.online.includes(m.user_id) && <span className="mr-1 text-primary" title="Đang hoạt động">●</span>}{m.name}{m.user_id === me.id && " (bạn)"}</p><p className="truncate text-xs text-muted-foreground">{m.job_title ?? ""} · {({ owner: "Chủ sở hữu", admin: "Quản trị", moderator: "Điều hành", member: "Thành viên", guest: "Khách", readonly: "Chỉ đọc" } as Record<string, string>)[m.role]}</p></div>
+          <div key={m.user_id} className="flex items-center gap-2"><Avatar name={m.name} userId={m.user_id} avatars={avatars} /><div className="min-w-0 flex-1"><p className="truncate font-medium">{status?.online.includes(m.user_id) && <span className="mr-1 text-primary" title="Đang hoạt động">●</span>}{m.name}{m.user_id === me.id && " (bạn)"}</p><p className="truncate text-xs text-muted-foreground">{m.job_title ?? ""} · {({ owner: "Chủ sở hữu", admin: "Quản trị", moderator: "Điều hành", member: "Thành viên", guest: "Khách", readonly: "Chỉ đọc" } as Record<string, string>)[m.role]}</p></div>
             {admin && m.user_id !== me.id && m.role !== "owner" && <button className="rounded p-1 text-destructive hover:bg-muted" aria-label={`Gỡ ${m.name}`} title="Gỡ khỏi kênh" onClick={async () => { if (!confirm(`Gỡ ${m.name} khỏi cuộc trò chuyện?`)) return; const r = await api("chat_member_remove", { p_conv: conv.id, p_user: m.user_id }); if (r.error) setErr(r.error); else { void load(); onChanged(); } }}><X className="size-3.5" /></button>}
           </div>))}
         {kind === "members" && <div className="space-y-1 border-t pt-2 text-xs"><p className="font-medium">Quyền riêng tư của tôi</p>
@@ -430,7 +456,7 @@ function ContextPanel({ kind, conv, me, people, close, jump, onChanged, status }
     </aside>);
 }
 
-function NewDialog({ people, canCreateChannel, canAnnounce, close, created }: { people: Person[]; canCreateChannel: boolean; canAnnounce: boolean; close: () => void; created: (id: string) => void }) {
+function NewDialog({ people, avatars, canCreateChannel, canAnnounce, close, created }: { people: Person[]; avatars: Record<string, string | null>; canCreateChannel: boolean; canAnnounce: boolean; close: () => void; created: (id: string) => void }) {
   const [mode, setMode] = useState<"direct" | "group" | "channel" | "announcement" | "browse">("direct");
   const [name, setName] = useState(""); const [desc, setDesc] = useState(""); const [vis, setVis] = useState("private"); const [sel, setSel] = useState<string[]>([]); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [pubs, setPubs] = useState<{ id: string; name: string; description: string | null; members: number }[]>([]); const [find, setFind] = useState("");
@@ -452,7 +478,7 @@ function NewDialog({ people, canCreateChannel, canAnnounce, close, created }: { 
             {mode !== "direct" && <><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Tên" aria-label="Tên" maxLength={80} className="h-10 w-full rounded-lg border bg-background px-3" /><input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Mô tả (không bắt buộc)" aria-label="Mô tả" maxLength={500} className="h-10 w-full rounded-lg border bg-background px-3" /></>}
             {(mode === "channel" || mode === "announcement") && <label className="flex items-center gap-2">Hiển thị<select value={vis} onChange={(e) => setVis(e.target.value)} className="h-9 rounded-lg border bg-background px-2"><option value="private">Riêng tư (chỉ thành viên)</option><option value="public">Công khai (mọi người tự tham gia)</option></select></label>}
             <input value={find} onChange={(e) => setFind(e.target.value)} placeholder={mode === "direct" ? "Tìm đồng nghiệp…" : "Tìm thành viên để thêm…"} aria-label="Tìm người" className="h-10 w-full rounded-lg border bg-background px-3" />
-            <ul className="max-h-56 overflow-y-auto rounded-lg border">{shown.map((p) => { const on = sel.includes(p.id); return <li key={p.id}><button className={cn("flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted", on && "bg-primary-soft")} onClick={() => setSel(mode === "direct" ? [p.id] : on ? sel.filter((x) => x !== p.id) : [...sel, p.id])} aria-pressed={on}><Avatar name={p.name} /><span className="min-w-0 flex-1"><span className="block truncate font-medium">{p.name}</span><span className="block truncate text-xs text-muted-foreground">{[p.job_title, p.department].filter(Boolean).join(" · ")}</span></span></button></li>; })}{shown.length === 0 && <li className="p-3 text-muted-foreground">Không có ai.</li>}</ul></>)}
+            <ul className="max-h-56 overflow-y-auto rounded-lg border">{shown.map((p) => { const on = sel.includes(p.id); return <li key={p.id}><button className={cn("flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted", on && "bg-primary-soft")} onClick={() => setSel(mode === "direct" ? [p.id] : on ? sel.filter((x) => x !== p.id) : [...sel, p.id])} aria-pressed={on}><Avatar name={p.name} userId={p.id} avatars={avatars} /><span className="min-w-0 flex-1"><span className="block truncate font-medium">{p.name}</span><span className="block truncate text-xs text-muted-foreground">{[p.job_title, p.department].filter(Boolean).join(" · ")}</span></span></button></li>; })}{shown.length === 0 && <li className="p-3 text-muted-foreground">Không có ai.</li>}</ul></>)}
           {err && <p className="text-xs text-destructive" role="alert">{err}</p>}
         </div>
         {mode !== "browse" && <div className="flex justify-end gap-2 border-t p-3"><Button variant="ghost" onClick={close}>Hủy</Button><Button disabled={busy || (mode === "direct" ? sel.length !== 1 : !name.trim())} onClick={go}>{mode === "direct" ? "Mở cuộc trò chuyện" : "Tạo"}</Button></div>}

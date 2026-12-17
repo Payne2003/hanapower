@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getPushSettings, originOf, pushAvailable } from "@/lib/push";
+import { isSafePushEndpoint } from "@/lib/push-url";
 
 export const dynamic = "force-dynamic";
 const noStore = { "Cache-Control": "private, no-store" };
@@ -24,7 +25,10 @@ export async function GET(request: NextRequest) {
   }
 }
 
-const Sub = z.object({ endpoint: z.string().url().startsWith("https://").max(1000), keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(4).max(100) }) });
+const Sub = z.object({
+  endpoint: z.string().url().max(1000).refine(isSafePushEndpoint, "Endpoint không hợp lệ."),
+  keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(4).max(100) }),
+});
 
 export async function POST(request: NextRequest) {
   const supabase = await signedIn();

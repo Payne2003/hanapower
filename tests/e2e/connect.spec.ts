@@ -20,8 +20,10 @@ test("Nhắn trực tiếp: gửi, nhận, chưa đọc, trả lời, tải lạ
   const a = await login(browser, "leader@hanamedia.local");
   await openDirect(a, "Hiếu");
   await a.getByLabel("Soạn tin nhắn").fill(`Chào Hiếu ${TAG}`);
+  await a.getByRole("button", { name: "Chọn biểu tượng" }).click();
+  await a.getByRole("button", { name: "Chèn 😀" }).click();
   await a.getByLabel("Soạn tin nhắn").press("Enter");
-  await expect(msg(a, `Chào Hiếu ${TAG}`)).toBeVisible();
+  await expect(msg(a, `Chào Hiếu ${TAG}😀`)).toBeVisible();
   await expect(a.getByText("Đang gửi…")).toHaveCount(0);
 
   const b = await login(browser, "hieu@hanamedia.local");

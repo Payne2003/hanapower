@@ -70,14 +70,13 @@ test("dựng dữ liệu kiểm thử: D0012 (4/4, chờ Editor), D0028 (chưa E
   expect((await sql(`select code from videos where code in ('D0012', 'D0020', 'D0028', 'D0030')`)).length).toBe(4);
 });
 
-test("đầu trang gọn: tiêu đề, số video + tháng, nút +Tạo video, Nhập từ Excel, công tắc Bảng | Kanban; góc nhìn nhanh có số đếm", async ({ browser }) => {
+test("đầu trang gọn: tiêu đề, số video + tháng, nút +Tạo video, Nhập từ Excel; góc nhìn nhanh có số đếm", async ({ browser }) => {
   const l = await login(browser, "leader@hanamedia.local");
-  await l.goto("/video");
+  await l.goto("/video?xem=bang");
   await expect(l.getByRole("heading", { name: "Quản lý sản xuất video" })).toBeVisible();
   await expect(l.getByTestId("video-count")).toContainText(/\d+ video · tháng \d{2}\/\d{4}/);
   await expect(l.getByTestId("create-video")).toContainText("Tạo video");
   await expect(l.getByRole("link", { name: "Nhập từ Excel" })).toBeVisible();
-  await expect(l.getByTestId("mode-table")).toHaveAttribute("aria-selected", "true");
   await expect(l.getByText("Tạo video mới", { exact: true })).toHaveCount(0); // không còn thanh chiếm trọn một hàng
   // nút chính mở đúng biểu mẫu tạo hiện có
   await l.getByTestId("create-video").click();
@@ -92,20 +91,20 @@ test("đầu trang gọn: tiêu đề, số video + tháng, nút +Tạo video, N
   expect(noEditor).toBeGreaterThanOrEqual(1);
   expect(paused).toBeGreaterThanOrEqual(1);
   await l.getByTestId("qv-cho-ban-giao").click();
-  await expect(l.getByTestId("video-row")).toHaveCount(waiting);
+  await expect(l.getByTestId("video-row")).toHaveCount(Math.min(waiting, 10));
   await expect(rowOf(l, "D0012")).toBeVisible();
   await expect(rowOf(l, "D0028")).toHaveCount(0);
   await l.getByTestId("qv-chua-editor").click();
-  await expect(l.getByTestId("video-row")).toHaveCount(noEditor);
+  await expect(l.getByTestId("video-row")).toHaveCount(Math.min(noEditor, 10));
   await expect(rowOf(l, "D0028")).toBeVisible();
   await l.getByTestId("qv-tam-dung").click();
-  await expect(l.getByTestId("video-row")).toHaveCount(paused);
+  await expect(l.getByTestId("video-row")).toHaveCount(Math.min(paused, 10));
   await expect(rowOf(l, "D0020")).toBeVisible();
 });
 
 test("ba ca nghiệm thu: D0012 / D0028 / D0020 — hạng mục, bàn giao, giai đoạn tách riêng; bấm 4/4 xem từng hạng mục", async ({ browser }) => {
   const l = await login(browser, "leader@hanamedia.local");
-  await l.goto("/video?q=D0012");
+  await l.goto("/video?xem=bang&q=D0012");
   const d12 = rowOf(l, "D0012");
   await expect(l.getByTestId("video-row")).toHaveCount(1);
   await expect(d12).toContainText("Duy"); // tên đầy đủ của Editor
@@ -118,7 +117,7 @@ test("ba ca nghiệm thu: D0012 / D0028 / D0020 — hạng mục, bàn giao, gia
   await l.keyboard.press("Escape");
   await expect(l.getByTestId("checklist-popover")).toHaveCount(0);
 
-  await l.goto("/video?q=D0028");
+  await l.goto("/video?xem=bang&q=D0028");
   const d28 = rowOf(l, "D0028");
   await expect(d28.getByTestId("no-editor")).toContainText("Chưa phân công");
   await expect(d28.getByTestId("checklist-btn")).toContainText("0/4");
@@ -128,18 +127,19 @@ test("ba ca nghiệm thu: D0012 / D0028 / D0020 — hạng mục, bàn giao, gia
   await expect(l.getByTestId("checklist-popover")).toContainText("Nguồn thật");
   await expect(l.getByTestId("checklist-popover")).toContainText("Sơ đồ dựng");
 
-  await l.goto("/video?q=D0020");
+  await l.goto("/video?xem=bang&q=D0020");
   const d20 = rowOf(l, "D0020");
   await expect(d20).toContainText("Đã nhận đủ");
   await expect(d20).toContainText("Tạm dừng");
   await expect(d20.getByTestId("checklist-btn")).toContainText("4/4");
-  await expect(d20.getByTestId("open-resource")).toHaveAttribute("href", "https://drive.example.com/d0020");
-  await expect(d20.getByTestId("open-resource")).toHaveAttribute("target", "_blank");
+  await d20.getByTestId("select-video").click();
+  await expect(l.getByTestId("panel-open-resource")).toHaveAttribute("href", "https://drive.example.com/d0020");
+  await expect(l.getByTestId("panel-open-resource")).toHaveAttribute("target", "_blank");
 });
 
 test("tìm theo mã, chuyển tháng, bộ lọc người cho biết Content hay Editor; Bảng / Kanban và mở đóng chi tiết giữ nguyên tra cứu", async ({ browser }) => {
   const l = await login(browser, "leader@hanamedia.local");
-  await l.goto("/video");
+  await l.goto("/video?xem=bang");
   await l.getByTestId("video-search").fill("D0028");
   await expect(l).toHaveURL(/q=D0028/);
   await expect(l.getByTestId("video-row")).toHaveCount(1);
@@ -156,22 +156,20 @@ test("tìm theo mã, chuyển tháng, bộ lọc người cho biết Content hay
 
 test("lọc theo người nêu rõ vai trò; Kanban dùng chung bộ lọc; mở rồi đóng chi tiết giữ nguyên tra cứu, Esc trả focus về dòng", async ({ browser }) => {
   const l = await login(browser, "leader@hanamedia.local");
-  await l.goto(`/video?nguoi=e:${DUY}`);
+  await l.goto(`/video?xem=bang&nguoi=e:${DUY}`);
   await expect(l.getByTestId("person-filter-note")).toContainText("Đang lọc Editor");
   await expect(l.getByTestId("person-filter-note")).toContainText("Duy");
   for (const r of await l.getByTestId("video-row").all()) await expect(r).toContainText("Duy");
-  await l.goto(`/video?nguoi=c:${HIEU}`);
+  await l.goto(`/video?xem=bang&nguoi=c:${HIEU}`);
   await expect(l.getByTestId("person-filter-note")).toContainText("Đang lọc Content");
   await expect(rowOf(l, "D0028")).toBeVisible();
   await expect(rowOf(l, "D0020")).toHaveCount(0); // D0020 do Phong làm Content
 
   // bộ lọc dùng chung Bảng / Kanban
-  await l.goto(`/video?nguoi=c:${HIEU}&q=D00`);
+  await l.goto(`/video?xem=bang&nguoi=c:${HIEU}&q=D00`);
   const nBefore = await l.getByTestId("video-row").count();
-  await l.getByTestId("mode-kanban").click();
-  await expect(l).toHaveURL(/xem=kanban/);
-  await expect(l).toHaveURL(new RegExp(`nguoi=c%3A${HIEU}|nguoi=c:${HIEU}`));
-  expect(await l.getByTestId("video-kanban-card").count()).toBeGreaterThan(0);
+  await l.goto(`/video?nguoi=c:${HIEU}&q=D00`);
+  await expect(l.getByTestId("video-kanban-card").first()).toBeVisible();
   expect(await l.getByTestId("video-kanban-card").count()).toBeLessThanOrEqual(nBefore);
   await expect(l.getByTestId("video-kanban").locator('[data-code="D0028"]')).toBeVisible();
   // mở chi tiết từ Kanban, đóng bằng Esc → URL giữ bộ lọc, focus về thẻ
@@ -181,11 +179,10 @@ test("lọc theo người nêu rõ vai trò; Kanban dùng chung bộ lọc; mở
   await l.keyboard.press("Escape");
   await expect(l.getByTestId("video-panel")).toHaveCount(0);
   await expect(l).not.toHaveURL(/chon=/);
-  await expect(l).toHaveURL(/xem=kanban/);
   await expect(l).toHaveURL(/q=D00/);
   await expect(l.getByTestId("video-kanban").locator('[data-code="D0028"]')).toBeFocused();
   // quay lại Bảng: bộ lọc còn nguyên, mở / đóng bằng nút, focus về dòng
-  await l.getByTestId("mode-table").click();
+  await l.goto(`/video?xem=bang&nguoi=c:${HIEU}&q=D00`);
   await expect(l.getByTestId("video-row")).toHaveCount(nBefore);
   await rowOf(l, "D0028").getByTestId("select-video").click();
   await expect(l.getByTestId("panel-title")).toContainText("Sư tử đực săn trâu rừng");
@@ -199,7 +196,7 @@ test("lọc theo người nêu rõ vai trò; Kanban dùng chung bộ lọc; mở
 
 test("khung chi tiết: D0028 chưa có Editor — Leader chọn Editor, dòng / khung / bộ đếm cập nhật cùng lúc", async ({ browser }) => {
   const l = await login(browser, "leader@hanamedia.local");
-  await l.goto("/video?loc=chua-editor");
+  await l.goto("/video?xem=bang&loc=chua-editor");
   const before = await count(l, "chua-editor");
   await rowOf(l, "D0028").getByTestId("select-video").click();
   const panel = l.getByTestId("video-panel");
@@ -217,7 +214,7 @@ test("khung chi tiết: D0028 chưa có Editor — Leader chọn Editor, dòng /
 
 test("Content gửi bàn giao (D0030 đủ 4/4 + link + Editor) → xuất hiện ở 'Chờ xác nhận bàn giao'; D0028 hiển thị thiếu gì để bàn giao", async ({ browser }) => {
   const h = await login(browser, "hieu@hanamedia.local");
-  await h.goto("/video?q=D0030");
+  await h.goto("/video?xem=bang&q=D0030");
   await rowOf(h, "D0030").getByTestId("select-video").click();
   const panel = h.getByTestId("video-panel");
   await expect(panel.getByTestId("panel-next-step")).toContainText("Content gửi bàn giao");
@@ -231,13 +228,13 @@ test("Content gửi bàn giao (D0030 đủ 4/4 + link + Editor) → xuất hiệ
   expect((await sql<{ n: string }>(`select count(*) n from video_events where event_type = 'handover_submit' and video_id = (select id from videos where code = 'D0030')`))[0]!.n).toBe("1");
   expect(Number((await sql<{ n: string }>(`select count(*) n from videos where stage = 'handover' and handover_status = 'pending'`))[0]!.n)).toBe(Number(waitBefore[0]!.n) + 1);
   // D0028 (nay đã có Editor Duy nhưng 0/4): hiển thị thiếu gì
-  await h.goto("/video?q=D0028");
+  await h.goto("/video?xem=bang&q=D0028");
   await rowOf(h, "D0028").getByTestId("select-video").click();
   await expect(h.getByTestId("handover-blockers")).toContainText("Chưa hoàn thành");
   await expect(h.getByTestId("act-send-handover")).toHaveCount(0);
   // Editor khác (Hòa) không thấy hành động xác nhận của D0030
   const hoa = await login(browser, "hoa@hanamedia.local");
-  await hoa.goto("/video?q=D0030");
+  await hoa.goto("/video?xem=bang&q=D0030");
   await rowOf(hoa, "D0030").getByTestId("select-video").click();
   await expect(hoa.getByTestId("video-panel")).toContainText("Chờ Duy xác nhận");
   await expect(hoa.getByTestId("act-confirm-received")).toHaveCount(0);
@@ -245,7 +242,7 @@ test("Content gửi bàn giao (D0030 đủ 4/4 + link + Editor) → xuất hiệ
 
 test("Editor xác nhận đã nhận đủ D0012: bấm đúp chỉ một sự kiện; dòng, khung chi tiết và bộ lọc 'chờ xác nhận' cập nhật đồng thời", async ({ browser }) => {
   const d = await login(browser, "duy@hanamedia.local");
-  await d.goto("/video?loc=cho-ban-giao");
+  await d.goto("/video?xem=bang&loc=cho-ban-giao");
   const before = await count(d, "cho-ban-giao");
   await rowOf(d, "D0012").getByTestId("select-video").click();
   const panel = d.getByTestId("video-panel");
@@ -263,14 +260,14 @@ test("Editor xác nhận đã nhận đủ D0012: bấm đúp chỉ một sự k
   expect(ev[0]!.n).toBe("1");
   expect((await sql<{ stage: string; handover_status: string }>(`select stage, handover_status from videos where code = 'D0012'`))[0]).toEqual({ stage: "editing", handover_status: "received" });
   // hoàn tất checklist và xác nhận bàn giao là hai sự kiện riêng: D0012 vẫn 4/4 nhưng nay mới "đã nhận đủ"
-  await d.goto("/video?q=D0012");
+  await d.goto("/video?xem=bang&q=D0012");
   await expect(rowOf(d, "D0012")).toContainText("Đã nhận đủ");
   await expect(rowOf(d, "D0012")).toContainText("Đang dựng");
 });
 
 test("laptop hẹp: chi tiết dạng ngăn trượt, tên video và người phụ trách vẫn đọc được; không tràn ngang; điện thoại dùng thẻ", async ({ browser }) => {
   const l = await login(browser, "leader@hanamedia.local", { width: 1100, height: 760 });
-  await l.goto("/video?q=D0028");
+  await l.goto("/video?xem=bang&q=D0028");
   await rowOf(l, "D0028").getByTestId("select-video").click();
   const shell = l.getByTestId("video-panel-shell");
   await expect(shell).toBeVisible();
@@ -284,6 +281,6 @@ test("laptop hẹp: chi tiết dạng ngăn trượt, tên video và người ph
   await l.keyboard.press("Escape");
   const m = await login(browser, "leader@hanamedia.local", { width: 390, height: 844 });
   await m.goto("/video");
-  await expect(m.getByTestId("video-card").first()).toBeVisible();
+  await expect(m.getByTestId("video-kanban-card").first()).toBeVisible();
   expect(await m.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 });

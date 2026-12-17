@@ -18,11 +18,12 @@ export function pushAvailable() {
   return !!getServiceRoleKey();
 }
 
-/** Đọc (và nếu cần thì tạo) cấu hình. `origin` = địa chỉ ứng dụng thấy từ yêu cầu của người dùng. */
+/** Đọc (và nếu cần thì tạo) cấu hình. `origin` = địa chỉ ứng dụng thấy từ yêu cầu đầu tiên khi chưa có APP_URL. */
 export async function getPushSettings(origin?: string): Promise<PushSettings> {
-  const envUrl = process.env.APP_URL?.trim() || null;
-  const wantUrl = envUrl ?? origin ?? null;
-  if (cached && (!wantUrl || cached.appUrl === wantUrl)) return cached;
+  const envUrl = process.env.APP_URL?.trim()
+    || (process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}` : null)
+    || (process.env.VERCEL_URL?.trim() ? `https://${process.env.VERCEL_URL.trim()}` : null);
+  if (cached && (!envUrl || cached.appUrl === envUrl)) return cached;
 
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin.rpc("push_admin_settings");
@@ -33,11 +34,13 @@ export async function getPushSettings(origin?: string): Promise<PushSettings> {
   const envPriv = process.env.VAPID_PRIVATE_KEY?.trim();
   const envSecret = process.env.PUSH_SECRET?.trim();
   const missingKeys = !(s.vapid_public && s.vapid_private) && !(envPub && envPriv);
-  const needUrl = !!wantUrl && s.app_url !== wantUrl;
+  // Chỉ dùng origin từ header khi CSDL chưa từng có app_url, tránh người dùng giả mạo X-Forwarded-Host để chiếm app_url.
+  const targetUrl = envUrl ?? (s.app_url ? null : origin ?? null);
+  const needUrl = !!targetUrl && s.app_url !== targetUrl;
   if (missingKeys || !s.secret || needUrl) {
     const keys = missingKeys ? webpush.generateVAPIDKeys() : null;
     const { error: e2 } = await admin.rpc("push_admin_configure", {
-      p_app_url: wantUrl,
+      p_app_url: targetUrl,
       p_secret: s.secret ? null : envSecret ?? randomBytes(32).toString("base64url"),
       p_vapid_public: keys?.publicKey ?? null,
       p_vapid_private: keys?.privateKey ?? null,
@@ -110,7 +113,11 @@ export function kickPush() {
 /** Địa chỉ ứng dụng nhìn từ một yêu cầu (sau proxy của Vercel / gateway). */
 export function originOf(req: Request) {
   const h = req.headers;
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  const proto = h.get("x-forwarded-proto") ?? (host?.startsWith("localhost") || host?.startsWith("127.") ? "http" : "https");
-  return host ? `${proto.split(",")[0]}://${host.split(",")[0]}` : undefined;
+  const rawHost = h.get("x-forwarded-host")?.split(",")[0]?.trim() ?? h.get("host")?.split(",")[0]?.trim();
+  if (!rawHost || !/^[a-z0-9.-]+(:\d{1,5})?$/i.test(rawHost)) return undefined;
+  const rawProto = h.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  const proto = rawProto === "http" || rawProto === "https"
+    ? rawProto
+    : (rawHost.startsWith("localhost") || rawHost.startsWith("127.") ? "http" : "https");
+  return `${proto}://${rawHost}`;
 }

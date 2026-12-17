@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireContext } from "@/lib/auth";
 import { toUserMessage } from "@/lib/errors";
+import { kickPush } from "@/lib/push";
 import type { ActionResult } from "@/lib/types";
 
 export async function quickAddTask(title: string, status: "not_started" | "in_progress" | "completed", groupId?: string | null): Promise<ActionResult> {
@@ -22,6 +23,7 @@ export async function quickAddTask(title: string, status: "not_started" | "in_pr
     const r = await supabase.rpc("set_task_group", { p_id: data, p_group: groupId });
     if (r.error) { revalidatePath("/cong-viec", "layout"); return { ok: false, error: `Đã tạo việc nhưng chưa xếp được vào nhóm: ${toUserMessage(r.error)}` }; }
   }
+  kickPush();
   revalidatePath("/cong-viec", "layout");
   return { ok: true, message: "Đã thêm công việc." };
 }
