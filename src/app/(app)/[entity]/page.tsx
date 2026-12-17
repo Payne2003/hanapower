@@ -7,6 +7,7 @@ import { requireContext, can } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { entityBySlug, loadLookups, type Row } from "@/lib/entities";
 import { PageHeader } from "@/components/ui/page-header";
+import { ExcelDailyPicker } from "@/components/excel-daily-picker";
 import { EntityForm } from "@/components/entity-form";
 import { DataTable, ListToolbar, NoAccess } from "@/components/data-table";
 import { EmptyState } from "@/components/ui/alert";
@@ -51,7 +52,7 @@ export default async function EntityListPage({ params, searchParams }: Props) {
               <Link href={`/${e.slug}?${qs({ view: "kanban" })}`} aria-current={board ? "true" : undefined} className={`inline-flex h-10 items-center gap-1.5 border-l px-3 ${board ? "bg-primary-soft text-primary" : "hover:bg-muted"}`}><KanbanSquare className="size-4" aria-hidden />Kanban</Link>
             </div>
           ) : null}
-          {e.exportable !== false && e.view === "crm.view" ? <><a href={`/xuat/${e.slug}?${qs({})}`} className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-muted"><Download className="size-4" aria-hidden />Xuất CSV</a><a href={`/xuat/${e.slug}?${qs({}) ? `${qs({})}&` : ""}dinhdang=xlsx`} className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-muted" data-testid="export-xlsx"><FileSpreadsheet className="size-4" aria-hidden />Xuất Excel</a><a href={`/xuat/${e.slug}?${qs({}) ? `${qs({})}&` : ""}dinhdang=xlsx&theongay=1`} className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-muted" data-testid="export-xlsx-daily"><FileSpreadsheet className="size-4" aria-hidden />Excel theo ngày</a></> : null}
+          {e.exportable !== false && e.view === "crm.view" ? <><a href={`/xuat/${e.slug}?${qs({})}`} className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-muted"><Download className="size-4" aria-hidden />Xuất CSV</a><a href={`/xuat/${e.slug}?${qs({}) ? `${qs({})}&` : ""}dinhdang=xlsx`} className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-muted" data-testid="export-xlsx"><FileSpreadsheet className="size-4" aria-hidden />Xuất Excel</a><a href={`/xuat/${e.slug}?${qs({}) ? `${qs({})}&` : ""}dinhdang=xlsx&theongay=1`} className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-muted" data-testid="export-xlsx-daily"><FileSpreadsheet className="size-4" aria-hidden />Excel theo ngày</a><ExcelDailyPicker baseUrl={`/xuat/${e.slug}${qs({}) ? `?${qs({})}` : ""}`} defaultDay={ctx.today} /></> : null}
           {canWrite && KIND_BY_SLUG[e.slug] ? <Link href={`/nhap-khach-hang/${e.slug}`} className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-muted"><FileSpreadsheet className="size-4" aria-hidden />Nhập từ Excel</Link> : null}
         </>} />
       {e.creatable && canWrite ? (

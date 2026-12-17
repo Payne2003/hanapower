@@ -36,7 +36,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ enti
   const fields = e.fields(L);
   const extra = EXTRA[e.key] ?? [];
   const header = [...fields.map((x) => x.label.replace(/\s*\*$/, "")), ...extra.map((x) => x[0]), "Ngày tạo"];
-  const rawRows = (data ?? []) as Row[];
+  const allRows = (data ?? []) as Row[];
+  const dayRe = /^\d{4}-\d{2}-\d{2}$/;
+  const singleDay = sp.get("ngay") && dayRe.test(sp.get("ngay")!) ? sp.get("ngay")! : null;
+  const fromD = singleDay ?? (sp.get("tu") && dayRe.test(sp.get("tu")!) ? sp.get("tu")! : null);
+  const toD = singleDay ?? (sp.get("den") && dayRe.test(sp.get("den")!) ? sp.get("den")! : null);
+  const rawRows = (fromD || toD) ? allRows.filter((r) => { const d = String(r.created_at ?? "").slice(0, 10); return (!fromD || d >= fromD) && (!toD || d <= toD); }) : allRows;
   const rows = rawRows.map((r) => [
     ...fields.map((fl) => {
       const v = r[fl.name];

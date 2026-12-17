@@ -32,7 +32,12 @@ export async function GET(req: NextRequest) {
     p_sort: q.sort, p_dir: q.dir, p_limit: 5000, p_offset: 0,
   });
   if (error) return new NextResponse("Không tải được dữ liệu", { status: 500 });
-  const rows = ((data as { rows?: AccountRow[] } | null)?.rows ?? []) as AccountRow[];
+  const rawRows = ((data as { rows?: AccountRow[] } | null)?.rows ?? []) as AccountRow[];
+  const dayRe = /^\d{4}-\d{2}-\d{2}$/;
+  const singleDay = sp.ngay && dayRe.test(sp.ngay) ? sp.ngay : null;
+  const fromD = singleDay ?? (sp.tu && dayRe.test(sp.tu) ? sp.tu : null);
+  const toD = singleDay ?? (sp.den && dayRe.test(sp.den) ? sp.den : null);
+  const rows = (fromD || toD) ? rawRows.filter((r) => { const d = r.created_at.slice(0, 10); return (!fromD || d >= fromD) && (!toD || d <= toD); }) : rawRows;
   const money = rows.length ? rows[0]!.money_ok : false;
   const keys = (q.colsExplicit ? q.cols : DEFAULT_COLS).filter((k): k is ColKey => COLUMNS.some((c) => c.key === k && (money || !c.money)));
   const cols = ["name" as ColKey, ...keys.filter((k) => k !== "name")].map((k) => COLUMNS.find((c) => c.key === k)!);

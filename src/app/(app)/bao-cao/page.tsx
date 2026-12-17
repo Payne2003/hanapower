@@ -9,6 +9,7 @@ import { SheetTable } from "@/components/video-table";
 import { VideoBoard, type PersonInfo } from "@/components/video-board";
 import { PIPELINE } from "@/lib/labels";
 import { PageHeader, StatCard, Avatar } from "@/components/ui/page-header";
+import { ExcelDailyPicker } from "@/components/excel-daily-picker";
 import { ChevronLeft, ChevronRight, Clapperboard, Send, BadgeCheck, RotateCcw, Scissors, PenLine, CheckCircle2, AlarmClock } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Download, FileSpreadsheet } from "lucide-react";
@@ -67,7 +68,8 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
             </form>
             <a className={buttonVariants({ variant: "outline" })} href={`/bao-cao/xuat?${exportQuery}`} download><Download aria-hidden /> Xuất CSV</a>
             <a className={buttonVariants()} href={`/bao-cao/xuat?${exportQuery}&dinhdang=xlsx`} download><FileSpreadsheet aria-hidden /> Xuất Excel</a>
-            {!day ? <a className={buttonVariants({ variant: "outline" })} href={`/bao-cao/xuat?thang=${month}&dinhdang=xlsx&theongay=1`} download data-testid="export-xlsx-daily"><FileSpreadsheet aria-hidden /> Excel theo ngày</a> : null}
+            <a className={buttonVariants({ variant: "outline" })} href={`/bao-cao/xuat?${exportQuery}&dinhdang=xlsx&theongay=1`} download data-testid="export-xlsx-daily"><FileSpreadsheet aria-hidden /> Excel theo ngày</a>
+            <ExcelDailyPicker baseUrl="/bao-cao/xuat" defaultDay={day ?? ctx.today} />
           </>
         }
       />

@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
-"""Generate executive-grade HANA Media .xlsx workbooks using XlsxWriter.
+"""Generate executive-grade HANA Media .xlsx workbooks using Python + XlsxWriter.
 
-Features for mode="report":
-  - HANA Media 3-color brand strip (#0266EB, #FD780F, #F90217) + styled header banner
-  - Sheet 1 ("Tổng quan & Biểu đồ") for standard exports:
-      * Live KPI cards powered by Excel formulas (COUNTA, SUM, AVERAGE, MAX, COUNTIF)
-      * Auto-detected category breakdown table powered by COUNTIF / SUMIF / AVERAGEIF
-      * Native Excel Column/Bar chart linked to the formula breakdown table
-  - Detail sheet ("Chi tiết"):
-      * Structured Excel Table (ws.add_table) with AutoFilter & live SUBTOTAL(109/101/103) totals row
-      * Freeze panes on header + leading identifier columns
-      * Conditional formatting: Data Bars on %/money columns + color status pills
-      * Clickable hyperlinks for http/https URLs + formula-injection protection
-      * Auto-fit column widths + landscape A4 print setup
+Visual & functional architecture matching executive dashboard + 2-tier detail table:
+  - Tab 1 ("Tổng quan & Biểu đồ"):
+      * Navy executive banner + period/record subtitle
+      * 5 KPI summary cards powered by live Excel formulas (COUNTA, SUM, AVERAGE, MAX, COUNTIF/S)
+      * 4-chart executive grid:
+          1. Doughnut chart: Phân bổ theo Giai đoạn / Trạng thái
+          2. Horizontal Bar chart: Top tiến độ / giá trị theo hạng mục
+          3. Clustered Column chart: Khối lượng công việc theo Nhân sự (Content vs Editor hoặc nhóm chính)
+          4. 100% Stacked Bar chart: Tỷ lệ hoàn thiện hạng mục (Hoàn thành / Đang làm / Chưa làm)
+      * Formula calculation tables (COUNTIF / COUNTIFS / SUMIF / AVERAGEIF) cleanly formatted below charts
+  - Tab 2 ("Chi tiết"):
+      * Navy rounded-banner header
+      * 2-tier color-coded grouped headers (1. Thông tin..., 2. Giai đoạn Content..., 3. Dựng/Tài chính..., 4. Phát hành/Thời gian...)
+      * Conditional formatting Data Bars on % / money columns + live status pill formatting + Dropdown Data Validation
+      * Short clickable hyperlinks ("Mở Drive ↗", "Xem Video ↗", "Mở link ↗")
+      * Structured Excel Table / Freeze panes + dynamic SUBTOTAL(109/101/103) totals row
   - Multi-sheet daily mode (sheets=[...]):
-      * Tab 1 ("Tổng hợp theo ngày") with cross-sheet Excel formulas linking to each day's tab
-        (=COUNTA('DD-MM-YYYY'!...), =SUM('DD-MM-YYYY'!...)) + Daily Column Chart
-      * Individual formatted sheets per day (each with Structured Table + SUBTOTAL + Data Bars)
-  - Template mode (mode="template"):
-      * Clean Row 1 headers + sample row + @ text format for CRM re-import compatibility.
+      * Tab 1 ("Tổng hợp theo ngày") with cross-sheet =COUNTA(...) / =SUM(...) formulas + daily trend chart
+      * Daily tabs (each styled with the 2-tier grouped table, formulas, data bars & status pills)
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from __future__ import annotations
 import io
 import json
 import math
+import re
 import sys
 from collections import Counter
 from typing import Any
@@ -35,10 +37,11 @@ from xlsxwriter.utility import xl_col_to_name
 
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n")
 
+NAVY_BANNER = "#1B365D"
+NAVY_DARK = "#0F172A"
 HANA_BLUE = "#0266EB"
 HANA_ORANGE = "#FD780F"
 HANA_RED = "#F90217"
-NAVY_DARK = "#0F172A"
 SLATE_TEXT = "#334155"
 SLATE_MUTED = "#64748B"
 BORDER_LIGHT = "#E2E8F0"
@@ -47,26 +50,42 @@ BG_SOFT = "#F8FAFC"
 BG_SUBTLE = "#F1F5F9"
 BG_BLUE_SOFT = "#EFF6FF"
 
+GROUP_THEMES: list[tuple[str, str]] = [
+    ("#1E3A6D", "#2B4F8F"),  # Navy
+    ("#1D5E6B", "#267888"),  # Teal
+    ("#264170", "#33548E"),  # Slate Cobalt
+    ("#256D4F", "#2F8762"),  # Forest Green
+    ("#7C3AED", "#8B5CF6"),  # Violet
+]
+
 STATUS_STYLES: list[tuple[list[str], str, str]] = [
     (
-        ["Hoàn thành", "Đã đăng", "Đã duyệt", "Đã thanh toán", "Đã ghi nhận", "Đã nhận đủ", "Đã ký", "Thắng", "Đang hoạt động", "Có", "Đã chi trả"],
+        [
+            "Hoàn thành", "Đã đăng", "Đã duyệt", "Đã thanh toán", "Đã ghi nhận",
+            "Đã nhận đủ", "Đã ký", "Đã bàn giao", "Thắng", "Đang hoạt động", "Có", "Đã chi trả",
+        ],
         "#DCFCE7",
         "#166534",
     ),
     (
-        ["Đang dựng", "Đang triển khai", "Đang xử lý", "Chờ duyệt", "Đã bàn giao", "Đã gửi", "Mới"],
+        ["Chờ duyệt", "Đã gửi", "Mới"],
         "#DBEAFE",
         "#1D4ED8",
     ),
     (
-        ["Chờ bàn giao", "Tạm dừng", "Cần bổ sung", "Chưa thanh toán", "Nháp", "Chờ xác nhận"],
+        ["Đang dựng", "Đang làm", "Đang triển khai", "Đang xử lý", "Chờ bàn giao", "Tạm dừng", "Chưa thanh toán", "Nháp", "Chờ xác nhận"],
         "#FEF3C7",
         "#B45309",
     ),
     (
-        ["Đã hủy", "Từ chối", "Quá hạn", "Thua", "Ngừng hoạt động", "Không"],
+        ["Cần sửa", "Cần bổ sung", "Chờ bổ sung", "Thiếu tài nguyên", "Đã hủy", "Từ chối", "Quá hạn", "Thua", "Ngừng hoạt động", "Không"],
         "#FEE2E2",
         "#B91C1C",
+    ),
+    (
+        ["Chưa làm", "Chờ nhận", "Chưa đủ dữ liệu"],
+        "#F1F5F9",
+        "#475569",
     ),
 ]
 
@@ -117,6 +136,17 @@ def is_http_url(val: Any) -> bool:
     return isinstance(val, str) and (val.startswith("https://") or val.startswith("http://"))
 
 
+def short_link_label(url: str, col_label: str = "") -> str:
+    low = url.lower()
+    if "drive.google.com" in low or "docs.google.com" in low:
+        return "Mở Drive ↗"
+    if "youtube.com" in low or "youtu.be" in low:
+        return "Xem Video ↗"
+    if "bản dựng" in col_label.lower():
+        return "Bản dựng ↗"
+    return "Mở link ↗"
+
+
 def is_finite_number(val: Any) -> bool:
     if isinstance(val, bool) or val is None or val == "":
         return False
@@ -140,11 +170,54 @@ def to_number(val: Any) -> float | None:
     return None
 
 
+def auto_assign_groups(columns: list[dict[str, Any]]) -> list[tuple[str, int, int, int]]:
+    """Group adjacent columns into 2-tier executive header bands."""
+    if not columns:
+        return [("1. THÔNG TIN", 0, 0, 0)]
+
+    def infer_group(col: dict[str, Any]) -> str:
+        explicit = str(col.get("group") or "").strip()
+        if explicit:
+            return explicit
+        lbl = str(col.get("label") or "").lower()
+        ctype = str(col.get("type") or "text")
+        if any(k in lbl for k in ("nguồn thật", "video ai", "kịch bản", "sơ đồ", "tài nguyên", "content")):
+            if "phụ trách" not in lbl:
+                return "2. GIAI ĐOẠN CONTENT"
+        if any(k in lbl for k in ("editor", "bàn giao", "giai đoạn", "tiến độ", "bản dựng", "bổ sung", "sửa", "xác nhận")):
+            return "3. GIAI ĐOẠN DỰNG & KIỂM DUYỆT"
+        if any(k in lbl for k in ("hạn đăng", "ngày đăng", "video đã đăng")):
+            return "4. PHÁT HÀNH"
+        if ctype == "money" or any(k in lbl for k in ("tiền", "lương", "phụ cấp", "thưởng", "bảo hiểm", "thuế", "khấu trừ", "thực nhận", "giá", "doanh thu", "lợi nhuận", "chi phí", "giá vốn", "phải thu", "phải trả")):
+            return "2. TÀI CHÍNH & GIÁ TRỊ"
+        if ctype == "pct" or any(k in lbl for k in ("trạng thái", "duyệt", "thanh toán", "mức độ", "ưu tiên", "xác suất", "dự báo", "kỳ vọng")):
+            return "3. TIẾN ĐỘ & TRẠNG THÁI"
+        if ctype in ("date", "datetime") or any(k in lbl for k in ("ngân hàng", "tài khoản", "phòng ban", "phụ trách", "người", "ghi chú", "ngày", "hạn", "link")):
+            return "4. THỜI GIAN & PHỤ TRÁCH"
+        return "1. THÔNG TIN CHUNG"
+
+    # Keep contiguous spans merged neatly (or reorder? No: NEVER reorder columns so data rows stay 1:1!)
+    spans: list[tuple[str, int, int, int]] = []
+    theme_map: dict[str, int] = {}
+    cur_grp = infer_group(columns[0])
+    start = 0
+    for idx in range(1, len(columns)):
+        grp = infer_group(columns[idx])
+        if grp != cur_grp:
+            t_idx = theme_map.setdefault(cur_grp, len(theme_map) % len(GROUP_THEMES))
+            spans.append((cur_grp, start, idx - 1, t_idx))
+            cur_grp = grp
+            start = idx
+    t_idx = theme_map.setdefault(cur_grp, len(theme_map) % len(GROUP_THEMES))
+    spans.append((cur_grp, start, len(columns) - 1, t_idx))
+    return spans
+
+
 def calc_col_widths(
     columns: list[dict[str, Any]],
     rows: list[list[Any]],
     min_width: int = 12,
-    max_width: int = 44,
+    max_width: int = 40,
 ) -> list[int]:
     widths: list[int] = []
     sample = rows[:500]
@@ -162,10 +235,10 @@ def calc_col_widths(
                 s = f"{int(round(float(val))):,}"
             elif col_type in ("number", "days", "pct") and is_finite_number(val):
                 s = f"{float(val):,.2f}".rstrip("0").rstrip(".") + ("%" if col_type == "pct" else "")
+            elif is_http_url(val):
+                s = short_link_label(str(val), label)
             else:
                 s = str(val)
-                if is_http_url(s) and len(s) > 36:
-                    s = s[:36]
             line_len = max((len(part) for part in s.splitlines()), default=0)
             if line_len > max_len:
                 max_len = line_len
@@ -173,22 +246,14 @@ def calc_col_widths(
     return widths
 
 
-def write_brand_strip(wb: xlsxwriter.Workbook, ws: Any, last_col: int) -> None:
-    """Write a sleek 3-segment HANA Media accent bar across row 0."""
-    ws.set_row(0, 6)
-    fmt_blue = wb.add_format({"bg_color": HANA_BLUE})
-    fmt_orange = wb.add_format({"bg_color": HANA_ORANGE})
-    fmt_red = wb.add_format({"bg_color": HANA_RED})
-    total_cols = last_col + 1
-    if total_cols < 3:
-        for c in range(total_cols):
-            ws.write_blank(0, c, None, fmt_blue if c == 0 else fmt_orange)
-        return
-    c1 = max(1, total_cols // 2)
-    c2 = max(c1 + 1, (total_cols * 3) // 4)
-    for c in range(total_cols):
-        fmt = fmt_blue if c < c1 else (fmt_orange if c < c2 else fmt_red)
-        ws.write_blank(0, c, None, fmt)
+def match_status_style(val: str) -> tuple[str, str] | None:
+    s = val.strip()
+    if not s:
+        return None
+    for labels, bg, fg in STATUS_STYLES:
+        if s in labels:
+            return bg, fg
+    return None
 
 
 def apply_status_formatting(
@@ -197,9 +262,10 @@ def apply_status_formatting(
     first_row: int,
     last_row: int,
     col_idx: int,
+    distinct_vals: list[str],
 ) -> None:
     for labels, bg, fg in STATUS_STYLES:
-        fmt = wb.add_format({"bg_color": bg, "font_color": fg, "bold": True})
+        fmt = wb.add_format({"bg_color": bg, "font_color": fg, "bold": True, "align": "center", "valign": "vcenter"})
         for lbl in labels:
             ws.conditional_format(
                 first_row,
@@ -213,6 +279,16 @@ def apply_status_formatting(
                     "format": fmt,
                 },
             )
+    # Dropdown validation when the column has recognized status values
+    known = sorted({v for v in distinct_vals if match_status_style(v) is not None})
+    if 2 <= len(known) <= 12:
+        ws.data_validation(
+            first_row,
+            col_idx,
+            last_row,
+            col_idx,
+            {"validate": "list", "source": known},
+        )
 
 
 def pick_category_columns(
@@ -231,18 +307,23 @@ def pick_category_columns(
         low = label.lower()
         if any(skip in low for skip in ("stt", "mã ", "tên ", "link", "url", "ghi chú", "email", "điện thoại", "số tài khoản", "địa chỉ")):
             continue
-        vals = [str(r[c_idx]).strip() for r in rows if c_idx < len(r) and r[c_idx] is not None and str(r[c_idx]).strip() and not is_http_url(r[c_idx])]
+        vals = [
+            str(r[c_idx]).strip()
+            for r in rows
+            if c_idx < len(r) and r[c_idx] is not None and str(r[c_idx]).strip() and not is_http_url(r[c_idx])
+        ]
         if not vals:
             continue
         counts = Counter(vals)
         unique_cnt = len(counts)
-        if unique_cnt < 2 or unique_cnt > 15:
+        if unique_cnt < 1 or unique_cnt > 15:
             continue
-        score = 10 if any(k in low for k in CATEGORY_KEYWORDS) else 1
-        # Prefer distributions with moderate number of buckets (3..8)
+        score = 12 if "giai đoạn" in low or "trạng thái" in low else (9 if any(k in low for k in CATEGORY_KEYWORDS) else 1)
         if 2 <= unique_cnt <= 8:
-            score += 3
-        candidates.append((score, c_idx, label, counts.most_common(12)))
+            score += 4
+        elif unique_cnt == 1:
+            score -= 2
+        candidates.append((score, c_idx, label, counts.most_common(10)))
 
     candidates.sort(key=lambda x: (-x[0], x[1]))
     return [(c_idx, label, top) for _, c_idx, label, top in candidates[:max_picks]]
@@ -262,7 +343,7 @@ def build_detail_sheet(
     rows: list[list[Any]] = spec.get("rows") or []
 
     last_col = len(columns) - 1
-    title = str(spec.get("title") or spec.get("sheet") or "Báo cáo dữ liệu").strip()
+    title = str(spec.get("title") or spec.get("sheet") or "BẢNG THEO DÕI CHI TIẾT").strip()
     subtitle = str(spec.get("subtitle") or "").strip()
     show_totals = bool(spec.get("showTotals", True)) and len(rows) > 0
     freeze_header = spec.get("freezeHeader", True)
@@ -273,7 +354,7 @@ def build_detail_sheet(
         "font_size": 14,
         "bold": True,
         "font_color": "#FFFFFF",
-        "bg_color": HANA_BLUE,
+        "bg_color": NAVY_BANNER,
         "align": "left",
         "valign": "vcenter",
         "indent": 1,
@@ -287,21 +368,31 @@ def build_detail_sheet(
         "align": "left",
         "valign": "vcenter",
         "indent": 1,
-        "bottom": 2,
-        "bottom_color": HANA_ORANGE,
+        "bottom": 1,
+        "bottom_color": BORDER_MED,
     })
-    fmt_header = wb.add_format({
-        "font_name": font_name,
-        "font_size": 10,
-        "bold": True,
-        "font_color": "#FFFFFF",
-        "bg_color": NAVY_DARK,
-        "align": "center",
-        "valign": "vcenter",
-        "text_wrap": True,
-        "border": 1,
-        "border_color": "#1E293B",
-    })
+
+    # Pre-build group & column header formats
+    group_spans = auto_assign_groups(columns)
+    group_hdr_formats = [
+        wb.add_format({
+            "font_name": font_name, "font_size": 10, "bold": True, "font_color": "#FFFFFF",
+            "bg_color": dark, "align": "center", "valign": "vcenter", "border": 1, "border_color": "#FFFFFF",
+        })
+        for dark, _ in GROUP_THEMES
+    ]
+    sub_hdr_formats = [
+        wb.add_format({
+            "font_name": font_name, "font_size": 10, "bold": True, "font_color": "#FFFFFF",
+            "bg_color": mid, "align": "center", "valign": "vcenter", "text_wrap": True, "border": 1, "border_color": "#FFFFFF",
+        })
+        for _, mid in GROUP_THEMES
+    ]
+
+    col_to_theme: dict[int, int] = {}
+    for _, s_c, e_c, t_idx in group_spans:
+        for c_i in range(s_c, e_c + 1):
+            col_to_theme[c_i] = t_idx
 
     def make_cell_formats(bg: str) -> dict[str, Any]:
         base = {
@@ -320,117 +411,96 @@ def build_detail_sheet(
             "money": wb.add_format({**base, "align": "right", "num_format": "#,##0"}),
             "number": wb.add_format({**base, "align": "right", "num_format": "#,##0.##"}),
             "days": wb.add_format({**base, "align": "right", "num_format": "#,##0"}),
-            "pct": wb.add_format({**base, "align": "right", "num_format": '0.##"%"'}),
-            "link": wb.add_format({**base, "align": "left", "font_color": HANA_BLUE, "underline": True}),
+            "pct": wb.add_format({**base, "align": "center", "bold": True, "num_format": '0.##"%"'}),
+            "link": wb.add_format({**base, "align": "center", "font_color": HANA_BLUE, "underline": True, "bold": True}),
         }
 
     styles_even = make_cell_formats("#FFFFFF")
     styles_odd = make_cell_formats(BG_SOFT)
 
+    # Status cell format cache so cells render colored pills immediately even before Excel recalculates CF
+    status_fmt_cache: dict[tuple[str, str], Any] = {}
+
+    def get_status_fmt(bg: str, fg: str) -> Any:
+        key = (bg, fg)
+        if key not in status_fmt_cache:
+            status_fmt_cache[key] = wb.add_format({
+                "font_name": font_name, "font_size": 9.5, "bold": True,
+                "font_color": fg, "bg_color": bg, "align": "center", "valign": "vcenter",
+                "border": 1, "border_color": BORDER_LIGHT,
+            })
+        return status_fmt_cache[key]
+
     fmt_total_label = wb.add_format({
-        "font_name": font_name,
-        "font_size": 10,
-        "bold": True,
-        "font_color": NAVY_DARK,
-        "bg_color": BG_BLUE_SOFT,
-        "align": "left",
-        "valign": "vcenter",
-        "top": 2,
-        "top_color": HANA_BLUE,
-        "bottom": 2,
-        "bottom_color": HANA_BLUE,
-        "left": 1,
-        "right": 1,
-        "left_color": BORDER_MED,
-        "right_color": BORDER_MED,
+        "font_name": font_name, "font_size": 10, "bold": True, "font_color": NAVY_DARK,
+        "bg_color": BG_BLUE_SOFT, "align": "left", "valign": "vcenter",
+        "top": 2, "top_color": NAVY_BANNER, "bottom": 2, "bottom_color": NAVY_BANNER,
+        "left": 1, "right": 1, "left_color": BORDER_MED, "right_color": BORDER_MED,
     })
     fmt_total_money = wb.add_format({
-        "font_name": font_name,
-        "font_size": 10,
-        "bold": True,
-        "font_color": HANA_BLUE,
-        "bg_color": BG_BLUE_SOFT,
-        "align": "right",
-        "valign": "vcenter",
-        "num_format": "#,##0",
-        "top": 2,
-        "top_color": HANA_BLUE,
-        "bottom": 2,
-        "bottom_color": HANA_BLUE,
-        "left": 1,
-        "right": 1,
-        "left_color": BORDER_MED,
-        "right_color": BORDER_MED,
+        "font_name": font_name, "font_size": 10, "bold": True, "font_color": HANA_BLUE,
+        "bg_color": BG_BLUE_SOFT, "align": "right", "valign": "vcenter", "num_format": "#,##0",
+        "top": 2, "top_color": NAVY_BANNER, "bottom": 2, "bottom_color": NAVY_BANNER,
+        "left": 1, "right": 1, "left_color": BORDER_MED, "right_color": BORDER_MED,
     })
     fmt_total_number = wb.add_format({
-        "font_name": font_name,
-        "font_size": 10,
-        "bold": True,
-        "font_color": NAVY_DARK,
-        "bg_color": BG_BLUE_SOFT,
-        "align": "right",
-        "valign": "vcenter",
-        "num_format": "#,##0.##",
-        "top": 2,
-        "top_color": HANA_BLUE,
-        "bottom": 2,
-        "bottom_color": HANA_BLUE,
-        "left": 1,
-        "right": 1,
-        "left_color": BORDER_MED,
-        "right_color": BORDER_MED,
+        "font_name": font_name, "font_size": 10, "bold": True, "font_color": NAVY_DARK,
+        "bg_color": BG_BLUE_SOFT, "align": "right", "valign": "vcenter", "num_format": "#,##0.##",
+        "top": 2, "top_color": NAVY_BANNER, "bottom": 2, "bottom_color": NAVY_BANNER,
+        "left": 1, "right": 1, "left_color": BORDER_MED, "right_color": BORDER_MED,
     })
     fmt_total_pct = wb.add_format({
-        "font_name": font_name,
-        "font_size": 10,
-        "bold": True,
-        "font_color": "#0F766E",
-        "bg_color": BG_BLUE_SOFT,
-        "align": "right",
-        "valign": "vcenter",
-        "num_format": '0.#"%"',
-        "top": 2,
-        "top_color": HANA_BLUE,
-        "bottom": 2,
-        "bottom_color": HANA_BLUE,
-        "left": 1,
-        "right": 1,
-        "left_color": BORDER_MED,
-        "right_color": BORDER_MED,
+        "font_name": font_name, "font_size": 10, "bold": True, "font_color": "#166534",
+        "bg_color": BG_BLUE_SOFT, "align": "center", "valign": "vcenter", "num_format": '0.0"%"',
+        "top": 2, "top_color": NAVY_BANNER, "bottom": 2, "bottom_color": NAVY_BANNER,
+        "left": 1, "right": 1, "left_color": BORDER_MED, "right_color": BORDER_MED,
     })
 
-    # Row 0: 3-color brand strip
-    write_brand_strip(wb, ws, last_col)
-
-    # Row 1: Banner
+    # Row 0: Navy Title Banner
     if last_col > 0:
-        ws.merge_range(1, 0, 1, last_col, title, fmt_banner)
+        ws.merge_range(0, 0, 0, last_col, title, fmt_banner)
     else:
-        ws.write_string(1, 0, title, fmt_banner)
-    ws.set_row(1, 30)
+        ws.write_string(0, 0, title, fmt_banner)
+    ws.set_row(0, 32)
 
-    # Row 2: Subtitle + dynamic formula note
-    sub_text = subtitle or f"{len(rows)} dòng dữ liệu"
+    # Row 1: Subtitle
+    sub_text = subtitle or f"Tích hợp Dropdown trạng thái, Data Bar thanh tiến độ, Link rút gọn & công thức tổng hợp tự động ({len(rows)} dòng)"
     if last_col > 0:
-        ws.merge_range(2, 0, 2, last_col, sub_text, fmt_subtitle)
+        ws.merge_range(1, 0, 1, last_col, sub_text, fmt_subtitle)
     else:
-        ws.write_string(2, 0, sub_text, fmt_subtitle)
-    ws.set_row(2, 21)
+        ws.write_string(1, 0, sub_text, fmt_subtitle)
+    ws.set_row(1, 20)
 
+    # Row 2: Tier-1 Group Headers
+    group_row = 2
+    ws.set_row(group_row, 24)
+    for grp_name, s_c, e_c, t_idx in group_spans:
+        fmt_g = group_hdr_formats[t_idx]
+        if e_c > s_c:
+            ws.merge_range(group_row, s_c, group_row, e_c, grp_name, fmt_g)
+        else:
+            ws.write_string(group_row, s_c, grp_name, fmt_g)
+
+    # Row 3: Tier-2 Column Headers
     header_row = 3
     ws.set_row(header_row, 28)
     for c_idx, col in enumerate(columns):
-        ws.write_string(header_row, c_idx, str(col.get("label") or ""), fmt_header)
+        t_idx = col_to_theme.get(c_idx, 0)
+        ws.write_string(header_row, c_idx, str(col.get("label") or ""), sub_hdr_formats[t_idx])
 
     data_start_row = header_row + 1
     row_idx = data_start_row
+    col_distinct: list[set[str]] = [set() for _ in columns]
+
     for r_offset, row in enumerate(rows):
         palette = styles_even if r_offset % 2 == 0 else styles_odd
-        ws.set_row(row_idx, 22)
+        ws.set_row(row_idx, 23)
         for c_idx, col in enumerate(columns):
             val = row[c_idx] if c_idx < len(row) else ""
             col_type = str(col.get("type") or "text")
             force_text = col.get("numFmt") == "@"
+            lbl = str(col.get("label") or "")
+
             if val is None or val == "":
                 ws.write_string(row_idx, c_idx, "", palette["text_raw" if force_text else "text"])
                 continue
@@ -440,113 +510,71 @@ def build_detail_sheet(
                     ws.write_number(row_idx, c_idx, num, palette[col_type])
                     continue
             if not force_text and is_http_url(val):
-                ws.write_url(row_idx, c_idx, str(val), palette["link"], string=str(val))
+                url_str = str(val)
+                ws.write_url(row_idx, c_idx, url_str, palette["link"], string=short_link_label(url_str, lbl))
                 continue
+
+            text_val = safe_text(val)
+            col_distinct[c_idx].add(text_val)
+            st = None if force_text else match_status_style(text_val)
+            if st:
+                ws.write_string(row_idx, c_idx, text_val, get_status_fmt(st[0], st[1]))
+                continue
+
             style_key = (
                 "text_raw"
                 if force_text
-                else ("center" if col_type in ("date", "datetime", "bool") else "text")
+                else ("center" if col_type in ("date", "datetime", "bool") or lbl.lower().startswith("mã ") else "text")
             )
-            ws.write_string(row_idx, c_idx, safe_text(val), palette[style_key])
+            ws.write_string(row_idx, c_idx, text_val, palette[style_key])
         row_idx += 1
 
     data_end_row = row_idx - 1
     total_row_idx: int | None = None
 
     if len(rows) > 0:
-        # Structured Excel Table (AutoFilter + SUBTOTAL support)
-        table_cols: list[dict[str, Any]] = []
-        used_col_headers: set[str] = set()
-        for c_idx, col in enumerate(columns):
-            raw_lbl = str(col.get("label") or f"Cột {c_idx + 1}")
-            lbl = raw_lbl
-            dup_i = 2
-            while lbl.lower() in used_col_headers:
-                lbl = f"{raw_lbl} ({dup_i})"
-                dup_i += 1
-            used_col_headers.add(lbl.lower())
-            col_spec: dict[str, Any] = {"header": lbl, "header_format": fmt_header}
-            col_type = str(col.get("type") or "text")
-            if show_totals:
-                if c_idx == 0:
-                    col_spec["total_string"] = f"Tổng ({len(rows)} dòng)"
-                    col_spec["total_format"] = fmt_total_label
-                elif col.get("sum") or col_type == "money":
-                    col_spec["total_function"] = "sum"
-                    col_spec["total_format"] = fmt_total_money if col_type == "money" else fmt_total_number
-                elif col_type == "pct":
-                    col_spec["total_function"] = "average"
-                    col_spec["total_format"] = fmt_total_pct
-                else:
-                    col_spec["total_format"] = fmt_total_label
-            table_cols.append(col_spec)
+        ws.autofilter(header_row, 0, data_end_row, last_col)
 
-        table_last_row = data_end_row + (1 if show_totals else 0)
-        ws.add_table(
-            header_row,
-            0,
-            table_last_row,
-            last_col,
-            {
-                "name": table_name,
-                "style": "Table Style Light 9",
-                "total_row": show_totals,
-                "columns": table_cols,
-                "banded_rows": False,
-            },
-        )
         if show_totals:
-            total_row_idx = table_last_row
-            ws.set_row(total_row_idx, 24)
-            # Also explicitly write SUM / AVERAGE / COUNTA fallback formulas on the total row
-            # alongside SUBTOTAL compatibility or let XlsxWriter table write SUBTOTAL.
-            # Actually XlsxWriter writes SUBTOTAL(109/101,...) when total_function is set,
-            # AND let's check: ExcelJS reads `total_row` formulas cleanly!
+            total_row_idx = data_end_row + 1
+            ws.set_row(total_row_idx, 25)
             excel_start = data_start_row + 1
             excel_end = data_end_row + 1
             for c_idx, col in enumerate(columns):
                 col_type = str(col.get("type") or "text")
                 col_letter = xl_col_to_name(c_idx)
-                if c_idx == 0 and str(col.get("label") or "").upper() != "STT":
+                lbl_upper = str(col.get("label") or "").upper()
+                if c_idx == 0 and lbl_upper != "STT":
                     ws.write_string(total_row_idx, c_idx, f"Tổng ({len(rows)} dòng)", fmt_total_label)
                 elif c_idx == 0:
                     ws.write_formula(total_row_idx, c_idx, f"SUBTOTAL(103,{col_letter}{excel_start}:{col_letter}{excel_end})", fmt_total_number)
+                elif c_idx == 1 and str(columns[0].get("label") or "").upper() == "STT":
+                    ws.write_string(total_row_idx, c_idx, f"Tổng ({len(rows)} dòng)", fmt_total_label)
                 elif col.get("sum") or col_type == "money":
                     fmt = fmt_total_money if col_type == "money" else fmt_total_number
                     ws.write_formula(total_row_idx, c_idx, f"SUBTOTAL(109,{col_letter}{excel_start}:{col_letter}{excel_end})", fmt)
                 elif col_type == "pct":
                     ws.write_formula(total_row_idx, c_idx, f"SUBTOTAL(101,{col_letter}{excel_start}:{col_letter}{excel_end})", fmt_total_pct)
+                else:
+                    ws.write_string(total_row_idx, c_idx, "", fmt_total_label)
 
-        # Conditional formatting: Data Bars & Status Highlights
+        # Conditional formatting: Data Bars, Status Pills & Dropdown Validation
         for c_idx, col in enumerate(columns):
             col_type = str(col.get("type") or "text")
             if col_type == "pct":
                 ws.conditional_format(
-                    data_start_row,
-                    c_idx,
-                    data_end_row,
-                    c_idx,
-                    {
-                        "type": "data_bar",
-                        "bar_color": HANA_BLUE,
-                        "min_type": "num",
-                        "min_value": 0,
-                        "max_type": "num",
-                        "max_value": 100,
-                    },
+                    data_start_row, c_idx, data_end_row, c_idx,
+                    {"type": "data_bar", "bar_color": "#1D5E6B", "min_type": "num", "min_value": 0, "max_type": "num", "max_value": 100},
                 )
             elif col_type == "money":
                 ws.conditional_format(
-                    data_start_row,
-                    c_idx,
-                    data_end_row,
-                    c_idx,
+                    data_start_row, c_idx, data_end_row, c_idx,
                     {"type": "data_bar", "bar_color": "#3B82F6"},
                 )
             elif col_type in ("text", "badge", "bool"):
-                low = str(col.get("label") or "").lower()
-                if any(k in low for k in ("trạng thái", "giai đoạn", "duyệt", "thanh toán", "bàn giao", "nguồn thật", "video ai", "kịch bản", "sơ đồ")):
-                    apply_status_formatting(wb, ws, data_start_row, data_end_row, c_idx)
+                distinct = list(col_distinct[c_idx])
+                if any(match_status_style(v) is not None for v in distinct):
+                    apply_status_formatting(wb, ws, data_start_row, data_end_row, c_idx, distinct)
 
     widths = calc_col_widths(columns, rows)
     for c_idx, w in enumerate(widths):
@@ -563,7 +591,7 @@ def build_detail_sheet(
         fc = freeze_cols if len(columns) > 6 else 0
         ws.freeze_panes(header_row + 1, fc)
 
-    ws.repeat_rows(header_row)
+    ws.repeat_rows(group_row, header_row)
     ws.set_landscape()
     ws.set_paper(9)
     ws.fit_to_pages(1, 0)
@@ -584,127 +612,150 @@ def build_dashboard_sheet(
     spec: dict[str, Any],
     detail_info: dict[str, Any],
 ) -> None:
-    """Populate Sheet 1 ('Tổng quan & Biểu đồ') with live KPI formulas, COUNTIF/SUMIF tables, and Excel charts."""
+    """Populate Sheet 1 ('Tổng quan & Biểu đồ') matching executive 5-card + 4-chart layout."""
     columns: list[dict[str, Any]] = detail_info["columns"]
     rows: list[list[Any]] = detail_info["rows"]
     detail_name: str = detail_info["sheet_name"]
     d_start: int = detail_info["data_start_excel"]
     d_end: int = detail_info["data_end_excel"]
-    ref_sheet = f"'{detail_name}'"
+    ref = f"'{detail_name}'"
 
-    title = str(spec.get("title") or spec.get("sheet") or "Báo cáo tổng hợp").strip()
-    subtitle = str(spec.get("subtitle") or f"Tổng hợp tự động từ {len(rows)} bản ghi").strip()
+    title = str(spec.get("title") or spec.get("sheet") or "BÁO CÁO TỔNG HỢP").strip()
+    subtitle = str(spec.get("subtitle") or f"Tổng hợp tự động từ bảng dữ liệu ({len(rows)} bản ghi)").strip()
 
     font_name = "Arial"
-    write_brand_strip(wb, ws, 10)
-
     fmt_banner = wb.add_format({
         "font_name": font_name, "font_size": 15, "bold": True, "font_color": "#FFFFFF",
-        "bg_color": HANA_BLUE, "align": "left", "valign": "vcenter", "indent": 1,
+        "bg_color": NAVY_BANNER, "align": "left", "valign": "vcenter", "indent": 1,
     })
     fmt_subtitle = wb.add_format({
-        "font_name": font_name, "font_size": 9, "italic": True, "font_color": SLATE_TEXT,
-        "bg_color": BG_SUBTLE, "align": "left", "valign": "vcenter", "indent": 1,
-        "bottom": 2, "bottom_color": HANA_ORANGE,
+        "font_name": font_name, "font_size": 9.5, "font_color": "#E2E8F0",
+        "bg_color": NAVY_BANNER, "align": "left", "valign": "vcenter", "indent": 1,
     })
     fmt_sec = wb.add_format({
-        "font_name": font_name, "font_size": 11, "bold": True, "font_color": NAVY_DARK,
+        "font_name": font_name, "font_size": 10.5, "bold": True, "font_color": NAVY_BANNER,
         "bottom": 2, "bottom_color": HANA_BLUE, "valign": "vcenter",
     })
     fmt_tbl_hdr = wb.add_format({
-        "font_name": font_name, "font_size": 10, "bold": True, "font_color": "#FFFFFF",
-        "bg_color": NAVY_DARK, "align": "center", "valign": "vcenter", "border": 1, "border_color": "#1E293B",
+        "font_name": font_name, "font_size": 9.5, "bold": True, "font_color": "#FFFFFF",
+        "bg_color": NAVY_BANNER, "align": "center", "valign": "vcenter", "border": 1, "border_color": "#FFFFFF",
     })
     fmt_lbl = wb.add_format({
-        "font_name": font_name, "font_size": 10, "font_color": NAVY_DARK,
-        "bg_color": "#FFFFFF", "valign": "vcenter", "border": 1, "border_color": BORDER_LIGHT,
+        "font_name": font_name, "font_size": 9.5, "font_color": NAVY_DARK, "bg_color": "#FFFFFF",
+        "valign": "vcenter", "border": 1, "border_color": BORDER_LIGHT,
     })
     fmt_cnt = wb.add_format({
-        "font_name": font_name, "font_size": 10, "align": "right", "num_format": "#,##0",
+        "font_name": font_name, "font_size": 9.5, "align": "right", "num_format": "#,##0",
         "bg_color": "#FFFFFF", "valign": "vcenter", "border": 1, "border_color": BORDER_LIGHT,
     })
     fmt_pct = wb.add_format({
-        "font_name": font_name, "font_size": 10, "align": "right", "num_format": "0.0%",
+        "font_name": font_name, "font_size": 9.5, "align": "right", "num_format": "0.0%",
         "bg_color": "#FFFFFF", "valign": "vcenter", "border": 1, "border_color": BORDER_LIGHT,
     })
     fmt_money = wb.add_format({
-        "font_name": font_name, "font_size": 10, "align": "right", "num_format": "#,##0",
+        "font_name": font_name, "font_size": 9.5, "align": "right", "num_format": "#,##0",
         "bg_color": "#FFFFFF", "valign": "vcenter", "border": 1, "border_color": BORDER_LIGHT,
     })
     fmt_tot_lbl = wb.add_format({
-        "font_name": font_name, "font_size": 10, "bold": True, "bg_color": BG_BLUE_SOFT,
-        "font_color": NAVY_DARK, "border": 1, "border_color": BORDER_MED, "top": 2, "top_color": HANA_BLUE,
+        "font_name": font_name, "font_size": 9.5, "bold": True, "bg_color": BG_BLUE_SOFT,
+        "font_color": NAVY_DARK, "border": 1, "border_color": BORDER_MED, "top": 2, "top_color": NAVY_BANNER,
     })
-    fmt_tot_cnt = wb.add_format({
-        "font_name": font_name, "font_size": 10, "bold": True, "align": "right", "num_format": "#,##0",
-        "bg_color": BG_BLUE_SOFT, "font_color": HANA_BLUE, "border": 1, "border_color": BORDER_MED, "top": 2, "top_color": HANA_BLUE,
+    fmt_tot_num = wb.add_format({
+        "font_name": font_name, "font_size": 9.5, "bold": True, "align": "right", "num_format": "#,##0",
+        "bg_color": BG_BLUE_SOFT, "font_color": NAVY_BANNER, "border": 1, "border_color": BORDER_MED, "top": 2, "top_color": NAVY_BANNER,
     })
     fmt_tot_pct = wb.add_format({
-        "font_name": font_name, "font_size": 10, "bold": True, "align": "right", "num_format": "0.0%",
-        "bg_color": BG_BLUE_SOFT, "font_color": NAVY_DARK, "border": 1, "border_color": BORDER_MED, "top": 2, "top_color": HANA_BLUE,
+        "font_name": font_name, "font_size": 9.5, "bold": True, "align": "right", "num_format": "0.0%",
+        "bg_color": BG_BLUE_SOFT, "font_color": NAVY_DARK, "border": 1, "border_color": BORDER_MED, "top": 2, "top_color": NAVY_BANNER,
     })
 
-    ws.merge_range(1, 0, 1, 10, f"{title} — TỔNG QUAN", fmt_banner)
-    ws.set_row(1, 32)
-    ws.merge_range(2, 0, 2, 10, subtitle, fmt_subtitle)
-    ws.set_row(2, 22)
+    # Banner across A1:O2
+    ws.merge_range(0, 0, 0, 14, title, fmt_banner)
+    ws.set_row(0, 30)
+    ws.merge_range(1, 0, 1, 14, subtitle, fmt_subtitle)
+    ws.set_row(1, 19)
+    ws.set_row(2, 8)
 
-    # KPI Cards (Row 4..6)
-    ws.set_row(4, 22)
-    ws.set_row(5, 20)
-    ws.set_row(6, 30)
-    ws.merge_range(4, 0, 4, 10, "CHỈ SỐ TỔNG HỢP (TÍNH ĐỘNG BẰNG HÀM EXCEL)", fmt_sec)
+    # 5 KPI Cards (Rows 3..5, spanning cols 0..14 in 5 groups of 3 cols separated by narrow visual padding? Even cleaner: cols (0..1), (3..4), (6..7), (9..10), (12..13)!)
+    ws.set_row(3, 18)
+    ws.set_row(4, 30)
+    ws.set_row(5, 16)
+    ws.set_row(6, 10)
 
-    # Find key numeric columns for KPI cards
+    # Identify key columns dynamically
     money_cols = [(i, str(c.get("label"))) for i, c in enumerate(columns) if c.get("type") == "money"]
     pct_cols = [(i, str(c.get("label"))) for i, c in enumerate(columns) if c.get("type") == "pct"]
     sum_num_cols = [(i, str(c.get("label"))) for i, c in enumerate(columns) if c.get("sum") and c.get("type") != "money"]
+    stage_col = next(((i, str(c.get("label"))) for i, c in enumerate(columns) if "giai đoạn" in str(c.get("label")).lower() or "trạng thái" in str(c.get("label")).lower()), None)
 
-    first_col_letter = xl_col_to_name(0)
-    kpi_specs: list[tuple[str, str, str, str]] = [
-        ("TỔNG SỐ BẢN GHI", f"=COUNTA({ref_sheet}!{first_col_letter}{d_start}:{first_col_letter}{d_end})", "#,##0", HANA_BLUE),
+    id_col_let = xl_col_to_name(2 if len(columns) > 2 and str(columns[0].get("label") or "").upper() == "STT" else 0)
+    kpi_cards: list[tuple[str, str, str, str, str]] = [
+        ("TỔNG BẢN GHI", f"=COUNTA({ref}!{id_col_let}{d_start}:{id_col_let}{d_end})", "#,##0", "#1B365D", "100% đang theo dõi"),
     ]
-    if money_cols:
-        m_idx, m_lbl = money_cols[0]
-        m_let = xl_col_to_name(m_idx)
-        kpi_specs.append((f"TỔNG {m_lbl.upper()}", f"=SUM({ref_sheet}!{m_let}{d_start}:{m_let}{d_end})", "#,##0", "#10B981"))
-        kpi_specs.append((f"TRUNG BÌNH / DÒNG", f"=AVERAGE({ref_sheet}!{m_let}{d_start}:{m_let}{d_end})", "#,##0", HANA_ORANGE))
-        kpi_specs.append((f"GIÁ TRỊ CAO NHẤT", f"=MAX({ref_sheet}!{m_let}{d_start}:{m_let}{d_end})", "#,##0", "#7C3AED"))
-    elif pct_cols:
-        p_idx, p_lbl = pct_cols[0]
-        p_let = xl_col_to_name(p_idx)
-        kpi_specs.append((f"TB {p_lbl.upper()}", f"=AVERAGE({ref_sheet}!{p_let}{d_start}:{p_let}{d_end})", '0.0"%"', "#10B981"))
-        kpi_specs.append((f"CAO NHẤT ({p_lbl})", f"=MAX({ref_sheet}!{p_let}{d_start}:{p_let}{d_end})", '0.0"%"', HANA_ORANGE))
-        if sum_num_cols:
-            s_idx, s_lbl = sum_num_cols[0]
-            s_let = xl_col_to_name(s_idx)
-            kpi_specs.append((f"TỔNG {s_lbl.upper()}", f"=SUM({ref_sheet}!{s_let}{d_start}:{s_let}{d_end})", "#,##0", HANA_RED))
-    elif sum_num_cols:
+
+    if stage_col and len(pct_cols) > 0:
+        # Video production style 5-card KPI
+        st_let = xl_col_to_name(stage_col[0])
+        p_let = xl_col_to_name(pct_cols[0][0])
+        kpi_cards.append(("ĐÃ ĐĂNG / HOÀN THÀNH", f'=COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đã đăng")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Hoàn thành")', "#,##0", "#1E5B45", "Tự động theo trạng thái"))
+        kpi_cards.append(("ĐANG DỰNG / CHỜ DUYỆT", f'=COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đang dựng")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Chờ duyệt")', "#,##0", "#1D6F72", "Sẵn sàng lên lịch"))
+        kpi_cards.append((f"{pct_cols[0][1].upper()} TB", f"=IFERROR(AVERAGE({ref}!{p_let}{d_start}:{p_let}{d_end}),0)", '0.0"%"', "#2B4C7E", "Hiệu suất trung bình"))
+        if len(sum_num_cols) >= 2:
+            s1 = xl_col_to_name(sum_num_cols[0][0])
+            s2 = xl_col_to_name(sum_num_cols[1][0])
+            kpi_cards.append(("LƯỢT SỬA & BỔ SUNG", f"=SUM({ref}!{s1}{d_start}:{s1}{d_end})+SUM({ref}!{s2}{d_start}:{s2}{d_end})", "#,##0", "#C25E00", "Tổng số lượt phát sinh"))
+        elif sum_num_cols:
+            s1 = xl_col_to_name(sum_num_cols[0][0])
+            kpi_cards.append((sum_num_cols[0][1].upper(), f"=SUM({ref}!{s1}{d_start}:{s1}{d_end})", "#,##0", "#C25E00", "Tổng cộng"))
+    elif money_cols:
+        m_let = xl_col_to_name(money_cols[0][0])
+        kpi_cards.append((f"TỔNG {money_cols[0][1].upper()}", f"=SUM({ref}!{m_let}{d_start}:{m_let}{d_end})", "#,##0", "#1E5B45", "Tổng giá trị lũy kế"))
+        kpi_cards.append(("TRUNG BÌNH / DÒNG", f"=IFERROR(AVERAGE({ref}!{m_let}{d_start}:{m_let}{d_end}),0)", "#,##0", "#1D6F72", "Bình quân bản ghi"))
+        kpi_cards.append(("GIÁ TRỊ CAO NHẤT", f"=MAX({ref}!{m_let}{d_start}:{m_let}{d_end})", "#,##0", "#2B4C7E", "Mức cao nhất"))
+        if len(money_cols) > 1:
+            m2_let = xl_col_to_name(money_cols[1][0])
+            kpi_cards.append((f"TỔNG {money_cols[1][1].upper()}", f"=SUM({ref}!{m2_let}{d_start}:{m2_let}{d_end})", "#,##0", "#C25E00", "Chỉ số tài chính thứ 2"))
+        elif stage_col:
+            st_let = xl_col_to_name(stage_col[0])
+            kpi_cards.append(("ĐÃ DUYỆT / HOÀN THÀNH", f'=COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đã duyệt")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Hoàn thành")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đã ký")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đã thanh toán")', "#,##0", "#C25E00", "Số dòng hoàn tất"))
+    else:
         for s_idx, s_lbl in sum_num_cols[:3]:
             s_let = xl_col_to_name(s_idx)
-            kpi_specs.append((f"TỔNG {s_lbl.upper()}", f"=SUM({ref_sheet}!{s_let}{d_start}:{s_let}{d_end})", "#,##0", HANA_ORANGE))
+            kpi_cards.append((f"TỔNG {s_lbl.upper()}", f"=SUM({ref}!{s_let}{d_start}:{s_let}{d_end})", "#,##0", "#1E5B45", "Tổng số liệu"))
+        if stage_col and len(kpi_cards) < 5:
+            st_let = xl_col_to_name(stage_col[0])
+            kpi_cards.append(("HOÀN THÀNH / HOẠT ĐỘNG", f'=COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Hoàn thành")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đang hoạt động")', "#,##0", "#C25E00", "Tự động theo trạng thái"))
 
-    for k_idx, (k_title, k_formula, k_num_fmt, accent) in enumerate(kpi_specs[:4]):
-        c_start = k_idx * 3
-        c_end = c_start + 1
-        fmt_card_lbl = wb.add_format({
-            "font_name": font_name, "font_size": 9, "bold": True, "font_color": SLATE_MUTED,
-            "bg_color": BG_SOFT, "align": "center", "valign": "vcenter",
-            "top": 2, "top_color": accent, "left": 1, "right": 1, "left_color": BORDER_LIGHT, "right_color": BORDER_LIGHT,
+    for idx, (c_title, c_formula, c_fmt, accent, c_hint) in enumerate(kpi_cards[:5]):
+        c1 = idx * 3
+        c2 = c1 + 1
+        fmt_top = wb.add_format({
+            "font_name": font_name, "font_size": 8.5, "bold": True, "font_color": SLATE_MUTED,
+            "bg_color": "#FFFFFF", "align": "center", "valign": "vcenter",
+            "top": 5, "top_color": accent, "left": 1, "right": 1, "left_color": BORDER_LIGHT, "right_color": BORDER_LIGHT,
         })
-        fmt_card_val = wb.add_format({
-            "font_name": font_name, "font_size": 15, "bold": True, "font_color": accent,
-            "bg_color": "#FFFFFF", "align": "center", "valign": "vcenter", "num_format": k_num_fmt,
-            "bottom": 1, "left": 1, "right": 1, "bottom_color": BORDER_LIGHT, "left_color": BORDER_LIGHT, "right_color": BORDER_LIGHT,
+        fmt_val = wb.add_format({
+            "font_name": font_name, "font_size": 17, "bold": True, "font_color": accent,
+            "bg_color": "#FFFFFF", "align": "center", "valign": "vcenter", "num_format": c_fmt,
+            "left": 1, "right": 1, "left_color": BORDER_LIGHT, "right_color": BORDER_LIGHT,
         })
-        ws.merge_range(5, c_start, 5, c_end, k_title, fmt_card_lbl)
-        ws.merge_range(6, c_start, 6, c_end, k_formula, fmt_card_val)
+        fmt_bot = wb.add_format({
+            "font_name": font_name, "font_size": 8, "font_color": SLATE_MUTED,
+            "bg_color": "#FFFFFF", "align": "center", "valign": "vcenter",
+            "bottom": 1, "bottom_color": BORDER_LIGHT, "left": 1, "right": 1, "left_color": BORDER_LIGHT, "right_color": BORDER_LIGHT,
+        })
+        ws.merge_range(3, c1, 3, c2, c_title, fmt_top)
+        ws.merge_range(4, c1, 4, c2, c_formula, fmt_val)
+        ws.merge_range(5, c1, 5, c2, c_hint, fmt_bot)
 
-    # Breakdown tables + Charts using COUNTIF / SUMIF
+    # Build formula backing tables starting at row 42 so rows 7..40 stay pristine for the 2x2 executive charts grid!
+    dash_name = ws.get_name()
+    calc_row = 42
+    ws.merge_range(calc_row, 0, calc_row, 9, "BẢNG TÍNH TOÁN CÔNG THỨC TỰ ĐỘNG (COUNTIF / SUMIF / AVERAGEIF)", fmt_sec)
+    ws.set_row(calc_row, 22)
+    calc_row += 1
+
     cat_picks = pick_category_columns(columns, rows, max_picks=2)
-    cur_row = 8
-
-    # Optional metric column for SUMIF
     metric_col: tuple[int, str, str] | None = None
     if money_cols:
         metric_col = (money_cols[0][0], money_cols[0][1], "sumif")
@@ -713,90 +764,195 @@ def build_dashboard_sheet(
     elif sum_num_cols:
         metric_col = (sum_num_cols[0][0], sum_num_cols[0][1], "sumif")
 
-    for p_idx, (col_idx, col_label, top_items) in enumerate(cat_picks):
+    # Chart 1 (Top-Left, Doughnut at A8): Primary Stage / Status distribution
+    if cat_picks:
+        col_idx, col_label, top_items = cat_picks[0]
         dim_let = xl_col_to_name(col_idx)
-        ws.set_row(cur_row, 22)
-        ws.merge_range(cur_row, 0, cur_row, 3, f"PHÂN TÍCH THEO {col_label.upper()} (HÀM COUNTIF / SUMIF)", fmt_sec)
-        hdr_row = cur_row + 1
-        ws.set_row(hdr_row, 24)
-        ws.write_string(hdr_row, 0, col_label, fmt_tbl_hdr)
-        ws.write_string(hdr_row, 1, "Số lượng", fmt_tbl_hdr)
-        ws.write_string(hdr_row, 2, "Tỷ trọng (%)", fmt_tbl_hdr)
+        ws.write_string(calc_row, 0, col_label, fmt_tbl_hdr)
+        ws.write_string(calc_row, 1, "Số lượng", fmt_tbl_hdr)
+        ws.write_string(calc_row, 2, "Tỷ trọng (%)", fmt_tbl_hdr)
         if metric_col:
-            m_lbl = f"Tổng {metric_col[1]}" if metric_col[2] == "sumif" else f"TB {metric_col[1]}"
-            ws.write_string(hdr_row, 3, m_lbl, fmt_tbl_hdr)
-
-        first_item_row = hdr_row + 1
-        last_item_row = first_item_row + len(top_items) - 1
-        tot_row = last_item_row + 1
-        tot_row_excel = tot_row + 1
-
-        for i_offset, (cat_val, _cnt) in enumerate(top_items):
-            r = first_item_row + i_offset
-            r_excel = r + 1
-            ws.set_row(r, 20)
-            ws.write_string(r, 0, safe_text(cat_val), fmt_lbl)
-            ws.write_formula(r, 1, f"=COUNTIF({ref_sheet}!${dim_let}${d_start}:${dim_let}${d_end}, A{r_excel})", fmt_cnt)
-            ws.write_formula(r, 2, f"=IF($B${tot_row_excel}=0, 0, B{r_excel}/$B${tot_row_excel})", fmt_pct)
+            ws.write_string(calc_row, 3, f"{'Tổng' if metric_col[2] == 'sumif' else 'TB'} {metric_col[1]}", fmt_tbl_hdr)
+        first_r = calc_row + 1
+        last_r = first_r + len(top_items) - 1
+        tot_r = last_r + 1
+        for offset, (val_str, _) in enumerate(top_items):
+            r = first_r + offset
+            rx = r + 1
+            ws.write_string(r, 0, safe_text(val_str), fmt_lbl)
+            ws.write_formula(r, 1, f"=COUNTIF({ref}!${dim_let}${d_start}:${dim_let}${d_end}, A{rx})", fmt_cnt)
+            ws.write_formula(r, 2, f"=IF($B${tot_r + 1}=0, 0, B{rx}/$B${tot_r + 1})", fmt_pct)
             if metric_col:
                 m_idx, _, m_op = metric_col
                 m_let = xl_col_to_name(m_idx)
-                fn_name = "SUMIF" if m_op == "sumif" else "AVERAGEIF"
-                fmt_m = fmt_money if columns[m_idx].get("type") == "money" else (fmt_pct if False else fmt_cnt)
-                if columns[m_idx].get("type") == "pct":
-                    fmt_m = wb.add_format({
-                        "font_name": font_name, "font_size": 10, "align": "right", "num_format": '0.0"%"',
-                        "bg_color": "#FFFFFF", "valign": "vcenter", "border": 1, "border_color": BORDER_LIGHT,
-                    })
-                ws.write_formula(
-                    r,
-                    3,
-                    f"=IFERROR({fn_name}({ref_sheet}!${dim_let}${d_start}:${dim_let}${d_end}, A{r_excel}, {ref_sheet}!${m_let}${d_start}:${m_let}${d_end}), 0)",
-                    fmt_m,
-                )
-
-        ws.set_row(tot_row, 22)
-        ws.write_string(tot_row, 0, "Tổng cộng", fmt_tot_lbl)
-        ws.write_formula(tot_row, 1, f"=SUM(B{first_item_row + 1}:B{last_item_row + 1})", fmt_tot_cnt)
-        ws.write_formula(tot_row, 2, f"=SUM(C{first_item_row + 1}:C{last_item_row + 1})", fmt_tot_pct)
+                fn = "SUMIF" if m_op == "sumif" else "AVERAGEIF"
+                ws.write_formula(r, 3, f"=IFERROR({fn}({ref}!${dim_let}${d_start}:${dim_let}${d_end}, A{rx}, {ref}!${m_let}${d_start}:${m_let}${d_end}), 0)", fmt_money if columns[m_idx].get("type") == "money" else fmt_cnt)
+        ws.write_string(tot_r, 0, "Tổng cộng", fmt_tot_lbl)
+        ws.write_formula(tot_r, 1, f"=SUM(B{first_r + 1}:B{last_r + 1})", fmt_tot_num)
+        ws.write_formula(tot_r, 2, f"=SUM(C{first_r + 1}:C{last_r + 1})", fmt_tot_pct)
         if metric_col:
-            m_idx, _, m_op = metric_col
-            col_fn = "SUM" if m_op == "sumif" else "AVERAGE"
-            ws.write_formula(tot_row, 3, f"={col_fn}(D{first_item_row + 1}:D{last_item_row + 1})", fmt_tot_cnt)
+            ws.write_formula(tot_r, 3, f"={'SUM' if metric_col[2] == 'sumif' else 'AVERAGE'}(D{first_r + 1}:D{last_r + 1})", fmt_tot_num)
 
-        # Native XlsxWriter Chart
-        chart_type = "column" if p_idx == 0 and len(top_items) <= 7 else ("bar" if p_idx == 0 else "doughnut")
-        chart = wb.add_chart({"type": chart_type})
-        chart.add_series({
+        ch1 = wb.add_chart({"type": "doughnut"})
+        palette_pts = [
+            {"fill": {"color": "#1E5B45"}},
+            {"fill": {"color": "#0266EB"}},
+            {"fill": {"color": "#FD780F"}},
+            {"fill": {"color": "#DC2626"}},
+            {"fill": {"color": "#94A3B8"}},
+            {"fill": {"color": "#7C3AED"}},
+            {"fill": {"color": "#0F766E"}},
+        ]
+        ch1.add_series({
             "name": col_label,
-            "categories": [ws.get_name(), first_item_row, 0, last_item_row, 0],
-            "values": [ws.get_name(), first_item_row, 1, last_item_row, 1],
-            "fill": {"color": HANA_BLUE if p_idx == 0 else HANA_ORANGE},
+            "categories": [dash_name, first_r, 0, last_r, 0],
+            "values": [dash_name, first_r, 1, last_r, 1],
+            "points": palette_pts[:len(top_items)],
+            "data_labels": {"percentage": True, "font": {"color": "#FFFFFF", "bold": True, "size": 9}},
+        })
+        ch1.set_title({"name": f"Phân bổ theo {col_label}", "name_font": {"size": 11, "bold": True, "color": NAVY_BANNER}})
+        ch1.set_legend({"position": "right"})
+        ch1.set_hole_size(52)
+        ws.insert_chart("A8", ch1, {"x_scale": 1.15, "y_scale": 1.05})
+        calc_row = tot_r + 2
+
+    # Chart 2 (Top-Right, Bar Chart at F8): Top items by Progress % or Money Value
+    item_label_col = next(
+        (i for i, c in enumerate(columns) if any(k in str(c.get("label")).lower() for k in ("tên", "họ tên", "dự án", "khách hàng", "nhóm", "mã")) and str(c.get("label")).upper() != "STT"),
+        0,
+    )
+    bar_metric = pct_cols[0] if pct_cols else (money_cols[0] if money_cols else (sum_num_cols[0] if sum_num_cols else None))
+    if bar_metric and len(rows) > 0:
+        b_idx, b_lbl = bar_metric
+        max_bars = min(10, len(rows))
+        ch2 = wb.add_chart({"type": "bar"})
+        ch2.add_series({
+            "name": b_lbl,
+            "categories": [detail_name, d_start - 1, item_label_col, d_start - 1 + max_bars - 1, item_label_col],
+            "values": [detail_name, d_start - 1, b_idx, d_start - 1 + max_bars - 1, b_idx],
+            "fill": {"color": "#1D6F72"},
             "data_labels": {"value": True},
         })
-        chart.set_title({"name": f"Phân bố theo {col_label}"})
-        chart.set_legend({"position": "bottom" if chart_type == "doughnut" else "none"})
-        chart.set_style(10)
-        ws.insert_chart(cur_row, 5, chart, {"x_scale": 1.35, "y_scale": 1.15})
+        ch2.set_title({"name": f"{b_lbl} (Top {max_bars} dòng đầu)", "name_font": {"size": 11, "bold": True, "color": NAVY_BANNER}})
+        ch2.set_legend({"position": "none"})
+        ch2.set_x_axis({"major_gridlines": {"visible": True, "line": {"color": BORDER_LIGHT}}})
+        ch2.set_y_axis({"reverse": True})
+        ws.insert_chart("F8", ch2, {"x_scale": 1.55, "y_scale": 1.05})
 
-        cur_row = max(tot_row + 3, cur_row + 17)
+    # Chart 3 (Bottom-Left, Column Chart at A24): Workload by Owner (supports 2 series Content vs Editor!)
+    owner_cols = [
+        (i, str(c.get("label")))
+        for i, c in enumerate(columns)
+        if any(k in str(c.get("label")).lower() for k in ("content phụ trách", "editor", "phụ trách", "nhân viên", "họ tên", "phòng ban"))
+    ]
+    if owner_cols:
+        people_set: list[str] = []
+        seen_p: set[str] = set()
+        for c_i, _ in owner_cols[:2]:
+            for r in rows:
+                v = str(r[c_i] if c_i < len(r) else "").strip()
+                if v and v not in seen_p:
+                    seen_p.add(v)
+                    people_set.append(v)
+        people_set = people_set[:10]
+        if people_set:
+            ws.write_string(calc_row, 0, "Nhân sự / Nhóm", fmt_tbl_hdr)
+            for s_i, (_, s_lbl) in enumerate(owner_cols[:2]):
+                ws.write_string(calc_row, 1 + s_i, s_lbl, fmt_tbl_hdr)
+            p_first = calc_row + 1
+            p_last = p_first + len(people_set) - 1
+            for off, p_name in enumerate(people_set):
+                r = p_first + off
+                rx = r + 1
+                ws.write_string(r, 0, safe_text(p_name), fmt_lbl)
+                for s_i, (o_idx, _) in enumerate(owner_cols[:2]):
+                    o_let = xl_col_to_name(o_idx)
+                    ws.write_formula(r, 1 + s_i, f"=COUNTIF({ref}!${o_let}${d_start}:${o_let}${d_end}, A{rx})", fmt_cnt)
+            ch3 = wb.add_chart({"type": "column"})
+            for s_i, (_, s_lbl) in enumerate(owner_cols[:2]):
+                ch3.add_series({
+                    "name": s_lbl,
+                    "categories": [dash_name, p_first, 0, p_last, 0],
+                    "values": [dash_name, p_first, 1 + s_i, p_last, 1 + s_i],
+                    "fill": {"color": NAVY_BANNER if s_i == 0 else "#1D6F72"},
+                    "data_labels": {"value": True},
+                })
+            ch3.set_title({"name": "Phân bổ khối lượng công việc theo Nhân sự", "name_font": {"size": 11, "bold": True, "color": NAVY_BANNER}})
+            ch3.set_legend({"position": "top"})
+            ws.insert_chart("A24", ch3, {"x_scale": 1.15, "y_scale": 1.05})
+            calc_row = p_last + 2
 
-    if not cat_picks:
-        # Fallback notice if dataset has no categorical summary column
-        ws.write_string(8, 0, "Xem dữ liệu chi tiết và công thức SUBTOTAL ở tab 'Chi tiết'.", fmt_lbl)
+    # Chart 4 (Bottom-Right at F24): 100% Stacked Status breakdown across resource items (or second category chart)
+    item_cols = [
+        (i, str(c.get("label")))
+        for i, c in enumerate(columns)
+        if any(k in str(c.get("label")).lower() for k in ("nguồn thật", "video ai", "kịch bản", "sơ đồ"))
+    ]
+    if item_cols:
+        ws.write_string(calc_row, 0, "Hạng mục", fmt_tbl_hdr)
+        statuses = [("Hoàn thành", "#1E5B45"), ("Đang làm", "#FD780F"), ("Chưa làm", "#DC2626")]
+        for s_i, (s_lbl, _) in enumerate(statuses):
+            ws.write_string(calc_row, 1 + s_i, s_lbl, fmt_tbl_hdr)
+        i_first = calc_row + 1
+        i_last = i_first + len(item_cols) - 1
+        for off, (c_i, c_lbl) in enumerate(item_cols):
+            r = i_first + off
+            c_let = xl_col_to_name(c_i)
+            ws.write_string(r, 0, c_lbl, fmt_lbl)
+            for s_i, (s_lbl, _) in enumerate(statuses):
+                ws.write_formula(r, 1 + s_i, f'=COUNTIF({ref}!${c_let}${d_start}:${c_let}${d_end}, "{s_lbl}")', fmt_cnt)
+        ch4 = wb.add_chart({"type": "bar", "subtype": "percent_stacked"})
+        for s_i, (s_lbl, s_col) in enumerate(statuses):
+            ch4.add_series({
+                "name": s_lbl,
+                "categories": [dash_name, i_first, 0, i_last, 0],
+                "values": [dash_name, i_first, 1 + s_i, i_last, 1 + s_i],
+                "fill": {"color": s_col},
+                "data_labels": {"percentage": True, "font": {"color": "#FFFFFF", "bold": True, "size": 9}},
+            })
+        ch4.set_title({"name": "Tỷ lệ hoàn thiện 4 hạng mục tài nguyên Content", "name_font": {"size": 11, "bold": True, "color": NAVY_BANNER}})
+        ch4.set_legend({"position": "bottom"})
+        ws.insert_chart("F24", ch4, {"x_scale": 1.55, "y_scale": 1.05})
+    elif len(cat_picks) > 1:
+        col_idx, col_label, top_items = cat_picks[1]
+        dim_let = xl_col_to_name(col_idx)
+        ws.write_string(calc_row, 0, col_label, fmt_tbl_hdr)
+        ws.write_string(calc_row, 1, "Số lượng", fmt_tbl_hdr)
+        c2_first = calc_row + 1
+        c2_last = c2_first + len(top_items) - 1
+        for off, (val_str, _) in enumerate(top_items):
+            r = c2_first + off
+            ws.write_string(r, 0, safe_text(val_str), fmt_lbl)
+            ws.write_formula(r, 1, f"=COUNTIF({ref}!${dim_let}${d_start}:${dim_let}${d_end}, A{r + 1})", fmt_cnt)
+        ch4 = wb.add_chart({"type": "bar"})
+        ch4.add_series({
+            "name": col_label,
+            "categories": [dash_name, c2_first, 0, c2_last, 0],
+            "values": [dash_name, c2_first, 1, c2_last, 1],
+            "fill": {"color": HANA_ORANGE},
+            "data_labels": {"value": True},
+        })
+        ch4.set_title({"name": f"Phân tích theo {col_label}", "name_font": {"size": 11, "bold": True, "color": NAVY_BANNER}})
+        ch4.set_legend({"position": "none"})
+        ws.insert_chart("F24", ch4, {"x_scale": 1.55, "y_scale": 1.05})
 
-    ws.set_column(0, 0, 26)
-    ws.set_column(1, 1, 15)
-    ws.set_column(2, 2, 15)
-    ws.set_column(3, 3, 22)
-    ws.set_column(4, 4, 4)
+    # Clean column widths across A..O for 5-card grid + 2x2 charts
+    for idx in range(15):
+        if idx in (2, 5, 8, 11):
+            ws.set_column(idx, idx, 3)  # narrow gutter between KPI cards
+        elif idx == 0:
+            ws.set_column(idx, idx, 24)
+        else:
+            ws.set_column(idx, idx, 14)
+
+    ws.hide_gridlines(2)
     ws.set_landscape()
     ws.set_paper(9)
     ws.fit_to_pages(1, 0)
 
 
 def build_daily_multi_sheet(wb: xlsxwriter.Workbook, spec: dict[str, Any], used_names: set[str]) -> None:
-    """Render daily multi-sheet workbook: Tab 1 links dynamically via cross-sheet Excel formulas to every daily tab."""
+    """Render daily multi-sheet workbook: Tab 1 has executive styling, cross-sheet formulas & daily trend chart."""
     sheets: list[dict[str, Any]] = spec.get("sheets") or []
     summary_spec = sheets[0]
     detail_specs = sheets[1:]
@@ -804,7 +960,6 @@ def build_daily_multi_sheet(wb: xlsxwriter.Workbook, spec: dict[str, Any], used_
     summary_name = sanitize_sheet_name(str(summary_spec.get("sheet") or "Tổng hợp theo ngày"), used_names)
     ws_sum = wb.add_worksheet(summary_name)
 
-    # First create every detail daily sheet so we know exact sheet names & row bounds!
     detail_infos: list[dict[str, Any]] = []
     for idx, d_spec in enumerate(detail_specs):
         info = build_detail_sheet(
@@ -817,28 +972,25 @@ def build_daily_multi_sheet(wb: xlsxwriter.Workbook, spec: dict[str, Any], used_
         )
         detail_infos.append(info)
 
-    # Now populate summary sheet with cross-sheet Excel formulas pointing to each day's tab!
     sum_cols: list[dict[str, Any]] = summary_spec.get("columns") or [{"label": "Ngày", "type": "date"}, {"label": "Số dòng", "type": "number", "sum": True}]
     sum_rows: list[list[Any]] = summary_spec.get("rows") or []
 
     last_col = len(sum_cols) - 1
     title = str(summary_spec.get("title") or "TỔNG HỢP THEO NGÀY").strip()
-    subtitle = str(summary_spec.get("subtitle") or f"{len(detail_infos)} ngày").strip()
+    subtitle = str(summary_spec.get("subtitle") or f"Liên kết công thức tự động qua {len(detail_infos)} ngày chi tiết").strip()
 
     font_name = "Arial"
-    write_brand_strip(wb, ws_sum, max(last_col, 7))
     fmt_banner = wb.add_format({
         "font_name": font_name, "font_size": 14, "bold": True, "font_color": "#FFFFFF",
-        "bg_color": HANA_BLUE, "align": "left", "valign": "vcenter", "indent": 1,
+        "bg_color": NAVY_BANNER, "align": "left", "valign": "vcenter", "indent": 1,
     })
     fmt_subtitle = wb.add_format({
-        "font_name": font_name, "font_size": 9, "italic": True, "font_color": SLATE_TEXT,
-        "bg_color": BG_SUBTLE, "align": "left", "valign": "vcenter", "indent": 1,
-        "bottom": 2, "bottom_color": HANA_ORANGE,
+        "font_name": font_name, "font_size": 9, "italic": True, "font_color": "#E2E8F0",
+        "bg_color": NAVY_BANNER, "align": "left", "valign": "vcenter", "indent": 1,
     })
     fmt_header = wb.add_format({
         "font_name": font_name, "font_size": 10, "bold": True, "font_color": "#FFFFFF",
-        "bg_color": NAVY_DARK, "align": "center", "valign": "vcenter", "border": 1, "border_color": "#1E293B",
+        "bg_color": "#1D5E6B", "align": "center", "valign": "vcenter", "border": 1, "border_color": "#FFFFFF",
     })
     fmt_link_day = wb.add_format({
         "font_name": font_name, "font_size": 10, "bold": True, "font_color": HANA_BLUE,
@@ -855,25 +1007,25 @@ def build_daily_multi_sheet(wb: xlsxwriter.Workbook, spec: dict[str, Any], used_
     })
     fmt_tot_lbl = wb.add_format({
         "font_name": font_name, "font_size": 10, "bold": True, "bg_color": BG_BLUE_SOFT,
-        "font_color": NAVY_DARK, "border": 1, "border_color": BORDER_MED, "top": 2, "top_color": HANA_BLUE,
+        "font_color": NAVY_DARK, "border": 1, "border_color": BORDER_MED, "top": 2, "top_color": NAVY_BANNER,
     })
     fmt_tot_num = wb.add_format({
         "font_name": font_name, "font_size": 10, "bold": True, "align": "right", "num_format": "#,##0",
-        "bg_color": BG_BLUE_SOFT, "font_color": HANA_BLUE, "border": 1, "border_color": BORDER_MED, "top": 2, "top_color": HANA_BLUE,
+        "bg_color": BG_BLUE_SOFT, "font_color": HANA_BLUE, "border": 1, "border_color": BORDER_MED, "top": 2, "top_color": NAVY_BANNER,
     })
 
-    span_cols = max(last_col, 5)
-    ws_sum.merge_range(1, 0, 1, span_cols, title, fmt_banner)
-    ws_sum.set_row(1, 30)
-    ws_sum.merge_range(2, 0, 2, span_cols, subtitle, fmt_subtitle)
-    ws_sum.set_row(2, 21)
+    span_cols = max(last_col, 9)
+    ws_sum.merge_range(0, 0, 0, span_cols, title, fmt_banner)
+    ws_sum.set_row(0, 30)
+    ws_sum.merge_range(1, 0, 1, span_cols, subtitle, fmt_subtitle)
+    ws_sum.set_row(1, 19)
+    ws_sum.set_row(2, 8)
 
     header_row = 3
     ws_sum.set_row(header_row, 26)
     for c_idx, col in enumerate(sum_cols):
         ws_sum.write_string(header_row, c_idx, str(col.get("label") or ""), fmt_header)
 
-    # Map summary sum columns back to detail sheet column indexes
     sample_detail_cols = detail_infos[0]["columns"] if detail_infos else []
     sum_col_to_detail_idx: dict[int, int] = {}
     for s_idx, sc in enumerate(sum_cols):
@@ -888,9 +1040,8 @@ def build_daily_multi_sheet(wb: xlsxwriter.Workbook, spec: dict[str, Any], used_
     data_start = header_row + 1
     for r_offset, row in enumerate(sum_rows):
         r = data_start + r_offset
-        ws_sum.set_row(r, 21)
+        ws_sum.set_row(r, 22)
         day_text = str(row[0] if row else "")
-        # Match corresponding detail tab if present (recent 60 days)
         matched_info = None
         if r_offset >= max(0, len(sum_rows) - len(detail_infos)):
             d_pos = r_offset - max(0, len(sum_rows) - len(detail_infos))
@@ -922,7 +1073,7 @@ def build_daily_multi_sheet(wb: xlsxwriter.Workbook, spec: dict[str, Any], used_
     if len(sum_rows) > 0:
         last_data = data_start + len(sum_rows) - 1
         tot_row = last_data + 1
-        ws_sum.set_row(tot_row, 23)
+        ws_sum.set_row(tot_row, 24)
         ws_sum.write_string(tot_row, 0, f"Tổng ({len(sum_rows)} ngày)", fmt_tot_lbl)
         for c_idx in range(1, len(sum_cols)):
             let = xl_col_to_name(c_idx)
@@ -930,25 +1081,24 @@ def build_daily_multi_sheet(wb: xlsxwriter.Workbook, spec: dict[str, Any], used_
 
         ws_sum.autofilter(header_row, 0, last_data, last_col)
 
-        # Native Column Chart showing daily activity
         val_col_idx = 2 if len(sum_cols) > 2 else 1
         chart = wb.add_chart({"type": "column"})
         chart.add_series({
             "name": str(sum_cols[val_col_idx].get("label") or "Số lượng"),
             "categories": [summary_name, data_start, 0, last_data, 0],
             "values": [summary_name, data_start, val_col_idx, last_data, val_col_idx],
-            "fill": {"color": HANA_BLUE},
+            "fill": {"color": NAVY_BANNER},
             "data_labels": {"value": True},
         })
-        chart.set_title({"name": "Biểu đồ xu hướng theo ngày"})
+        chart.set_title({"name": "Biểu đồ xu hướng theo ngày", "name_font": {"size": 11, "bold": True, "color": NAVY_BANNER}})
         chart.set_legend({"position": "none"})
-        chart.set_style(10)
-        ws_sum.insert_chart(header_row, max(last_col + 2, 4), chart, {"x_scale": 1.35, "y_scale": 1.2})
+        ws_sum.insert_chart(header_row, max(last_col + 2, 5), chart, {"x_scale": 1.4, "y_scale": 1.2})
 
-    widths = calc_col_widths(sum_cols, sum_rows, min_width=14)
+    widths = calc_col_widths(sum_cols, sum_rows, min_width=15)
     for c_idx, w in enumerate(widths):
         ws_sum.set_column(c_idx, c_idx, w)
     ws_sum.freeze_panes(header_row + 1, 0)
+    ws_sum.hide_gridlines(2)
     ws_sum.set_landscape()
     ws_sum.set_paper(9)
     ws_sum.fit_to_pages(1, 0)

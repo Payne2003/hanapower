@@ -11,6 +11,7 @@ import { getMetricKpis, getSalesPrefs, getSalesViews } from "@/lib/sales-data";
 import { getContractKpis, getContractList } from "@/lib/contracts";
 import { contractCfg } from "@/lib/contract-ui";
 import { PageHeader } from "@/components/ui/page-header";
+import { ExcelDailyPicker } from "@/components/excel-daily-picker";
 import { EmptyState } from "@/components/ui/alert";
 import { NoAccess } from "@/components/data-table";
 import { Pager } from "@/components/hr/ui";
@@ -60,6 +61,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
           {canExport ? <a href={exportBase} className={btn} data-testid="export-csv"><Download className="size-4" aria-hidden />Xuất CSV</a> : null}
           {canExport ? <a href={`${exportBase}${exportBase.includes("?") ? "&" : "?"}dinhdang=xlsx`} className={btn} data-testid="export-xlsx"><FileSpreadsheet className="size-4" aria-hidden />Xuất Excel</a> : null}
           {canExport ? <a href={`${exportBase}${exportBase.includes("?") ? "&" : "?"}dinhdang=xlsx&theongay=1`} className={btn} data-testid="export-xlsx-daily"><FileSpreadsheet className="size-4" aria-hidden />Excel theo ngày</a> : null}
+          {canExport ? <ExcelDailyPicker baseUrl={exportBase} defaultDay={ctx.today} /> : null}
           <Link href="/hop-dong/mau" className={btn} data-testid="open-templates"><FileStack className="size-4" aria-hidden />Mẫu & điều khoản</Link>
           <Link href="/hop-dong/gia-han" className={btn} data-testid="open-renewals"><RefreshCw className="size-4" aria-hidden />Trung tâm gia hạn</Link>
           {can(ctx, "sales.config") ? <Link href="/hop-dong/cau-hinh" className={btn} data-testid="open-settings"><Settings2 className="size-4" aria-hidden />Cấu hình</Link> : null}

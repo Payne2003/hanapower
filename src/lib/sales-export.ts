@@ -32,6 +32,8 @@ function defaultDayIso(r: Record<string, unknown>): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
 }
 
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 export async function sendExport(opts: {
   cfg: ListCfg;
   rows: Record<string, unknown>[];
@@ -39,13 +41,31 @@ export async function sendExport(opts: {
   costOk: boolean;
   xlsx: boolean;
   byDay?: boolean;
+  ngay?: string | null;
+  fromDay?: string | null;
+  toDay?: string | null;
   dateOf?: (r: Record<string, unknown>) => string | null;
   note: string;
   log: (count: number, note: string) => Promise<boolean>;
   sheet: string;
   file: string;
 }): Promise<NextResponse> {
-  const { cfg, rows, costOk } = opts;
+  const { cfg, costOk } = opts;
+  const getDay = opts.dateOf ?? defaultDayIso;
+  const singleDay = opts.ngay && DAY_RE.test(opts.ngay) ? opts.ngay : null;
+  const fromD = singleDay ?? (opts.fromDay && DAY_RE.test(opts.fromDay) ? opts.fromDay : null);
+  const toD = singleDay ?? (opts.toDay && DAY_RE.test(opts.toDay) ? opts.toDay : null);
+
+  const rows = (fromD || toD)
+    ? opts.rows.filter((r) => {
+        const d = getDay(r);
+        if (!d) return false;
+        if (fromD && d < fromD) return false;
+        if (toD && d > toD) return false;
+        return true;
+      })
+    : opts.rows;
+
   const keys = [cfg.fixedCol, ...opts.cols.filter((k) => k !== cfg.fixedCol)];
   const cols = keys.map((k) => cfg.cols.find((c) => c.key === k)).filter((c): c is ColDef => Boolean(c) && (costOk || !c!.cost));
   const header = cols.map((c) => c.label);
@@ -53,19 +73,23 @@ export async function sendExport(opts: {
   if (!(await opts.log(body.length, `${opts.xlsx ? (opts.byDay ? "xlsx theo ngày" : "xlsx") : "csv"}: ${opts.note}`))) {
     return new NextResponse("Bạn không có quyền xuất dữ liệu", { status: 403 });
   }
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = singleDay ?? new Date().toISOString().slice(0, 10);
   if (opts.xlsx) {
     const cleanNote = opts.note.replace(/^\?/, "").trim();
+    const dayInfo = singleDay
+      ? `Ngày ${formatDate(singleDay)}`
+      : fromD || toD
+        ? `${fromD ? formatDate(fromD) : "đầu"} → ${toD ? formatDate(toD) : "nay"}`
+        : "";
     const columns: ExcelColumnSpec[] = cols.map((c) => ({
       label: c.label,
       type: (c.type ?? "text") as ExcelColumnType,
       sum: c.type === "money",
     }));
     if (opts.byDay) {
-      const getDay = opts.dateOf ?? defaultDayIso;
       const buf = await buildDailyExcelWorkbook({
         title: `HANA MEDIA — ${opts.sheet.toUpperCase()}`,
-        subtitlePrefix: `Xuất ngày ${formatDate(stamp)}${cleanNote ? ` · ${cleanNote}` : ""}`,
+        subtitlePrefix: `Xuất ngày ${formatDate(new Date().toISOString().slice(0, 10))}${dayInfo ? ` · ${dayInfo}` : ""}${cleanNote ? ` · ${cleanNote}` : ""}`,
         columns,
         items: rows.map((r, idx) => ({ dayIso: getDay(r), row: body[idx]! })),
       });
@@ -75,7 +99,7 @@ export async function sendExport(opts: {
       mode: "report",
       sheet: opts.sheet,
       title: `HANA MEDIA — ${opts.sheet.toUpperCase()}`,
-      subtitle: `Xuất ngày ${formatDate(stamp)} · ${body.length} dòng${cleanNote ? ` · ${cleanNote}` : ""}`,
+      subtitle: `Xuất ngày ${formatDate(new Date().toISOString().slice(0, 10))}${dayInfo ? ` · ${dayInfo}` : ""} · ${body.length} dòng${cleanNote ? ` · ${cleanNote}` : ""}`,
       columns,
       rows: body,
       showTotals: true,

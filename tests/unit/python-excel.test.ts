@@ -14,25 +14,32 @@ function zipEntries(buf: Buffer): string[] {
 }
 
 describe("xuất bảng Excel bằng Python + XlsxWriter", () => {
-  it("tạo Dashboard tổng quan có hàm KPI, COUNTIF/SUMIF, biểu đồ, bảng cấu trúc SUBTOTAL và định dạng có điều kiện", async () => {
+  it("tạo Dashboard 5 thẻ KPI + 4 biểu đồ và bảng chi tiết 2 tầng nhóm cột theo đúng mẫu", async () => {
     const buf = await buildExcelWorkbook({
       mode: "report",
-      sheet: "Đơn hàng",
-      title: "HANA MEDIA — ĐƠN HÀNG",
-      subtitle: "Xuất ngày 17/12/2026 · 3 dòng",
+      sheet: "Báo cáo Content",
+      title: "BÁO CÁO TIẾN ĐỘ SẢN XUẤT CONTENT & DỰNG VIDEO",
+      subtitle: "Kỳ báo cáo: Tháng 12/2026 · Cập nhật: 17/12/2026",
       columns: [
-        { label: "Mã đơn", type: "text" },
-        { label: "Khách hàng", type: "text" },
-        { label: "Trạng thái", type: "badge" },
-        { label: "Số điện thoại", type: "text", numFmt: "@" },
-        { label: "Giá trị", type: "money", sum: true },
-        { label: "Tiến độ dựng (%)", type: "pct" },
-        { label: "Link tài nguyên", type: "text" },
+        { label: "STT", type: "number", group: "1. THÔNG TIN DỰ ÁN" },
+        { label: "Mã dự án", type: "text", group: "1. THÔNG TIN DỰ ÁN" },
+        { label: "Tên dự án / video", type: "text", group: "1. THÔNG TIN DỰ ÁN" },
+        { label: "Content phụ trách", type: "text", group: "1. THÔNG TIN DỰ ÁN" },
+        { label: "Nguồn thật", type: "text", group: "2. GIAI ĐOẠN CONTENT" },
+        { label: "Video AI", type: "text", group: "2. GIAI ĐOẠN CONTENT" },
+        { label: "Kịch bản / VO", type: "text", group: "2. GIAI ĐOẠN CONTENT" },
+        { label: "Sơ đồ dựng", type: "text", group: "2. GIAI ĐOẠN CONTENT" },
+        { label: "Link tài nguyên", type: "text", group: "2. GIAI ĐOẠN CONTENT" },
+        { label: "Editor tiếp nhận", type: "text", group: "3. GIAI ĐOẠN DỰNG VIDEO (EDIT)" },
+        { label: "Giai đoạn", type: "badge", group: "3. GIAI ĐOẠN DỰNG VIDEO (EDIT)" },
+        { label: "Tiến độ dựng (%)", type: "pct", group: "3. GIAI ĐOẠN DỰNG VIDEO (EDIT)" },
+        { label: "Số lần sửa", type: "number", sum: true, group: "3. GIAI ĐOẠN DỰNG VIDEO (EDIT)" },
+        { label: "Số lần bổ sung", type: "number", sum: true, group: "3. GIAI ĐOẠN DỰNG VIDEO (EDIT)" },
+        { label: "Hạn đăng", type: "date", group: "4. PHÁT HÀNH" },
       ],
       rows: [
-        ["DH001", "=CMD|calc", "Hoàn thành", "0979228386", 15_000_000, 100, "https://hanamedia.vn/1"],
-        ["DH002", "Công ty A", "Đang dựng", "0912345678", 25_000_000, 60, "https://hanamedia.vn/2"],
-        ["DH003", "Công ty B", "Hoàn thành", "0988888888", 10_000_000, 100, ""],
+        [1, "D0076", "=CMD|calc", "Trọng Hiếu", "Hoàn thành", "Hoàn thành", "Hoàn thành", "Hoàn thành", "https://drive.google.com/drive/1", "Trọng Hiếu", "Chờ duyệt", 100, 0, 1, "19/12/2026"],
+        [2, "D0075", "Video thử nghiệm", "Thu Trang", "Hoàn thành", "Đang làm", "Hoàn thành", "Chưa làm", "https://youtube.com/watch?v=1", "Minh Anh", "Đã đăng", 85, 2, 0, "16/12/2026"],
       ],
       showTotals: true,
       freezeHeader: true,
@@ -42,38 +49,42 @@ describe("xuất bảng Excel bằng Python + XlsxWriter", () => {
 
     expect(buf.subarray(0, 2).toString("ascii")).toBe("PK");
 
-    // Kiểm tra tệp XLSX thực sự chứa biểu đồ (xl/charts/) và bảng cấu trúc (xl/tables/)
+    // Có đủ 4 biểu đồ trên tab Tổng quan (Doughnut, Bar, Column nhân sự, 100% Stacked Bar)
     const entries = zipEntries(buf);
-    expect(entries.some((e) => e.startsWith("xl/charts/chart"))).toBe(true);
-    expect(entries.some((e) => e.startsWith("xl/tables/table"))).toBe(true);
+    const chartFiles = entries.filter((e) => e.startsWith("xl/charts/chart"));
+    expect(chartFiles.length).toBeGreaterThanOrEqual(4);
 
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf as unknown as ArrayBuffer);
 
     const dash = wb.getWorksheet("Tổng quan & Biểu đồ");
     expect(dash).toBeDefined();
-    expect(dash!.getCell("A2").value).toContain("HANA MEDIA — ĐƠN HÀNG");
-    // KPI dùng hàm COUNTA / SUM / AVERAGE / MAX liên kết sang sheet chi tiết
-    expect((dash!.getCell("A7").value as { formula?: string })?.formula).toContain("COUNTA('Đơn hàng'!");
-    expect((dash!.getCell("D7").value as { formula?: string })?.formula).toContain("SUM('Đơn hàng'!");
-    expect((dash!.getCell("G7").value as { formula?: string })?.formula).toContain("AVERAGE('Đơn hàng'!");
-    expect((dash!.getCell("J7").value as { formula?: string })?.formula).toContain("MAX('Đơn hàng'!");
-    // Bảng phân tích dùng COUNTIF và SUMIF
-    expect((dash!.getCell("B11").value as { formula?: string })?.formula).toContain("COUNTIF('Đơn hàng'!");
-    expect((dash!.getCell("D11").value as { formula?: string })?.formula).toContain("SUMIF('Đơn hàng'!");
+    expect(dash!.getCell("A1").value).toBe("BÁO CÁO TIẾN ĐỘ SẢN XUẤT CONTENT & DỰNG VIDEO");
+    // 5 KPI cards tại dòng 5 (row 5): A5, D5, G5, J5, M5
+    expect((dash!.getCell("A5").value as { formula?: string })?.formula).toContain("COUNTA('Báo cáo Content'!");
+    expect((dash!.getCell("D5").value as { formula?: string })?.formula).toContain("COUNTIF('Báo cáo Content'!");
+    expect((dash!.getCell("G5").value as { formula?: string })?.formula).toContain("COUNTIF('Báo cáo Content'!");
+    expect((dash!.getCell("J5").value as { formula?: string })?.formula).toContain("AVERAGE('Báo cáo Content'!");
+    expect((dash!.getCell("M5").value as { formula?: string })?.formula).toContain("SUM('Báo cáo Content'!");
 
-    const ws = wb.getWorksheet("Đơn hàng");
+    const ws = wb.getWorksheet("Báo cáo Content");
     expect(ws).toBeDefined();
-    // Row 2: Banner, Row 3: Subtitle, Row 4: Header, Row 5..7: Data, Row 8: Totals (SUBTOTAL)
-    expect(ws!.getCell("A2").value).toBe("HANA MEDIA — ĐƠN HÀNG");
-    expect(ws!.getCell("A4").value).toBe("Mã đơn");
-    expect(ws!.getCell("B5").value).toBe("'=CMD|calc");
-    expect(ws!.getCell("D5").value).toBe("0979228386");
-    expect(ws!.getCell("E5").value).toBe(15_000_000);
-    expect((ws!.getCell("G5").value as { hyperlink?: string })?.hyperlink).toBe("https://hanamedia.vn/1");
+    // Row 1: Banner, Row 2: Subtitle, Row 3: Tier-1 Group Headers, Row 4: Tier-2 Column Headers, Row 5..6: Data, Row 7: Totals
+    expect(ws!.getCell("A1").value).toBe("BÁO CÁO TIẾN ĐỘ SẢN XUẤT CONTENT & DỰNG VIDEO");
+    expect(ws!.getCell("A3").value).toBe("1. THÔNG TIN DỰ ÁN");
+    expect(ws!.getCell("E3").value).toBe("2. GIAI ĐOẠN CONTENT");
+    expect(ws!.getCell("J3").value).toBe("3. GIAI ĐOẠN DỰNG VIDEO (EDIT)");
+    expect(ws!.getCell("O3").value).toBe("4. PHÁT HÀNH");
+    expect(ws!.getCell("A4").value).toBe("STT");
+    expect(ws!.getCell("C5").value).toBe("'=CMD|calc");
 
-    expect((ws!.getCell("E8").value as { formula?: string })?.formula).toBe("SUBTOTAL(109,E5:E7)");
-    expect((ws!.getCell("F8").value as { formula?: string })?.formula).toBe("SUBTOTAL(101,F5:F7)");
+    const linkCell = ws!.getCell("I5").value as { hyperlink?: string; text?: string };
+    expect(linkCell?.hyperlink).toBe("https://drive.google.com/drive/1");
+    expect(linkCell?.text).toBe("Mở Drive ↗");
+
+    expect((ws!.getCell("A7").value as { formula?: string })?.formula).toBe("SUBTOTAL(103,A5:A6)");
+    expect((ws!.getCell("L7").value as { formula?: string })?.formula).toBe("SUBTOTAL(101,L5:L6)");
+    expect((ws!.getCell("M7").value as { formula?: string })?.formula).toBe("SUBTOTAL(109,M5:M6)");
 
     const view = ws!.views?.[0] as { state?: string; ySplit?: number } | undefined;
     expect(view?.state).toBe("frozen");

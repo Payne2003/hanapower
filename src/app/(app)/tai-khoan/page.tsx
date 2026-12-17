@@ -8,6 +8,7 @@ import { loadLookups } from "@/lib/entities";
 import { DEFAULT_COLS, STAGES, UUID_RE, vnd, type AccountRow } from "@/lib/account-ui";
 import { accountParams, getAccountList, getAccountViews, getKpis, getPrefs, parseAccountQuery } from "@/lib/accounts";
 import { PageHeader } from "@/components/ui/page-header";
+import { ExcelDailyPicker } from "@/components/excel-daily-picker";
 import { EmptyState } from "@/components/ui/alert";
 import { NoAccess } from "@/components/data-table";
 import { Pager } from "@/components/hr/ui";
@@ -80,6 +81,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
           {caps.export ? <a href={exportHref} className={btn} data-testid="export-csv"><Download className="size-4" aria-hidden />Xuất CSV</a> : null}
           {caps.export ? <a href={`${exportHref}${exportHref.includes("?") ? "&" : "?"}dinhdang=xlsx`} className={btn} data-testid="export-xlsx"><FileSpreadsheet className="size-4" aria-hidden />Xuất Excel</a> : null}
           {caps.export ? <a href={`${exportHref}${exportHref.includes("?") ? "&" : "?"}dinhdang=xlsx&theongay=1`} className={btn} data-testid="export-xlsx-daily"><FileSpreadsheet className="size-4" aria-hidden />Excel theo ngày</a> : null}
+          {caps.export ? <ExcelDailyPicker baseUrl={exportHref} defaultDay={ctx.today} /> : null}
           {canWrite ? <Link href="/nhap-khach-hang/tai-khoan" className={btn} data-testid="import-excel"><FileSpreadsheet className="size-4" aria-hidden />Nhập từ Excel</Link> : null}
           <Link href="/tai-khoan/bao-cao" className={btn} data-testid="open-report"><BarChart3 className="size-4" aria-hidden />Báo cáo</Link>
           {can(ctx, "crm.settings") ? <Link href="/tai-khoan/cau-hinh" className={btn} data-testid="open-settings"><Settings2 className="size-4" aria-hidden />Chấm điểm</Link> : null}

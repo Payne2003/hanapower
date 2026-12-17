@@ -21,6 +21,10 @@ export async function GET(req: NextRequest) {
   if (!c) return new NextResponse("Chưa đăng nhập", { status: 401 });
   if (c.roles?.includes("collaborator")) return new NextResponse("Bạn không có quyền xuất dữ liệu tài chính", { status: 403 });
   const sp = Object.fromEntries(req.nextUrl.searchParams.entries());
+  if (sp.ngay && DATE_RE.test(sp.ngay)) {
+    sp.tu = sp.ngay;
+    sp.den = sp.ngay;
+  }
   const type = sp.type ?? "";
   const q = parseFinanceQuery(sp, c.today ?? new Date().toISOString().slice(0, 10));
   let header: string[] = [];
