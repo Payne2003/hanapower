@@ -1,25 +1,38 @@
+import { execFileSync } from "node:child_process";
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { parseCrmFile, TEMPLATES } from "@/lib/crm-import";
 import { buildDailyExcelWorkbook, buildExcelWorkbook } from "@/lib/python-excel";
 
+function zipEntries(buf: Buffer): string[] {
+  const out = execFileSync(
+    "python3",
+    ["-c", "import sys, zipfile, io; z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())); print('\\n'.join(z.namelist()))"],
+    { input: buf, encoding: "utf8" },
+  );
+  return out.trim().split(/\r?\n/);
+}
+
 describe("xuất bảng Excel bằng Python + XlsxWriter", () => {
-  it("tạo tệp báo cáo chuẩn với banner HANA Media, đóng băng tiêu đề, công thức SUM và chống chèn công thức", async () => {
+  it("tạo Dashboard tổng quan có hàm KPI, COUNTIF/SUMIF, biểu đồ, bảng cấu trúc SUBTOTAL và định dạng có điều kiện", async () => {
     const buf = await buildExcelWorkbook({
       mode: "report",
       sheet: "Đơn hàng",
       title: "HANA MEDIA — ĐƠN HÀNG",
-      subtitle: "Xuất ngày 17/12/2026 · 2 dòng",
+      subtitle: "Xuất ngày 17/12/2026 · 3 dòng",
       columns: [
         { label: "Mã đơn", type: "text" },
         { label: "Khách hàng", type: "text" },
+        { label: "Trạng thái", type: "badge" },
         { label: "Số điện thoại", type: "text", numFmt: "@" },
         { label: "Giá trị", type: "money", sum: true },
-        { label: "Biên lợi nhuận", type: "pct" },
+        { label: "Tiến độ dựng (%)", type: "pct" },
+        { label: "Link tài nguyên", type: "text" },
       ],
       rows: [
-        ["DH001", "=CMD|calc", "0979228386", 15_000_000, 24.5],
-        ["DH002", "Công ty A", "0912345678", 25_000_000, 30],
+        ["DH001", "=CMD|calc", "Hoàn thành", "0979228386", 15_000_000, 100, "https://hanamedia.vn/1"],
+        ["DH002", "Công ty A", "Đang dựng", "0912345678", 25_000_000, 60, "https://hanamedia.vn/2"],
+        ["DH003", "Công ty B", "Hoàn thành", "0988888888", 10_000_000, 100, ""],
       ],
       showTotals: true,
       freezeHeader: true,
@@ -29,29 +42,45 @@ describe("xuất bảng Excel bằng Python + XlsxWriter", () => {
 
     expect(buf.subarray(0, 2).toString("ascii")).toBe("PK");
 
+    // Kiểm tra tệp XLSX thực sự chứa biểu đồ (xl/charts/) và bảng cấu trúc (xl/tables/)
+    const entries = zipEntries(buf);
+    expect(entries.some((e) => e.startsWith("xl/charts/chart"))).toBe(true);
+    expect(entries.some((e) => e.startsWith("xl/tables/table"))).toBe(true);
+
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf as unknown as ArrayBuffer);
+
+    const dash = wb.getWorksheet("Tổng quan & Biểu đồ");
+    expect(dash).toBeDefined();
+    expect(dash!.getCell("A2").value).toContain("HANA MEDIA — ĐƠN HÀNG");
+    // KPI dùng hàm COUNTA / SUM / AVERAGE / MAX liên kết sang sheet chi tiết
+    expect((dash!.getCell("A7").value as { formula?: string })?.formula).toContain("COUNTA('Đơn hàng'!");
+    expect((dash!.getCell("D7").value as { formula?: string })?.formula).toContain("SUM('Đơn hàng'!");
+    expect((dash!.getCell("G7").value as { formula?: string })?.formula).toContain("AVERAGE('Đơn hàng'!");
+    expect((dash!.getCell("J7").value as { formula?: string })?.formula).toContain("MAX('Đơn hàng'!");
+    // Bảng phân tích dùng COUNTIF và SUMIF
+    expect((dash!.getCell("B11").value as { formula?: string })?.formula).toContain("COUNTIF('Đơn hàng'!");
+    expect((dash!.getCell("D11").value as { formula?: string })?.formula).toContain("SUMIF('Đơn hàng'!");
+
     const ws = wb.getWorksheet("Đơn hàng");
     expect(ws).toBeDefined();
+    // Row 2: Banner, Row 3: Subtitle, Row 4: Header, Row 5..7: Data, Row 8: Totals (SUBTOTAL)
+    expect(ws!.getCell("A2").value).toBe("HANA MEDIA — ĐƠN HÀNG");
+    expect(ws!.getCell("A4").value).toBe("Mã đơn");
+    expect(ws!.getCell("B5").value).toBe("'=CMD|calc");
+    expect(ws!.getCell("D5").value).toBe("0979228386");
+    expect(ws!.getCell("E5").value).toBe(15_000_000);
+    expect((ws!.getCell("G5").value as { hyperlink?: string })?.hyperlink).toBe("https://hanamedia.vn/1");
 
-    // Row 1: Banner, Row 2: Subtitle, Row 3: Header, Row 4-5: Data, Row 6: Totals (=SUM)
-    expect(ws!.getCell("A1").value).toBe("HANA MEDIA — ĐƠN HÀNG");
-    expect(ws!.getCell("A2").value).toContain("17/12/2026");
-    expect(ws!.getCell("A3").value).toBe("Mã đơn");
-    expect(ws!.getCell("B4").value).toBe("'=CMD|calc");
-    expect(ws!.getCell("C4").value).toBe("0979228386");
-    expect(ws!.getCell("D4").value).toBe(15_000_000);
-
-    const totalCell = ws!.getCell("D6").value as { formula?: string };
-    expect(totalCell?.formula).toBe("SUM(D4:D5)");
+    expect((ws!.getCell("E8").value as { formula?: string })?.formula).toBe("SUBTOTAL(109,E5:E7)");
+    expect((ws!.getCell("F8").value as { formula?: string })?.formula).toBe("SUBTOTAL(101,F5:F7)");
 
     const view = ws!.views?.[0] as { state?: string; ySplit?: number } | undefined;
     expect(view?.state).toBe("frozen");
-    expect(view?.ySplit).toBe(3);
-    expect(ws!.autoFilter).toBeDefined();
+    expect(view?.ySplit).toBe(4);
   });
 
-  it("nhóm dữ liệu theo từng ngày thành nhiều tab (Tổng hợp + mỗi ngày 1 sheet)", async () => {
+  it("nhóm dữ liệu theo từng ngày thành nhiều tab (Tổng hợp liên kết công thức xuyên sheet + biểu đồ)", async () => {
     const buf = await buildDailyExcelWorkbook({
       title: "HANA MEDIA — BÁO CÁO CONTENT",
       subtitlePrefix: "Tháng 12/2026",
@@ -68,24 +97,25 @@ describe("xuất bảng Excel bằng Python + XlsxWriter", () => {
       strictPython: true,
     });
 
+    const entries = zipEntries(buf);
+    expect(entries.some((e) => e.startsWith("xl/charts/chart"))).toBe(true);
+
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf as unknown as ArrayBuffer);
     const names = wb.worksheets.map((w) => w.name);
     expect(names).toEqual(["Tổng hợp theo ngày", "16-12-2026", "17-12-2026"]);
 
     const summary = wb.getWorksheet("Tổng hợp theo ngày")!;
-    // Row 4: 16/12/2026 (1 dòng, 1.000.000), Row 5: 17/12/2026 (2 dòng, 5.500.000)
-    expect(summary.getCell("A4").value).toBe("16/12/2026");
-    expect(summary.getCell("B4").value).toBe(1);
-    expect(summary.getCell("C4").value).toBe(1_000_000);
-    expect(summary.getCell("A5").value).toBe("17/12/2026");
-    expect(summary.getCell("B5").value).toBe(2);
-    expect(summary.getCell("C5").value).toBe(5_500_000);
+    expect((summary.getCell("B5").value as { formula?: string })?.formula).toBe("COUNTA('16-12-2026'!A5:A5)");
+    expect((summary.getCell("C5").value as { formula?: string })?.formula).toBe("SUM('16-12-2026'!C5:C5)");
+    expect((summary.getCell("B6").value as { formula?: string })?.formula).toBe("COUNTA('17-12-2026'!A5:A6)");
+    expect((summary.getCell("C6").value as { formula?: string })?.formula).toBe("SUM('17-12-2026'!C5:C6)");
+    expect((summary.getCell("C7").value as { formula?: string })?.formula).toBe("SUM(C5:C6)");
 
     const day17 = wb.getWorksheet("17-12-2026")!;
-    expect(day17.getCell("A4").value).toBe("V02");
-    expect(day17.getCell("A5").value).toBe("V03");
-    expect((day17.getCell("C6").value as { formula?: string })?.formula).toBe("SUM(C4:C5)");
+    expect(day17.getCell("A5").value).toBe("V02");
+    expect(day17.getCell("A6").value).toBe("V03");
+    expect((day17.getCell("C7").value as { formula?: string })?.formula).toBe("SUBTOTAL(109,C5:C6)");
   });
 
   it("tạo tệp mẫu nhập dữ liệu tương thích hoàn toàn với trình đọc CRM", async () => {

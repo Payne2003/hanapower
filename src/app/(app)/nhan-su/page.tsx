@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ChevronRight, Crown, Download, FileCheck2, List, PanelLeft, Search } from "lucide-react";
+import { ArrowLeft, ChevronRight, Crown, Download, FileCheck2, FileSpreadsheet, List, PanelLeft, Search } from "lucide-react";
 import { requireContext, can, hasRole } from "@/lib/auth";
 import { avatarSrc } from "@/lib/avatar";
 import { getLookups, getStaffList, parseStaffQuery, staffParams, type StaffQuery, type StaffRow } from "@/lib/hr";
@@ -66,6 +66,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
           {isAdmin ? <CreateStaffDialog departments={lookups.departments.map((d) => ({ id: d.id, name: d.name }))} /> : null}
           {can(ctx, "staff.manage") || isAdmin ? <Link href="/nhan-su/giay-to" data-testid="link-docs" className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted"><FileCheck2 className="size-4" aria-hidden />Giấy tờ nhân viên</Link> : null}
           <a href={exportHref} className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted" data-testid="export-staff"><Download className="size-4" aria-hidden />Xuất CSV</a>
+          <a href={`${exportHref}${exportHref.includes("?") ? "&" : "?"}dinhdang=xlsx`} className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted" data-testid="export-staff-xlsx"><FileSpreadsheet className="size-4" aria-hidden />Xuất Excel</a>
         </>} />
 
       <form action="/nhan-su" method="get" role="search" aria-label="Tìm và lọc nhân viên" className="flex flex-col gap-2 lg:flex-row lg:items-center">

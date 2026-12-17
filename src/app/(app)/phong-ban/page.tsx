@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Download, Plus, Search } from "lucide-react";
+import { Download, FileSpreadsheet, Plus, Search } from "lucide-react";
 import { requireContext, can, hasRole } from "@/lib/auth";
 import { getDepartments, parseDeptQuery, type DeptQuery } from "@/lib/hr";
 import { entityBySlug, loadLookups } from "@/lib/entities";
@@ -35,7 +35,7 @@ export default async function DepartmentsPage({ searchParams }: { searchParams: 
     <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-5">
       <PageHeader title="Phòng ban" eyebrow={`${res.total} phòng${filtered ? " khớp bộ lọc" : ""}`}
         description="Cơ cấu tổ chức: mỗi phòng gồm các nhân viên với một hoặc nhiều chức vụ và một hoặc nhiều người quản lý; một nhân viên có thể thuộc nhiều phòng."
-        actions={<a href={`/nhan-su/xuat${params({ page: 1 }) ? `${params({ page: 1 })}&` : "?"}loai=phong-ban`} data-testid="export-depts" className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted"><Download className="size-4" aria-hidden />Xuất CSV</a>} />
+        actions={<><a href={`/nhan-su/xuat${params({ page: 1 }) ? `${params({ page: 1 })}&` : "?"}loai=phong-ban`} data-testid="export-depts" className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted"><Download className="size-4" aria-hidden />Xuất CSV</a><a href={`/nhan-su/xuat${params({ page: 1 }) ? `${params({ page: 1 })}&` : "?"}loai=phong-ban&dinhdang=xlsx`} data-testid="export-depts-xlsx" className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted"><FileSpreadsheet className="size-4" aria-hidden />Xuất Excel</a></>} />
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="dept-stats">
         <StatCard label="Phòng ban" value={t.departments} tone="green" />
         <StatCard label="Đang hoạt động" value={t.active} tone="sky" />

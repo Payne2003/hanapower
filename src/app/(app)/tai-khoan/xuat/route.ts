@@ -4,11 +4,19 @@ import { csvCell } from "@/lib/pipeline";
 import { COLUMNS, DEFAULT_COLS, SEGMENTS, STAGE, TIER, TYPES, PRIORITY, sizeLabel, UUID_RE, type AccountRow, type ColKey } from "@/lib/account-ui";
 import { filterJson, parseAccountQuery } from "@/lib/accounts";
 import { formatDate } from "@/lib/dates";
+import { buildDailyExcelWorkbook, buildExcelWorkbook, excelFileResponse, type ExcelColumnSpec } from "@/lib/python-excel";
 
 export const runtime = "nodejs";
 
-// Xuất tài khoản ra CSV (UTF-8 có BOM) theo đúng bộ lọc / các dòng đã chọn / các cột đã chọn.
-// Quyền: cần crm.export (kiểm tra ở CSDL qua log_account_export) và chỉ thấy dữ liệu mình được xem; ô bắt đầu bằng = + - @ được chống chèn công thức.
+function accountColSpec(k: ColKey, label: string): ExcelColumnSpec {
+  if (["value", "revenue", "debt"].includes(k)) return { label, type: "money", sum: true };
+  if (["contracts", "projects"].includes(k)) return { label, type: "number", sum: true };
+  if (["tax_code", "phone"].includes(k)) return { label, type: "text", numFmt: "@" };
+  if (["interaction", "care", "created", "updated"].includes(k)) return { label, type: "date" };
+  return { label, type: "text" };
+}
+
+// Xuất tài khoản ra CSV (UTF-8 có BOM) hoặc Excel (Python + XlsxWriter) theo đúng bộ lọc / dòng đã chọn / cột đã chọn.
 export async function GET(req: NextRequest) {
   const supabase = await createSupabaseServerClient();
   const { data: ctx } = await supabase.rpc("get_my_context");
@@ -42,8 +50,41 @@ export async function GET(req: NextRequest) {
       case "created": return formatDate(r.created_at.slice(0, 10)); case "updated": return formatDate(r.updated_at.slice(0, 10));
     }
   };
-  const csv = "﻿" + [cols.map((c) => c.label), ...rows.map((r) => cols.map((c) => val(r, c.key)))].map((row) => row.map((x) => (typeof x === "number" ? String(x) : csvCell(x))).join(",")).join("\r\n");
-  const { error: aerr } = await supabase.rpc("log_account_export", { p_count: rows.length, p_note: ids.length ? `${ids.length} dòng đã chọn` : req.nextUrl.search.slice(0, 250) });
+  const body = rows.map((r) => cols.map((c) => val(r, c.key)));
+  const xlsx = sp.dinhdang === "xlsx";
+  const byDay = sp.theongay === "1";
+  const { error: aerr } = await supabase.rpc("log_account_export", {
+    p_count: rows.length,
+    p_note: `${xlsx ? (byDay ? "xlsx theo ngày" : "xlsx") : "csv"}: ${ids.length ? `${ids.length} dòng đã chọn` : req.nextUrl.search.slice(0, 230)}`,
+  });
   if (aerr) return new NextResponse("Bạn không có quyền xuất dữ liệu khách hàng", { status: 403 });
-  return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="tai-khoan-${new Date().toISOString().slice(0, 10)}.csv"`, "Cache-Control": "no-store" } });
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  if (xlsx) {
+    const excelCols = cols.map((c) => accountColSpec(c.key, c.label));
+    if (byDay) {
+      const buf = await buildDailyExcelWorkbook({
+        title: "HANA MEDIA — TÀI KHOẢN KHÁCH HÀNG",
+        subtitlePrefix: `Xuất ngày ${formatDate(stamp)}`,
+        columns: excelCols,
+        items: rows.map((r, i) => ({ dayIso: r.created_at.slice(0, 10), row: body[i]! })),
+      });
+      return excelFileResponse(buf, `tai-khoan-theo-ngay-${stamp}.xlsx`);
+    }
+    const buf = await buildExcelWorkbook({
+      mode: "report",
+      sheet: "Tài khoản",
+      title: "HANA MEDIA — TÀI KHOẢN KHÁCH HÀNG",
+      subtitle: `Xuất ngày ${formatDate(stamp)} · ${rows.length} khách hàng`,
+      columns: excelCols,
+      rows: body,
+      showTotals: true,
+      freezeHeader: true,
+      autoFilter: true,
+    });
+    return excelFileResponse(buf, `tai-khoan-${stamp}.xlsx`);
+  }
+
+  const csv = "\uFEFF" + [cols.map((c) => c.label), ...body].map((row) => row.map((x) => (typeof x === "number" ? String(x) : csvCell(x))).join(",")).join("\r\n");
+  return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="tai-khoan-${stamp}.csv"`, "Cache-Control": "no-store" } });
 }

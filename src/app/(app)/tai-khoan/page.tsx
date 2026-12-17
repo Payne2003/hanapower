@@ -78,6 +78,8 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
       <PageHeader title="Tài khoản khách hàng" eyebrow={q.archived ? "Đã lưu trữ" : "Customer 360"} description="Trung tâm quản lý khách hàng: số liệu, vòng đời, người phụ trách, hợp đồng, dự án và công nợ."
         actions={<>
           {caps.export ? <a href={exportHref} className={btn} data-testid="export-csv"><Download className="size-4" aria-hidden />Xuất CSV</a> : null}
+          {caps.export ? <a href={`${exportHref}${exportHref.includes("?") ? "&" : "?"}dinhdang=xlsx`} className={btn} data-testid="export-xlsx"><FileSpreadsheet className="size-4" aria-hidden />Xuất Excel</a> : null}
+          {caps.export ? <a href={`${exportHref}${exportHref.includes("?") ? "&" : "?"}dinhdang=xlsx&theongay=1`} className={btn} data-testid="export-xlsx-daily"><FileSpreadsheet className="size-4" aria-hidden />Excel theo ngày</a> : null}
           {canWrite ? <Link href="/nhap-khach-hang/tai-khoan" className={btn} data-testid="import-excel"><FileSpreadsheet className="size-4" aria-hidden />Nhập từ Excel</Link> : null}
           <Link href="/tai-khoan/bao-cao" className={btn} data-testid="open-report"><BarChart3 className="size-4" aria-hidden />Báo cáo</Link>
           {can(ctx, "crm.settings") ? <Link href="/tai-khoan/cau-hinh" className={btn} data-testid="open-settings"><Settings2 className="size-4" aria-hidden />Chấm điểm</Link> : null}

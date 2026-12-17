@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { Download, FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SELECT } from "@/components/hr/ui";
 import { METHODS, VOUCHER, monthRange } from "@/lib/finance-ui";
@@ -67,7 +67,7 @@ export function FilterBar({ tab, q, today, keys, L, exportHref, extraHidden }: {
         {has("chung") ? <label className="flex h-10 items-center gap-1.5 text-sm"><input type="checkbox" name="chung" value="1" defaultChecked={q.general} className="size-4 accent-[var(--primary)]" />Chỉ chi chung (không gắn dự án)</label> : null}
         <Button type="submit" variant="outline">Lọc</Button>
         <Link href={`/thu-chi?tab=${tab}`} className="px-2 pb-2.5 text-sm text-muted-foreground underline">Xóa lọc</Link>
-        {exportHref ? <a href={exportHref} className="ml-auto inline-flex h-10 items-center gap-1.5 rounded-lg border bg-card px-3 text-sm font-medium text-primary hover:bg-primary-soft/40" data-testid="export-csv"><Download className="size-4" aria-hidden />Xuất CSV (đúng bộ lọc)</a> : null}
+        {exportHref ? <div className="ml-auto flex flex-wrap items-center gap-2"><a href={exportHref} className="inline-flex h-10 items-center gap-1.5 rounded-lg border bg-card px-3 text-sm font-medium text-primary hover:bg-primary-soft/40" data-testid="export-csv"><Download className="size-4" aria-hidden />Xuất CSV</a><a href={`${exportHref}&dinhdang=xlsx`} className="inline-flex h-10 items-center gap-1.5 rounded-lg border bg-card px-3 text-sm font-medium text-primary hover:bg-primary-soft/40" data-testid="export-xlsx"><FileSpreadsheet className="size-4" aria-hidden />Xuất Excel</a><a href={`${exportHref}&dinhdang=xlsx&theongay=1`} className="inline-flex h-10 items-center gap-1.5 rounded-lg border bg-card px-3 text-sm font-medium text-primary hover:bg-primary-soft/40" data-testid="export-xlsx-daily"><FileSpreadsheet className="size-4" aria-hidden />Excel theo ngày</a></div> : null}
       </form>
     </div>
   );

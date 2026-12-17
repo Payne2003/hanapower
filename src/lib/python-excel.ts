@@ -1,5 +1,6 @@
 import "server-only";
 import { spawn } from "node:child_process";
+import { createHmac } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { NextResponse } from "next/server";
@@ -32,6 +33,7 @@ export interface ExcelSheetSpec {
   showTotals?: boolean;
   freezeHeader?: boolean;
   autoFilter?: boolean;
+  dashboard?: boolean;
 }
 
 export interface ExcelWorkbookSpec extends ExcelSheetSpec {
@@ -89,10 +91,46 @@ function runPythonScript(pythonBin: string, scriptPath: string, payload: string)
     });
 
     child.stdin.on("error", () => {
-      // Sẽ được xử lý ở sự kiện close/error
+      // Xử lý ở sự kiện close/error
     });
     child.stdin.end(payload, "utf8");
   });
+}
+
+async function runVercelPythonFunction(payload: string): Promise<Buffer | null> {
+  const host = (process.env.VERCEL_URL || "").trim();
+  const secret = (process.env.EXCEL_HMAC_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  if (!host || !secret) return null;
+
+  const base = host.startsWith("http") ? host : `https://${host}`;
+  const ts = String(Math.floor(Date.now() / 1000));
+  const sig = createHmac("sha256", secret).update(`${ts}.${payload}`, "utf8").digest("hex");
+
+  const res = await fetch(`${base}/api/excel`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "x-hana-ts": ts,
+      "x-hana-sig": sig,
+    },
+    body: payload,
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) return null;
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length < 4 || buf[0] !== 0x50 || buf[1] !== 0x4b) return null;
+  return buf;
+}
+
+function colLetter(idx: number): string {
+  let n = idx;
+  let out = "";
+  while (n >= 0) {
+    out = String.fromCharCode((n % 26) + 65) + out;
+    n = Math.floor(n / 26) - 1;
+  }
+  return out;
 }
 
 async function fallbackExcelJs(spec: ExcelWorkbookSpec): Promise<Buffer> {
@@ -114,23 +152,52 @@ async function fallbackExcelJs(spec: ExcelWorkbookSpec): Promise<Buffer> {
     }
     used.add(name.toLowerCase());
     const ws = wb.addWorksheet(name);
-    const headers = s.columns.map((c) => c.label);
-    ws.addRow(headers).font = { bold: true };
+    const isTemplate = s.mode === "template";
+    if (!isTemplate) {
+      const lastCol = Math.max(1, s.columns.length);
+      ws.addRow([s.title || s.sheet]);
+      if (lastCol > 1) ws.mergeCells(1, 1, 1, lastCol);
+      const r1 = ws.getRow(1);
+      r1.height = 28;
+      r1.font = { bold: true, size: 13, color: { argb: "FFFFFFFF" } };
+      r1.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0266EB" } };
+      r1.getCell(1).alignment = { vertical: "middle", indent: 1 };
+    }
+    const headerRow = ws.addRow(s.columns.map((c) => c.label));
+    headerRow.height = 24;
+    headerRow.font = { bold: true, color: { argb: isTemplate ? "FF0F172A" : "FFFFFFFF" } };
+    headerRow.eachCell((cell) => {
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: isTemplate ? "FFE6F2EA" : "FF0F172A" } };
+    });
+    const dataStart = headerRow.number + 1;
     for (const row of s.rows) {
       ws.addRow(row.map(safe));
+    }
+    const dataEnd = dataStart + s.rows.length - 1;
+    if (!isTemplate && s.showTotals !== false && s.rows.length > 0) {
+      const totVals = s.columns.map((c, i) => {
+        const lettr = colLetter(i);
+        if (i === 0) return { formula: `SUBTOTAL(103,${lettr}${dataStart}:${lettr}${dataEnd})` };
+        if (c.sum || c.type === "money") return { formula: `SUBTOTAL(109,${lettr}${dataStart}:${lettr}${dataEnd})` };
+        if (c.type === "pct") return { formula: `SUBTOTAL(101,${lettr}${dataStart}:${lettr}${dataEnd})` };
+        return "";
+      });
+      const totRow = ws.addRow(totVals);
+      totRow.font = { bold: true };
     }
     s.columns.forEach((col, i) => {
       const column = ws.getColumn(i + 1);
       column.width = Math.max(14, Math.min(40, col.label.length + 6));
       if (col.numFmt) column.numFmt = col.numFmt;
+      else if (col.type === "money") column.numFmt = "#,##0";
     });
+    ws.views = [{ state: "frozen", ySplit: headerRow.number }];
   }
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
 /**
- * Tạo tệp .xlsx bằng Python + XlsxWriter (`scripts/excel_export.py`).
- * Nếu chạy trên runtime serverless chỉ có Node.js (không có Python/XlsxWriter), tự dự phòng sang ExcelJS trừ khi `strictPython: true`.
+ * Tạo tệp .xlsx bằng Python + XlsxWriter (`scripts/excel_export.py` hoặc `/api/excel` trên Vercel).
  */
 export async function buildExcelWorkbook(spec: ExcelWorkbookSpec): Promise<Buffer> {
   const scriptPath = resolveScriptPath();
@@ -154,11 +221,18 @@ export async function buildExcelWorkbook(spec: ExcelWorkbookSpec): Promise<Buffe
     if (spec.strictPython) {
       throw lastErr instanceof Error ? lastErr : new Error("Python + XlsxWriter unavailable");
     }
-    console.warn("[python-excel] Falling back to ExcelJS:", lastErr);
   } else if (spec.strictPython) {
     throw new Error(`Missing Python export script at ${scriptPath}`);
   }
 
+  try {
+    const remoteBuf = await runVercelPythonFunction(payload);
+    if (remoteBuf) return remoteBuf;
+  } catch (err) {
+    console.warn("[python-excel] Vercel /api/excel failed:", err);
+  }
+
+  console.warn("[python-excel] Falling back to ExcelJS");
   return fallbackExcelJs(spec);
 }
 
@@ -174,7 +248,7 @@ function sheetDayLabel(iso: string): string {
 
 /**
  * Nhóm dữ liệu theo từng ngày (`YYYY-MM-DD`) thành workbook nhiều tab:
- *   - Tab 1: "Tổng hợp theo ngày" (số lượng + tổng các cột số tiền / sum)
+ *   - Tab 1: "Tổng hợp theo ngày" (liên kết động bằng công thức sang từng tab ngày + biểu đồ)
  *   - Các tab tiếp theo: mỗi ngày một tab riêng biệt (`DD-MM-YYYY`), tối đa 60 ngày gần nhất.
  */
 export async function buildDailyExcelWorkbook(opts: {
@@ -236,7 +310,6 @@ export async function buildDailyExcelWorkbook(opts: {
     },
   ];
 
-  // Giới hạn tối đa 60 tab ngày chi tiết (lấy các ngày gần nhất) để tệp Excel mở nhanh.
   const detailKeys = keys.length > 60 ? keys.slice(-60) : keys;
   for (const day of detailKeys) {
     const dayRows = grouped.get(day) ?? [];

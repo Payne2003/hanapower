@@ -3,12 +3,13 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { csvCell } from "@/lib/pipeline";
 import { entityBySlug, loadLookups, nameOf, STAGE_OPP, type Row } from "@/lib/entities";
 import { formatDate } from "@/lib/dates";
+import { buildDailyExcelWorkbook, buildExcelWorkbook, excelFileResponse, type ExcelColumnSpec } from "@/lib/python-excel";
 
 export const runtime = "nodejs";
 
-// Xuất danh sách CRM ra CSV (UTF-8 có BOM) theo đúng bộ lọc đang xem. Quyền theo RLS: chỉ thấy / xuất được dữ liệu mình được xem.
-const EXTRA: Record<string, [string, (r: Row) => string][]> = {
-  opportunity: [["Giai đoạn", (r) => STAGE_OPP[String(r.stage)]?.[0] ?? String(r.stage)], ["Giá trị dự kiến", (r) => String(Number(r.expected_revenue ?? 0))], ["Xác suất (%)", (r) => String(Number(r.win_probability ?? 0))]],
+// Xuất danh sách CRM ra CSV (UTF-8 có BOM) hoặc Excel (Python + XlsxWriter) theo đúng bộ lọc đang xem.
+const EXTRA: Record<string, [string, (r: Row) => string | number][]> = {
+  opportunity: [["Giai đoạn", (r) => STAGE_OPP[String(r.stage)]?.[0] ?? String(r.stage)], ["Giá trị dự kiến", (r) => Number(r.expected_revenue ?? 0)], ["Xác suất (%)", (r) => Number(r.win_probability ?? 0)]],
 };
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ entity: string }> }) {
@@ -20,7 +21,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ enti
   const me = ctx as { permissions?: string[] } | null;
   if (!me) return new NextResponse("Chưa đăng nhập", { status: 401 });
   if (!me.permissions?.includes(e.view)) return new NextResponse("Bạn không có quyền xuất dữ liệu này", { status: 403 });
-  // Tài khoản khách hàng: xuất dữ liệu là quyền riêng (crm.export) và được ghi nhật ký
   if (e.key === "account" && !me.permissions?.includes("crm.export")) return new NextResponse("Bạn không có quyền xuất dữ liệu khách hàng", { status: 403 });
 
   const sp = req.nextUrl.searchParams;
@@ -36,7 +36,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ enti
   const fields = e.fields(L);
   const extra = EXTRA[e.key] ?? [];
   const header = [...fields.map((x) => x.label.replace(/\s*\*$/, "")), ...extra.map((x) => x[0]), "Ngày tạo"];
-  const rows = ((data ?? []) as Row[]).map((r) => [
+  const rawRows = (data ?? []) as Row[];
+  const rows = rawRows.map((r) => [
     ...fields.map((fl) => {
       const v = r[fl.name];
       if (v === null || v === undefined) return "";
@@ -50,6 +51,48 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ enti
     formatDate(String(r.created_at ?? "").slice(0, 10)),
   ]);
   if (e.key === "account") await supabase.rpc("log_account_export", { p_count: rows.length, p_note: "đường xuất cũ /xuat/tai-khoan" });
-  const csv = "﻿" + [header, ...rows].map((r) => r.map((x) => (typeof x === "number" ? String(x) : csvCell(x))).join(",")).join("\r\n");
-  return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${slug}-${new Date().toISOString().slice(0, 10)}.csv"`, "Cache-Control": "no-store" } });
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  if (sp.get("dinhdang") === "xlsx") {
+    const excelCols: ExcelColumnSpec[] = [
+      ...fields.map((fl) => {
+        const cleanLbl = fl.label.replace(/\s*\*$/, "");
+        if (fl.type === "number") return { label: cleanLbl, type: "number" as const, sum: true };
+        if (fl.type === "date") return { label: cleanLbl, type: "date" as const };
+        if (fl.type === "checkbox") return { label: cleanLbl, type: "bool" as const };
+        if (/điện thoại|mã số thuế/i.test(cleanLbl)) return { label: cleanLbl, type: "text" as const, numFmt: "@" };
+        return { label: cleanLbl, type: "text" as const };
+      }),
+      ...extra.map(([lbl]) => ({
+        label: lbl,
+        type: (/giá trị/i.test(lbl) ? "money" : /xác suất/i.test(lbl) ? "pct" : "text") as ExcelColumnSpec["type"],
+        sum: /giá trị/i.test(lbl),
+      })),
+      { label: "Ngày tạo", type: "date" },
+    ];
+    if (sp.get("theongay") === "1") {
+      const buf = await buildDailyExcelWorkbook({
+        title: `HANA MEDIA — ${e.title.toUpperCase()}`,
+        subtitlePrefix: `Xuất ngày ${formatDate(stamp)}`,
+        columns: excelCols,
+        items: rawRows.map((r, i) => ({ dayIso: String(r.created_at ?? "").slice(0, 10), row: rows[i]! })),
+      });
+      return excelFileResponse(buf, `${slug}-theo-ngay-${stamp}.xlsx`);
+    }
+    const buf = await buildExcelWorkbook({
+      mode: "report",
+      sheet: e.title,
+      title: `HANA MEDIA — ${e.title.toUpperCase()}`,
+      subtitle: `Xuất ngày ${formatDate(stamp)} · ${rows.length} dòng`,
+      columns: excelCols,
+      rows,
+      showTotals: true,
+      freezeHeader: true,
+      autoFilter: true,
+    });
+    return excelFileResponse(buf, `${slug}-${stamp}.xlsx`);
+  }
+
+  const csv = "\uFEFF" + [header, ...rows].map((r) => r.map((x) => (typeof x === "number" ? String(x) : csvCell(x))).join(",")).join("\r\n");
+  return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${slug}-${stamp}.csv"`, "Cache-Control": "no-store" } });
 }

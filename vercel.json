@@ -1,4 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["sin1"]
+  "regions": ["sin1"],
+  "functions": {
+    "api/excel.py": {
+      "includeFiles": "scripts/excel_export.py"
+    }
+  }
 }

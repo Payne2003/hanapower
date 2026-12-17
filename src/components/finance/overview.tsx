@@ -88,7 +88,7 @@ export async function ReceivablesTab({ sp, L, today, userId, canRecord }: { sp: 
           <Button type="submit" variant="outline">Lọc</Button>
         </form>
         {bucket || customer || project ? <Link href="/thu-chi?tab=phai-thu" className="text-sm text-muted-foreground underline">Xóa lọc</Link> : null}
-        <a href={`/thu-chi/xuat${qs({ type: "receivables", gom: group, nhom: bucket, kh: customer, da: project })}`} className="ml-auto inline-flex h-10 items-center rounded-lg border bg-card px-3 text-sm font-medium text-primary hover:bg-primary-soft/40">Xuất CSV</a>
+        <div className="ml-auto flex flex-wrap items-center gap-2"><a href={`/thu-chi/xuat${qs({ type: "receivables", gom: group, nhom: bucket, kh: customer, da: project })}`} className="inline-flex h-10 items-center rounded-lg border bg-card px-3 text-sm font-medium text-primary hover:bg-primary-soft/40">Xuất CSV</a><a href={`/thu-chi/xuat${qs({ type: "receivables", gom: group, nhom: bucket, kh: customer, da: project })}&dinhdang=xlsx`} className="inline-flex h-10 items-center rounded-lg border bg-card px-3 text-sm font-medium text-primary hover:bg-primary-soft/40" data-testid="export-receivables-xlsx">Xuất Excel</a></div>
       </div>
       <p className="text-xs text-muted-foreground">Số ngày trễ tính từ hạn thu của mốc đến hôm nay ({formatDate(today)}) theo ngày của doanh nghiệp. Mốc đã thu đủ tự rời danh sách này. Chỉ thu trọn mốc; thu từng phần cần tách mốc thành các đợt nhỏ.</p>
       {data.groups.length === 0 ? <EmptyState title="Không có khoản phải thu khớp bộ lọc" description="Mọi mốc đã được thu hoặc chưa có mốc nào." /> : (
@@ -157,7 +157,7 @@ export async function ReportTab({ q, dim, today }: { q: FinanceQuery; dim: strin
         <label className="text-xs">Từ ngày<input type="date" name="tu" defaultValue={q.from} className="mt-1 block h-10 rounded-lg border border-input bg-card px-3 text-sm" /></label>
         <label className="text-xs">Đến ngày<input type="date" name="den" defaultValue={q.to} className="mt-1 block h-10 rounded-lg border border-input bg-card px-3 text-sm" /></label>
         <Button type="submit" variant="outline">Xem</Button>
-        <a href={`/thu-chi/xuat${qs({ type: "report", dim, tu: q.from, den: q.to })}`} className="ml-auto inline-flex h-10 items-center rounded-lg border bg-card px-3 text-sm font-medium text-primary hover:bg-primary-soft/40">Xuất CSV</a>
+        <div className="ml-auto flex flex-wrap items-center gap-2"><a href={`/thu-chi/xuat${qs({ type: "report", dim, tu: q.from, den: q.to })}`} className="inline-flex h-10 items-center rounded-lg border bg-card px-3 text-sm font-medium text-primary hover:bg-primary-soft/40">Xuất CSV</a><a href={`/thu-chi/xuat${qs({ type: "report", dim, tu: q.from, den: q.to })}&dinhdang=xlsx`} className="inline-flex h-10 items-center rounded-lg border bg-card px-3 text-sm font-medium text-primary hover:bg-primary-soft/40" data-testid="export-finance-report-xlsx">Xuất Excel</a></div>
       </form>
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Thực thu" value={money(rep.income)} tone="green" /><StatCard label="Thực chi (đã duyệt)" value={money(rep.expense)} tone="amber" />

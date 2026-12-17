@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
     "/nhap-khach-hang/[kind]/mau": ["./scripts/excel_export.py"],
     "/luong/[id]/xuat": ["./scripts/excel_export.py"],
     "/bao-cao/xuat": ["./scripts/excel_export.py"],
+    "/tai-khoan/xuat": ["./scripts/excel_export.py"],
+    "/thu-chi/xuat": ["./scripts/excel_export.py"],
+    "/nhan-su/xuat": ["./scripts/excel_export.py"],
+    "/xuat/[entity]": ["./scripts/excel_export.py"],
   },
   async headers() {
     return [
