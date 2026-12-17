@@ -19,11 +19,11 @@ export const requireContext = cache(async (): Promise<MyContext> => {
     ({ data, error } = await supabase.rpc("get_my_context"));
   }
   if (error) {
-    if (/jwt|401|PGRST30/i.test(`${error.code} ${error.message}`)) redirect("/dang-nhap");
+    if (/jwt|401|PGRST30/i.test(`${error.code} ${error.message}`)) redirect("/dang-nhap?loi=phien");
     throw new Error(`Không tải được thông tin người dùng: ${error.message || error.code || JSON.stringify(error).slice(0, 200) || "không rõ nguyên nhân"}`);
   }
-  if (!data) redirect("/dang-nhap");
-  if (!data || !(data as MyContext).is_active) redirect("/dang-nhap?loi=khong-hoat-dong");
+  if (!data) redirect("/dang-nhap?loi=phien");
+  if (!(data as MyContext).is_active) redirect("/dang-nhap?loi=khong-hoat-dong");
   return data as MyContext;
 });
 

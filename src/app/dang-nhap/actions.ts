@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { sanitizeNextPath } from "@/lib/auth-redirect";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/types";
 
@@ -20,8 +21,12 @@ export async function signIn(_prev: ActionResult | null, formData: FormData): Pr
     if (/fetch failed|ECONNREFUSED/i.test(error.message)) return { ok: false, error: "Không kết nối được máy chủ đăng nhập." };
     return { ok: false, error: "Không đăng nhập được: " + error.message };
   }
-  const next = parsed.data.next;
-  redirect(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  const { data: ctx, error: ctxErr } = await supabase.rpc("get_my_context");
+  if (!ctxErr && (!ctx || !(ctx as { is_active?: boolean }).is_active)) {
+    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+    return { ok: false, error: "Tài khoản đã bị khóa hoặc chưa có hồ sơ nhân sự. Liên hệ quản trị hệ thống." };
+  }
+  redirect(sanitizeNextPath(parsed.data.next));
 }
 
 export async function signOut() {
