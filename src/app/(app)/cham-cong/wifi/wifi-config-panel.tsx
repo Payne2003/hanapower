@@ -6,10 +6,14 @@ import {
   Check,
   Copy,
   Download,
+  ExternalLink,
   KeyRound,
+  MapPin,
   Monitor,
   Power,
   RefreshCw,
+  ShieldCheck,
+  ShieldX,
   Smartphone,
   Trash2,
   Wifi,
@@ -18,12 +22,21 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/form";
-import { buildWindowsBatScript, guessDeviceKind, isRandomizedMac } from "@/lib/wifi-attendance";
 import {
+  buildWindowsBatScript,
+  googleMapsUrl,
+  guessDeviceKind,
+  isRandomizedMac,
+  isValidGps,
+} from "@/lib/wifi-attendance";
+import {
+  approveOfficeRouterAction,
   assignWifiDeviceAction,
   clearOvernightFlagAction,
+  deleteOfficeRouterAction,
   deleteWifiDeviceAction,
   regenerateWifiTokenAction,
+  rejectOfficeRouterAction,
   saveWifiConfigAction,
   toggleWifiDeviceAction,
 } from "./actions";
@@ -68,6 +81,19 @@ export type OfficeAgentDto = {
   last_sync_count: number;
 };
 
+export type OfficeRouterDto = {
+  gateway_mac: string;
+  gateway_ip: string | null;
+  office_name: string | null;
+  status: "pending" | "approved" | "rejected";
+  latitude: number | null;
+  longitude: number | null;
+  gps_accuracy: number | null;
+  last_host_name: string | null;
+  last_sync_at: string;
+  last_sync_count: number;
+};
+
 function fmtDateTime(iso: string | null, tz: string): string {
   if (!iso) return "Chưa thấy";
   try {
@@ -85,23 +111,12 @@ function fmtDateTime(iso: string | null, tz: string): string {
   }
 }
 
-function slugifyOffice(name: string): string {
-  return (
-    name
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/đ/gi, "d")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "van-phong"
-  );
-}
-
 export function WifiConfigPanel({
   config,
   devices,
   unassignedSeen,
   officeAgents,
+  routers,
   people,
   today,
   timezone,
@@ -111,6 +126,7 @@ export function WifiConfigPanel({
   devices: StaffWifiDeviceDto[];
   unassignedSeen: SeenWifiDeviceDto[];
   officeAgents: OfficeAgentDto[];
+  routers: OfficeRouterDto[];
   people: [string, string][];
   today: string;
   timezone: string;
@@ -119,7 +135,7 @@ export function WifiConfigPanel({
   const [cfgState, cfgAction, cfgPending] = useActionState(saveWifiConfigAction, null);
   const [assignState, assignAction, assignPending] = useActionState(assignWifiDeviceAction, null);
   const [freshToken, setFreshToken] = useState<string | null>(null);
-  const [downloadOfficeName, setDownloadOfficeName] = useState("Văn phòng 1");
+  const [routerNameDraft, setRouterNameDraft] = useState<Record<string, string>>({});
   const [tokenError, setTokenError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [quickAssignUser, setQuickAssignUser] = useState<Record<string, string>>({});
@@ -158,13 +174,12 @@ export function WifiConfigPanel({
 
   const handleDownloadWindowsBat = () => {
     if (!freshToken) return;
-    const officeLabel = downloadOfficeName.trim() || "Văn phòng 1";
-    const content = buildWindowsBatScript(origin, freshToken, 60, officeLabel);
+    const content = buildWindowsBatScript(origin, freshToken, 60);
     const blob = new Blob([content], { type: "application/bat;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `hana-wifi-${slugifyOffice(officeLabel)}.bat`;
+    a.download = "hana-wifi-cham-cong.bat";
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -213,10 +228,44 @@ export function WifiConfigPanel({
     });
   };
 
-  const officeSafeCmd = (downloadOfficeName.trim() || "Văn phòng 1").replaceAll('"', '\\"');
+  const handleApproveRouter = (router: OfficeRouterDto, fallbackIndex: number) => {
+    const name = (routerNameDraft[router.gateway_mac] ?? router.office_name ?? `Văn phòng ${fallbackIndex}`).trim();
+    if (!name) {
+      setActionMsg({ ok: false, text: "Nhập tên văn phòng trước khi duyệt." });
+      return;
+    }
+    setActionMsg(null);
+    startTransition(async () => {
+      const res = await approveOfficeRouterAction(router.gateway_mac, name);
+      setActionMsg({ ok: res.ok, text: res.ok ? (res.message ?? "Đã duyệt văn phòng.") : res.error });
+    });
+  };
+
+  const handleRejectRouter = (router: OfficeRouterDto) => {
+    if (!window.confirm(`Chặn mạng ${router.gateway_mac}? Các máy nối mạng này sẽ không ghi chấm công.`)) return;
+    setActionMsg(null);
+    startTransition(async () => {
+      const res = await rejectOfficeRouterAction(router.gateway_mac);
+      setActionMsg({ ok: res.ok, text: res.ok ? (res.message ?? "Đã chặn mạng ngoài.") : res.error });
+    });
+  };
+
+  const handleDeleteRouter = (router: OfficeRouterDto) => {
+    if (!window.confirm(`Xóa Router ${router.gateway_mac}?`)) return;
+    setActionMsg(null);
+    startTransition(async () => {
+      const res = await deleteOfficeRouterAction(router.gateway_mac);
+      setActionMsg({ ok: res.ok, text: res.ok ? (res.message ?? "Đã xóa Router.") : res.error });
+    });
+  };
+
   const nodeCommand = freshToken
-    ? `HANA_URL="${origin}" HANA_WIFI_TOKEN="${freshToken}" HANA_OFFICE="${officeSafeCmd}" node scripts/wifi-attendance-agent.mjs`
-    : `HANA_URL="${origin}" HANA_WIFI_TOKEN="<DÁN_KHÓA_CỦA_BẠN>" HANA_OFFICE="${officeSafeCmd}" node scripts/wifi-attendance-agent.mjs`;
+    ? `HANA_URL="${origin}" HANA_WIFI_TOKEN="${freshToken}" node scripts/wifi-attendance-agent.mjs`
+    : `HANA_URL="${origin}" HANA_WIFI_TOKEN="<DÁN_KHÓA_CỦA_BẠN>" node scripts/wifi-attendance-agent.mjs`;
+
+  const pendingRouters = routers.filter((r) => r.status === "pending");
+  const approvedRouters = routers.filter((r) => r.status === "approved");
+  const rejectedRouters = routers.filter((r) => r.status === "rejected");
 
   return (
     <div className="flex flex-col gap-5">
@@ -329,17 +378,17 @@ export function WifiConfigPanel({
           </CardContent>
         </Card>
 
-        {/* Bước 2: Khóa kết nối & tải bộ chạy cho PC văn phòng */}
+        {/* Bước 2: Khóa kết nối & tải 1 tệp chạy duy nhất cho mọi máy / mọi văn phòng */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <KeyRound className="size-4 text-primary" aria-hidden />
-              2. Cài trên 1 máy tính ở mỗi văn phòng
+              2. Tải 1 tệp chạy duy nhất cho mọi văn phòng
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 text-sm">
             <p className="text-muted-foreground">
-              Có <strong>2 hay nhiều văn phòng</strong> đều dùng chung 1 khóa này: chỉ cần đặt 1 tệp chạy trên 1 máy tính để cố định ở <strong>mỗi văn phòng</strong>. Không cần nhập tọa độ GPS — điện thoại nhân viên đi văn phòng nào cũng tự chấm công.
+              Cài <strong>cùng 1 tệp này</strong> lên 2–3 máy tính bất kỳ ở <strong>mỗi văn phòng</strong> để dự phòng chéo. Máy tự quét <strong>tọa độ GPS + mã Router</strong> gửi về mục <em>Duyệt văn phòng</em> bên dưới — xách máy ra ngoài công ty sẽ tự động bị chặn, không bao giờ chấm công nhầm.
             </p>
 
             <div className="rounded-xl p-3 [background:var(--recessed-background)] shadow-[var(--inset-shadow)]">
@@ -370,7 +419,7 @@ export function WifiConfigPanel({
             {freshToken ? (
               <div className="flex flex-col gap-2.5 rounded-xl border border-emerald-300/60 bg-emerald-50/70 p-3 dark:border-emerald-800 dark:bg-emerald-950/30">
                 <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-                  Khóa mới (chỉ hiện 1 lần — nhập lần lượt tên từng văn phòng rồi tải tệp chạy):
+                  Khóa mới (chỉ hiện 1 lần — tải tệp chạy dùng chung cho cả 2 văn phòng ngay):
                 </p>
                 <div className="flex items-center gap-2">
                   <code className="min-w-0 flex-1 truncate rounded bg-background/80 px-2 py-1 font-mono text-xs">
@@ -386,23 +435,10 @@ export function WifiConfigPanel({
                     {copiedKey === "token" ? "Đã chép" : "Chép"}
                   </Button>
                 </div>
-                <Field
-                  label="Tên văn phòng gắn vào tệp tải về"
-                  htmlFor="download_office_name"
-                  hint="Tải xong Văn phòng 1, đổi sang Văn phòng 2 rồi bấm tải thêm 1 tệp nữa."
-                >
-                  <Input
-                    id="download_office_name"
-                    value={downloadOfficeName}
-                    onChange={(e) => setDownloadOfficeName(e.target.value)}
-                    placeholder="Ví dụ: Văn phòng 1 / Văn phòng Phủ Lý"
-                    className="h-9 bg-background/90 text-xs"
-                  />
-                </Field>
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" size="sm" onClick={handleDownloadWindowsBat}>
                     <Download className="size-3.5" aria-hidden />
-                    Tải tệp Windows (.bat) cho {downloadOfficeName.trim() || "Văn phòng 1"}
+                    Tải tệp Windows (.bat — dùng chung mọi VP)
                   </Button>
                   <Button
                     type="button"
@@ -415,17 +451,17 @@ export function WifiConfigPanel({
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Mẹo Windows: nhấn <kbd className="rounded border px-1">Win + R</kbd>, gõ <code>shell:startup</code> rồi thả tệp <code>.bat</code> vào để tự chạy mỗi sáng khi bật máy tính văn phòng.
+                  Mẹo Windows: nhấn <kbd className="rounded border px-1">Win + R</kbd>, gõ <code>shell:startup</code> rồi thả tệp <code>hana-wifi-cham-cong.bat</code> vào 2–3 máy tính ở mỗi văn phòng (nếu bật Location Services trên Windows sẽ gửi kèm GPS lên Google Maps).
                 </p>
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Bấm <strong>{config.sync_token_preview ? "Tạo khóa mới" : "Tạo khóa kết nối"}</strong> để tải tệp <code>.bat</code> điền sẵn cấu hình cho từng văn phòng (không cần cài thêm phần mềm trên Windows).
+                Bấm <strong>{config.sync_token_preview ? "Tạo khóa mới" : "Tạo khóa kết nối"}</strong> để tải tệp <code>hana-wifi-cham-cong.bat</code> điền sẵn cấu hình (không cần cài Node/Python).
               </p>
             )}
 
             <div className="rounded-xl border bg-muted/30 p-3 text-xs text-muted-foreground">
-              <p className="font-medium text-foreground">Trạng thái đồng bộ theo từng văn phòng:</p>
+              <p className="font-medium text-foreground">Trạng thái đồng bộ các văn phòng đã duyệt:</p>
               {officeAgents.length > 0 ? (
                 <ul className="mt-1.5 flex flex-col gap-1">
                   {officeAgents.map((a) => (
@@ -442,16 +478,245 @@ export function WifiConfigPanel({
                 </ul>
               ) : (
                 <p className="mt-1">
-                  Lần đồng bộ gần nhất:{" "}
-                  <strong>{config.last_sync_at ? fmtDateTime(config.last_sync_at, timezone) : "Chưa có dữ liệu"}</strong>
-                  {config.last_sync_host ? ` · ${config.last_sync_host}` : ""}
-                  {config.last_sync_at ? ` · Quét được ${config.last_sync_count} thiết bị` : ""}
+                  Chưa có văn phòng nào đồng bộ. Chạy tệp <code>.bat</code> rồi duyệt Router ở mục bên dưới.
                 </p>
               )}
             </div>
           </CardContent>
         </Card>
       </div>
+
+      {/* Duyệt văn phòng theo GPS + Router Gateway MAC */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <MapPin className="size-4 text-primary" aria-hidden />
+            Duyệt văn phòng theo GPS &amp; Router Wi-Fi ({approvedRouters.length} đã duyệt
+            {pendingRouters.length > 0 ? ` · ${pendingRouters.length} chờ duyệt` : ""})
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4 text-sm">
+          {pendingRouters.length > 0 ? (
+            <div className="flex flex-col gap-2.5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                Văn phòng / Router mới đang chờ quản trị duyệt ({pendingRouters.length})
+              </p>
+              {pendingRouters.map((r, idx) => {
+                const hasGps = isValidGps(r.latitude, r.longitude);
+                const suggestedName =
+                  routerNameDraft[r.gateway_mac] ??
+                  r.office_name ??
+                  `Văn phòng ${approvedRouters.length + idx + 1}`;
+                return (
+                  <div
+                    key={r.gateway_mac}
+                    className="flex flex-col gap-3 rounded-xl border border-amber-300/70 bg-amber-50/50 p-3.5 dark:border-amber-800 dark:bg-amber-950/20 lg:flex-row lg:items-center lg:justify-between"
+                  >
+                    <div className="flex flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs font-semibold">{r.gateway_mac}</span>
+                        {r.gateway_ip ? <span className="font-mono text-xs text-muted-foreground">({r.gateway_ip})</span> : null}
+                        {r.last_host_name ? (
+                          <span className="text-xs text-muted-foreground">· Máy gửi: <strong>{r.last_host_name}</strong></span>
+                        ) : null}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span>Thấy lúc {fmtDateTime(r.last_sync_at, timezone)} · {r.last_sync_count} thiết bị</span>
+                        {hasGps ? (
+                          <a
+                            href={googleMapsUrl(r.latitude!, r.longitude!)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                          >
+                            <MapPin className="size-3.5" aria-hidden />
+                            Xem vị trí GPS trên Google Maps
+                            {r.gps_accuracy ? ` (±${Math.round(r.gps_accuracy)}m)` : ""}
+                            <ExternalLink className="size-3" aria-hidden />
+                          </a>
+                        ) : (
+                          <span>· Máy gửi chưa bật Vị trí (Windows Location)</span>
+                        )}
+                      </div>
+                    </div>
+                    {canManage ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Input
+                          aria-label={`Tên văn phòng cho Router ${r.gateway_mac}`}
+                          value={suggestedName}
+                          onChange={(e) =>
+                            setRouterNameDraft((prev) => ({ ...prev, [r.gateway_mac]: e.target.value }))
+                          }
+                          placeholder="Ví dụ: Văn phòng 1"
+                          className="h-9 w-44 bg-background text-xs"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={isPending}
+                          onClick={() => handleApproveRouter(r, approvedRouters.length + idx + 1)}
+                        >
+                          <ShieldCheck className="size-3.5" aria-hidden />
+                          Duyệt văn phòng
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={isPending}
+                          onClick={() => handleRejectRouter(r)}
+                        >
+                          <ShieldX className="size-3.5" aria-hidden />
+                          Từ chối (Chặn)
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {approvedRouters.length === 0 && pendingRouters.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Chưa có Router văn phòng nào. Hãy tải tệp <code>hana-wifi-cham-cong.bat</code> chạy thử trên 1 máy ở Văn phòng 1 và 1 máy ở Văn phòng 2 — hệ thống sẽ tự gửi mã Router + tọa độ GPS về đây để bạn xem trên Google Maps và bấm Duyệt.
+            </p>
+          ) : null}
+
+          {approvedRouters.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b text-xs text-muted-foreground">
+                    <th className="py-2 pr-3">Văn phòng đã duyệt</th>
+                    <th className="py-2 pr-3">Router Gateway MAC</th>
+                    <th className="py-2 pr-3">Vị trí GPS</th>
+                    <th className="py-2 pr-3">Đồng bộ gần nhất</th>
+                    {canManage ? <th className="py-2 text-right">Thao tác</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {approvedRouters.map((r) => {
+                    const hasGps = isValidGps(r.latitude, r.longitude);
+                    return (
+                      <tr key={r.gateway_mac} className="border-b last:border-0">
+                        <td className="py-2.5 pr-3 font-medium">
+                          <span className="inline-flex items-center gap-1.5">
+                            <ShieldCheck className="size-4 text-emerald-600" aria-hidden />
+                            {r.office_name || "Văn phòng"}
+                          </span>
+                        </td>
+                        <td className="py-2.5 pr-3 font-mono text-xs text-muted-foreground">
+                          {r.gateway_mac}
+                          {r.last_host_name ? <div className="font-sans">Máy: {r.last_host_name}</div> : null}
+                        </td>
+                        <td className="py-2.5 pr-3 text-xs">
+                          {hasGps ? (
+                            <a
+                              href={googleMapsUrl(r.latitude!, r.longitude!)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-primary hover:underline"
+                            >
+                              <MapPin className="size-3.5" aria-hidden />
+                              Google Maps
+                              <ExternalLink className="size-3" aria-hidden />
+                            </a>
+                          ) : (
+                            <span className="text-muted-foreground">Không có GPS</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 pr-3 text-xs tabular-nums text-muted-foreground">
+                          {fmtDateTime(r.last_sync_at, timezone)} · {r.last_sync_count} thiết bị
+                        </td>
+                        {canManage ? (
+                          <td className="py-2.5 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                disabled={isPending}
+                                onClick={() => handleRejectRouter(r)}
+                              >
+                                Chặn
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="text-destructive hover:text-destructive"
+                                disabled={isPending}
+                                onClick={() => handleDeleteRouter(r)}
+                              >
+                                Xóa
+                              </Button>
+                            </div>
+                          </td>
+                        ) : null}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+
+          {rejectedRouters.length > 0 ? (
+            <details className="rounded-xl border bg-muted/20 px-3.5 py-2.5 text-xs">
+              <summary className="cursor-pointer font-medium text-muted-foreground">
+                Mạng ngoài công ty đã chặn ({rejectedRouters.length}) — tự bỏ qua, không ghi chấm công
+              </summary>
+              <ul className="mt-2.5 flex flex-col gap-2">
+                {rejectedRouters.map((r) => (
+                  <li key={r.gateway_mac} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+                    <div>
+                      <span className="font-mono font-semibold">{r.gateway_mac}</span>
+                      {r.last_host_name ? <span className="text-muted-foreground"> · Máy: {r.last_host_name}</span> : null}
+                      {isValidGps(r.latitude, r.longitude) ? (
+                        <>
+                          {" · "}
+                          <a
+                            href={googleMapsUrl(r.latitude!, r.longitude!)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-primary hover:underline"
+                          >
+                            Xem Google Maps
+                          </a>
+                        </>
+                      ) : null}
+                    </div>
+                    {canManage ? (
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={isPending}
+                          onClick={() => handleApproveRouter(r, approvedRouters.length + 1)}
+                        >
+                          Duyệt lại
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive hover:text-destructive"
+                          disabled={isPending}
+                          onClick={() => handleDeleteRouter(r)}
+                        >
+                          Xóa
+                        </Button>
+                      </div>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </CardContent>
+      </Card>
 
       {/* Nhắc quan trọng: chỉ gán điện thoại, không gán PC để ở công ty */}
       <Alert tone="warning">

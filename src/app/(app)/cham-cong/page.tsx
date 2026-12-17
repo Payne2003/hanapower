@@ -40,7 +40,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const supabase = await createSupabaseServerClient();
   const manage = can(ctx, "payroll.manage");
   const view = can(ctx, "payroll.view");
-  const [{ data }, L, locked, wifiCfgRes, overnightRes] = await Promise.all([
+  const [{ data }, L, locked, wifiCfgRes, overnightRes, pendingRoutersRes] = await Promise.all([
     supabase.from("attendance_records").select("*").gte("work_date", from).lte("work_date", to).order("work_date", { ascending: false }),
     loadLookups(["people"]),
     supabase.from("payroll_periods").select("status").eq("year", Number(month.slice(0, 4))).eq("month", Number(month.slice(5))).maybeSingle(),
@@ -53,8 +53,12 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       .eq("org_id", ctx.org_id)
       .eq("is_active", true)
       .eq("overnight_seen_date", ctx.today),
+    view
+      ? supabase.from("wifi_office_routers").select("gateway_mac").eq("org_id", ctx.org_id).eq("status", "pending")
+      : Promise.resolve({ data: [], error: null }),
   ]);
   const wifiEnabled = Boolean(!wifiCfgRes.error && wifiCfgRes.data?.enabled);
+  const pendingRoutersCount = pendingRoutersRes.error ? 0 : (pendingRoutersRes.data ?? []).length;
   const overnightDevices = overnightRes.error ? [] : ((overnightRes.data ?? []) as Row[]);
   const myOvernight = overnightDevices.find((d) => d.user_id === ctx.user_id);
   const peopleMap = new Map(L.people ?? []);
@@ -132,6 +136,16 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
           ) : undefined
         }
       />
+
+      {view && pendingRoutersCount > 0 ? (
+        <Alert tone="info">
+          <strong>Có {pendingRoutersCount} văn phòng / Router Wi-Fi mới đang chờ duyệt:</strong>{" "}
+          Agent vừa quét vị trí GPS &amp; mã Router gửi về.{" "}
+          <Link href="/cham-cong/wifi" className="font-semibold underline">
+            Xem bản đồ &amp; duyệt văn phòng ngay
+          </Link>
+        </Alert>
+      ) : null}
 
       {view && overnightNames.length > 0 ? (
         <Alert tone="warning">

@@ -256,53 +256,109 @@ export function parseArpDevices(rawOutput: string): ScannedArpDevice[] {
   return Array.from(byMac.values());
 }
 
+export type RouterApprovalDecision =
+  | { allowAttendance: true; routerStatus: "approved" | "legacy"; officeName: string }
+  | { allowAttendance: false; routerStatus: "pending" | "rejected"; officeName: null };
+
+/** Kiểm tra cặp tọa độ GPS hợp lệ (loại NaN, vượt biên và tọa độ 0,0). */
+export function isValidGps(lat: number | null | undefined, lng: number | null | undefined): boolean {
+  if (typeof lat !== "number" || typeof lng !== "number") return false;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return false;
+  if (lat === 0 && lng === 0) return false;
+  return true;
+}
+
+/** Đường dẫn mở trực tiếp tọa độ trên Google Maps để quản trị xác minh đúng vị trí văn phòng. */
+export function googleMapsUrl(lat: number, lng: number): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat.toFixed(6)},${lng.toFixed(6)}`)}`;
+}
+
 /**
- * Tạo tệp `.bat` chạy trực tiếp trên Windows 10/11 (dùng PowerShell có sẵn, không cần cài Node hay Python).
- * Tự quét nhanh dải IP nội bộ /24, đọc bảng ARP và đẩy danh sách MAC lên HANA Power mỗi `intervalSeconds` giây.
+ * Quyết định có cho phép ghi chấm công từ lượt đồng bộ dựa trên Router Gateway MAC đã được duyệt hay chưa.
+ * - Có `gatewayMac` nhưng chưa có trong DB hoặc đang `pending` → chặn chấm công, chờ quản trị duyệt.
+ * - `rejected` (ví dụ Wi-Fi nhà riêng/quán cafe) → chặn hoàn toàn.
+ * - `approved` → cho phép ghi chấm công với đúng tên văn phòng đã duyệt.
  */
-export function buildWindowsBatScript(
-  appUrl: string,
-  token: string,
-  intervalSeconds = 60,
-  officeName = "Văn phòng 1",
-): string {
+export function resolveRouterDecision(input: {
+  gatewayMac: string | null;
+  routerRow: { status: string; office_name: string | null } | null;
+  fallbackOfficeName: string;
+}): RouterApprovalDecision {
+  const { gatewayMac, routerRow, fallbackOfficeName } = input;
+  if (!gatewayMac) {
+    return {
+      allowAttendance: true,
+      routerStatus: "legacy",
+      officeName: fallbackOfficeName.trim() || "Văn phòng",
+    };
+  }
+  if (!routerRow || routerRow.status === "pending") {
+    return { allowAttendance: false, routerStatus: "pending", officeName: null };
+  }
+  if (routerRow.status === "rejected") {
+    return { allowAttendance: false, routerStatus: "rejected", officeName: null };
+  }
+  return {
+    allowAttendance: true,
+    routerStatus: "approved",
+    officeName: routerRow.office_name?.trim() || fallbackOfficeName.trim() || "Văn phòng",
+  };
+}
+
+/**
+ * Tạo 1 tệp `.bat` DUY NHẤT dùng chung cho MỌI văn phòng (Windows 10/11, không cần cài Node/Python).
+ * Tự động đọc:
+ *   1. Gateway MAC của cục Router văn phòng (để phân biệt VP1 / VP2 / mạng ngoài công ty).
+ *   2. Tọa độ GPS từ Windows Location Services (nếu máy bật Vị trí) để quản trị xem Google Maps và bấm Duyệt.
+ *   3. Toàn bộ thiết bị đang nối mạng LAN/Wi-Fi để chấm công tự động.
+ */
+export function buildWindowsBatScript(appUrl: string, token: string, intervalSeconds = 60): string {
   const cleanUrl = appUrl.replace(/\/+$/, "");
   const safeToken = token.replaceAll("'", "''");
   const safeUrl = cleanUrl.replaceAll("'", "''");
-  const safeOffice = (officeName.trim() || "Văn phòng 1").replaceAll("'", "''");
   const interval = Math.max(30, Math.min(600, Math.round(intervalSeconds)));
 
   return [
     "@echo off",
     "chcp 65001 >nul",
-    `title HANA Power - Cham Cong Wi-Fi (${safeOffice})`,
-    "echo =====================================================",
-    `echo   HANA Power - Agent Cham Cong Wi-Fi: ${safeOffice}`,
-    "echo   Giu cua so nay chay (hoac dua vao Startup Windows)",
+    "title HANA Power - Cham Cong Wi-Fi Tu Dong (Da Van Phong)",
+    "echo =========================================================",
+    "echo   HANA Power - Agent Cham Cong Wi-Fi Tu Dong",
+    "echo   Dung chung 1 tep cho moi van phong (tu nhan Router + GPS)",
+    "echo   Giu cua so nay chay (hoac tha vao shell:startup)",
     "echo   Nhan Ctrl+C de dung.",
-    "echo =====================================================",
+    "echo =========================================================",
     "powershell -NoProfile -ExecutionPolicy Bypass -Command ^",
-    `  "$url='${safeUrl}/api/attendance/wifi-sync'; $token='${safeToken}'; $office='${safeOffice}'; $interval=${interval}; $hostName=$env:COMPUTERNAME; ` +
+    `  "$url='${safeUrl}/api/attendance/wifi-sync'; $token='${safeToken}'; $interval=${interval}; $hostName=$env:COMPUTERNAME; ` +
+      "function Get-WinGps { try { Add-Type -AssemblyName System.Device -ErrorAction Stop; $w = New-Object System.Device.Location.GeoCoordinateWatcher('Default'); $w.Start(); for ($i=0; $i -lt 25; $i++) { if (-not $w.Position.Location.IsUnknown) { break }; Start-Sleep -Milliseconds 100 }; $loc = $w.Position.Location; $w.Stop(); $w.Dispose(); if (-not $loc.IsUnknown) { return @{ lat=[math]::Round($loc.Latitude,6); lng=[math]::Round($loc.Longitude,6); accuracy=[math]::Round($loc.HorizontalAccuracy,1) } } } catch {}; return $null }; " +
       "while ($true) { " +
       "try { " +
+      "$gwRoute = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Sort-Object RouteMetric | Select-Object -First 1; " +
+      "$gwIp = if ($gwRoute) { $gwRoute.NextHop } else { $null }; " +
       "$ipCfg = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -match '^(10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.)' -and $_.PrefixOrigin -ne 'WellKnown' } | Select-Object -First 1; " +
       "if ($ipCfg) { " +
       "$parts = $ipCfg.IPAddress.Split('.'); $prefix = $parts[0]+'.'+$parts[1]+'.'+$parts[2]+'.'; " +
       "$tasks = 1..254 | ForEach-Object { $p = New-Object System.Net.NetworkInformation.Ping; $p.SendPingAsync($prefix+$_, 180) }; " +
       "[void][System.Threading.Tasks.Task]::WhenAll($tasks).Wait(2500); " +
       "}; " +
-      "$devs = @(); $seen = @{}; " +
+      "$devs = @(); $seen = @{}; $gwMac = $null; " +
       "foreach ($line in (arp -a)) { " +
       "if ($line -match '(\\d+\\.\\d+\\.\\d+\\.\\d+)\\s+([0-9a-fA-F]{2}(?:-[0-9a-fA-F]{2}){5})') { " +
       "$ip = $matches[1]; $mac = $matches[2].Replace('-',':').ToUpper(); " +
+      "if ($gwIp -and $ip -eq $gwIp) { $gwMac = $mac }; " +
       "$first = [int]$ip.Split('.')[0]; " +
       "if ($first -lt 224 -and $mac -ne 'FF:FF:FF:FF:FF:FF' -and -not $seen.ContainsKey($mac)) { $seen[$mac]=$true; $devs += @{ ip=$ip; mac=$mac }; } " +
       "} " +
       "}; " +
-      "$body = @{ office=$office; host=$hostName; devices=$devs } | ConvertTo-Json -Depth 4 -Compress; " +
+      "$gps = Get-WinGps; " +
+      "$payload = @{ host=$hostName; gatewayIp=$gwIp; gatewayMac=$gwMac; gps=$gps; devices=$devs }; " +
+      "$body = $payload | ConvertTo-Json -Depth 5 -Compress; " +
       "$headers = @{ Authorization=('Bearer ' + $token); 'Content-Type'='application/json' }; " +
       "$res = Invoke-RestMethod -Uri $url -Method Post -Headers $headers -Body ([System.Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 20; " +
-      "Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] [' + $office + '] Dong bo OK: quet ' + $devs.Count + ' thiet bi, khop ' + $res.matched + ' nhan vien.'); " +
+      "if ($res.routerStatus -eq 'pending') { Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] Cho quan tri duyet van phong (Router ' + $gwMac + ') tren /cham-cong/wifi.') -ForegroundColor Cyan; } " +
+      "elseif ($res.routerStatus -eq 'rejected') { Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] Mang ngoai cong ty (da chan) - khong ghi cham cong.') -ForegroundColor DarkGray; } " +
+      "else { Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] [' + $res.office + '] Dong bo OK: quet ' + $devs.Count + ' thiet bi, khop ' + $res.matched + ' nhan vien.'); } " +
       "} catch { " +
       "Write-Host ('[' + (Get-Date -Format 'HH:mm:ss') + '] Loi dong bo: ' + $_.Exception.Message) -ForegroundColor Yellow; " +
       "}; " +

@@ -212,3 +212,77 @@ export async function deleteWifiDeviceAction(deviceId: string): Promise<ActionRe
   revalidatePath("/cham-cong");
   return { ok: true };
 }
+
+export async function approveOfficeRouterAction(gatewayMac: string, officeName: string): Promise<ActionResult> {
+  const ctx = await requireContext();
+  if (!can(ctx, "payroll.manage")) {
+    return { ok: false, error: "Bạn không có quyền duyệt văn phòng Wi-Fi." };
+  }
+  const mac = normalizeMac(gatewayMac);
+  const name = officeName.trim();
+  if (!mac) return { ok: false, error: "Địa chỉ Router MAC không hợp lệ." };
+  if (!name || name.length > 100) return { ok: false, error: "Nhập tên văn phòng (tối đa 100 ký tự)." };
+
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin
+    .from("wifi_office_routers")
+    .update({
+      status: "approved",
+      office_name: name,
+      decided_by: ctx.user_id,
+      decided_at: new Date().toISOString(),
+    })
+    .eq("org_id", ctx.org_id)
+    .eq("gateway_mac", mac);
+
+  if (error) return { ok: false, error: dbErrorMessage(error.message) };
+  revalidatePath("/cham-cong/wifi");
+  revalidatePath("/cham-cong");
+  return { ok: true, message: `Đã duyệt ${name} (${mac}). Các máy ở văn phòng này sẽ tự chấm công ngay.` };
+}
+
+export async function rejectOfficeRouterAction(gatewayMac: string): Promise<ActionResult> {
+  const ctx = await requireContext();
+  if (!can(ctx, "payroll.manage")) {
+    return { ok: false, error: "Bạn không có quyền từ chối Router Wi-Fi." };
+  }
+  const mac = normalizeMac(gatewayMac);
+  if (!mac) return { ok: false, error: "Địa chỉ Router MAC không hợp lệ." };
+
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin
+    .from("wifi_office_routers")
+    .update({
+      status: "rejected",
+      decided_by: ctx.user_id,
+      decided_at: new Date().toISOString(),
+    })
+    .eq("org_id", ctx.org_id)
+    .eq("gateway_mac", mac);
+
+  if (error) return { ok: false, error: dbErrorMessage(error.message) };
+  revalidatePath("/cham-cong/wifi");
+  revalidatePath("/cham-cong");
+  return { ok: true, message: `Đã chặn mạng ngoài (${mac}). Máy chạy từ mạng này sẽ không ghi chấm công.` };
+}
+
+export async function deleteOfficeRouterAction(gatewayMac: string): Promise<ActionResult> {
+  const ctx = await requireContext();
+  if (!can(ctx, "payroll.manage")) {
+    return { ok: false, error: "Bạn không có quyền xóa Router Wi-Fi." };
+  }
+  const mac = normalizeMac(gatewayMac);
+  if (!mac) return { ok: false, error: "Địa chỉ Router MAC không hợp lệ." };
+
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin
+    .from("wifi_office_routers")
+    .delete()
+    .eq("org_id", ctx.org_id)
+    .eq("gateway_mac", mac);
+
+  if (error) return { ok: false, error: dbErrorMessage(error.message) };
+  revalidatePath("/cham-cong/wifi");
+  revalidatePath("/cham-cong");
+  return { ok: true, message: `Đã xóa Router ${mac}.` };
+}

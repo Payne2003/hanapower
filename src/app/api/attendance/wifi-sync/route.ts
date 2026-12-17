@@ -5,9 +5,11 @@ import {
   computeWifiAttendancePatch,
   isBlockedByOvernight,
   isOvernightWindow,
+  isValidGps,
   isWithinWorkWindow,
   normalizeMac,
   orgTodayIso,
+  resolveRouterDecision,
   type ExistingAttendanceRow,
 } from "@/lib/wifi-attendance";
 import { hashSyncToken, verifySyncTokenHash } from "@/lib/wifi-attendance-server";
@@ -18,6 +20,16 @@ export const maxDuration = 30;
 const payloadSchema = z.object({
   office: z.string().trim().max(100).optional(),
   host: z.string().trim().max(120).optional(),
+  gatewayMac: z.string().trim().max(40).nullable().optional(),
+  gatewayIp: z.string().trim().max(45).nullable().optional(),
+  gps: z
+    .object({
+      lat: z.number(),
+      lng: z.number(),
+      accuracy: z.number().optional(),
+    })
+    .nullable()
+    .optional(),
   devices: z
     .array(
       z.object({
@@ -41,7 +53,9 @@ function extractBearerToken(request: NextRequest): string | null {
 
 /**
  * Endpoint nhận danh sách thiết bị đang kết nối Wi-Fi công ty từ Agent văn phòng.
- * Hỗ trợ nhiều văn phòng chạy song song (dùng chung khóa đồng bộ, khác `office`).
+ * Hỗ trợ 1 tệp Agent duy nhất cài nhiều máy / nhiều văn phòng:
+ *   - Tự nhận diện văn phòng theo Router Gateway MAC đã được quản trị duyệt.
+ *   - Router mới / mạng lạ → lưu chờ quản trị duyệt (kèm tọa độ GPS để mở Google Maps), KHÔNG ghi chấm công.
  */
 export async function POST(request: NextRequest) {
   const rawToken = extractBearerToken(request);
@@ -79,7 +93,6 @@ export async function POST(request: NextRequest) {
   const orgId = cfg.org_id as string;
   const now = new Date();
   const nowIso = now.toISOString();
-  const officeName = parsed.data.office?.trim() || parsed.data.host?.trim() || "Văn phòng";
 
   // Chuẩn hóa và lọc trùng MAC
   const seenMap = new Map<string, { ip: string | null; hostname: string | null }>();
@@ -95,7 +108,88 @@ export async function POST(request: NextRequest) {
   }
   const macList = Array.from(seenMap.keys());
 
-  // Luôn cập nhật trạng thái đồng bộ gần nhất theo doanh nghiệp & từng văn phòng
+  // Kiểm tra duyệt văn phòng theo Router Gateway MAC (kèm lưu tọa độ GPS để quản trị xem trên Google Maps)
+  const gatewayMac = normalizeMac(parsed.data.gatewayMac ?? null);
+  const gpsValid = isValidGps(parsed.data.gps?.lat, parsed.data.gps?.lng);
+  const gpsLat = gpsValid ? parsed.data.gps!.lat : null;
+  const gpsLng = gpsValid ? parsed.data.gps!.lng : null;
+  const gpsAcc =
+    gpsValid && typeof parsed.data.gps?.accuracy === "number" && Number.isFinite(parsed.data.gps.accuracy)
+      ? parsed.data.gps.accuracy
+      : null;
+
+  type RouterRow = {
+    status: string;
+    office_name: string | null;
+    latitude: number | null;
+    longitude: number | null;
+    gps_accuracy: number | null;
+  };
+  let routerRow: RouterRow | null = null;
+  if (gatewayMac) {
+    const { data: existingRouter } = await admin
+      .from("wifi_office_routers")
+      .select("status, office_name, latitude, longitude, gps_accuracy")
+      .eq("org_id", orgId)
+      .eq("gateway_mac", gatewayMac)
+      .maybeSingle();
+
+    const found = (existingRouter as RouterRow | null) ?? null;
+    routerRow = found;
+
+    if (!found) {
+      await admin.from("wifi_office_routers").insert({
+        org_id: orgId,
+        gateway_mac: gatewayMac,
+        gateway_ip: parsed.data.gatewayIp?.trim() || null,
+        office_name: parsed.data.office?.trim() || null,
+        status: "pending",
+        latitude: gpsLat,
+        longitude: gpsLng,
+        gps_accuracy: gpsAcc,
+        last_host_name: parsed.data.host?.trim() || null,
+        last_sync_at: nowIso,
+        last_sync_count: macList.length,
+      });
+    } else {
+      await admin
+        .from("wifi_office_routers")
+        .update({
+          gateway_ip: parsed.data.gatewayIp?.trim() || null,
+          latitude: gpsLat ?? found.latitude,
+          longitude: gpsLng ?? found.longitude,
+          gps_accuracy: gpsAcc ?? found.gps_accuracy,
+          last_host_name: parsed.data.host?.trim() || null,
+          last_sync_at: nowIso,
+          last_sync_count: macList.length,
+        })
+        .eq("org_id", orgId)
+        .eq("gateway_mac", gatewayMac);
+    }
+  }
+
+  const routerDecision = resolveRouterDecision({
+    gatewayMac,
+    routerRow,
+    fallbackOfficeName: parsed.data.office?.trim() || parsed.data.host?.trim() || "Văn phòng",
+  });
+
+  if (!routerDecision.allowAttendance) {
+    return NextResponse.json({
+      ok: true,
+      enabled: Boolean(cfg.enabled),
+      routerStatus: routerDecision.routerStatus,
+      gatewayMac,
+      scanned: macList.length,
+      matched: 0,
+      checkedIn: 0,
+      checkedOut: 0,
+    });
+  }
+
+  const officeName = routerDecision.officeName;
+
+  // Luôn cập nhật trạng thái đồng bộ gần nhất theo doanh nghiệp & từng văn phòng đã duyệt
   await Promise.all([
     admin
       .from("wifi_attendance_config")
@@ -134,6 +228,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       enabled: false,
+      routerStatus: routerDecision.routerStatus,
+      office: officeName,
       scanned: macList.length,
       matched: 0,
       checkedIn: 0,
@@ -143,7 +239,16 @@ export async function POST(request: NextRequest) {
   }
 
   if (macList.length === 0) {
-    return NextResponse.json({ ok: true, enabled: true, scanned: 0, matched: 0, checkedIn: 0, checkedOut: 0 });
+    return NextResponse.json({
+      ok: true,
+      enabled: true,
+      routerStatus: routerDecision.routerStatus,
+      office: officeName,
+      scanned: 0,
+      matched: 0,
+      checkedIn: 0,
+      checkedOut: 0,
+    });
   }
 
   // Tìm thiết bị nhân viên khớp MAC
@@ -314,6 +419,8 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     enabled: true,
+    routerStatus: routerDecision.routerStatus,
+    office: officeName,
     workDate,
     scanned: macList.length,
     matched: activeUserIds.length,

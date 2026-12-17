@@ -103,38 +103,79 @@ function parseArp(rawOutput) {
   return Array.from(byMac.values());
 }
 
+async function getDefaultGatewayIp() {
+  try {
+    if (process.platform === "linux") {
+      const { stdout } = await execFileAsync("ip", ["route", "show", "default"], { timeout: 3000 });
+      const m = stdout.match(/default\s+via\s+(\d{1,3}(?:\.\d{1,3}){3})/);
+      return m?.[1] || null;
+    }
+    if (process.platform === "darwin") {
+      const { stdout } = await execFileAsync("route", ["-n", "get", "default"], { timeout: 3000 });
+      const m = stdout.match(/gateway:\s*(\d{1,3}(?:\.\d{1,3}){3})/);
+      return m?.[1] || null;
+    }
+    const { stdout } = await execFileAsync(
+      "powershell",
+      ["-NoProfile", "-Command", "(Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1).NextHop"],
+      { timeout: 4000 },
+    );
+    const m = stdout.trim().match(/^(\d{1,3}(?:\.\d{1,3}){3})$/);
+    return m?.[1] || null;
+  } catch {
+    return null;
+  }
+}
+
 async function syncOnce() {
   const ts = new Date().toLocaleTimeString("vi-VN", { hour12: false });
   try {
+    const gatewayIp = await getDefaultGatewayIp();
     const subnets = getLocalPrivateSubnets();
     for (const subnet of subnets.slice(0, 2)) {
       await pingSweep(subnet);
     }
     const raw = await readArpTable();
     const devices = parseArp(raw);
+    const gatewayMac = gatewayIp ? devices.find((d) => d.ip === gatewayIp)?.mac || null : null;
     const res = await fetch(`${APP_URL}/api/attendance/wifi-sync`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${TOKEN}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ office: OFFICE, host: os.hostname(), devices }),
+      body: JSON.stringify({
+        office: process.env.HANA_OFFICE?.trim() || undefined,
+        host: os.hostname(),
+        gatewayIp,
+        gatewayMac,
+        devices,
+      }),
       signal: AbortSignal.timeout(20_000),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      console.error(`[${ts}] [${OFFICE}] Lỗi máy chủ (${res.status}):`, data.error || res.statusText);
+      console.error(`[${ts}] Lỗi máy chủ (${res.status}):`, data.error || res.statusText);
       return;
     }
+    if (data.routerStatus === "pending") {
+      console.log(`[${ts}] Router ${gatewayMac ?? ""} đang chờ quản trị duyệt trên /cham-cong/wifi.`);
+      return;
+    }
+    if (data.routerStatus === "rejected") {
+      console.log(`[${ts}] Mạng ngoài công ty (đã chặn) — bỏ qua chấm công.`);
+      return;
+    }
+    const label = data.office || OFFICE;
     console.log(
-      `[${ts}] [${OFFICE}] Đồng bộ OK: quét ${devices.length} thiết bị, khớp ${data.matched ?? 0} nhân viên (+${data.checkedIn ?? 0} vào, ${data.checkedOut ?? 0} ra).`,
+      `[${ts}] [${label}] Đồng bộ OK: quét ${devices.length} thiết bị, khớp ${data.matched ?? 0} nhân viên (+${data.checkedIn ?? 0} vào, ${data.checkedOut ?? 0} ra).`,
     );
   } catch (err) {
-    console.error(`[${ts}] [${OFFICE}] Lỗi đồng bộ:`, err instanceof Error ? err.message : String(err));
+    console.error(`[${ts}] Lỗi đồng bộ:`, err instanceof Error ? err.message : String(err));
   }
 }
 
-console.log(`HANA Power Wi-Fi Agent [${OFFICE}] đang chạy → ${APP_URL} (chu kỳ ${INTERVAL_SEC}s)`);
+console.log(`HANA Power Wi-Fi Agent đang chạy → ${APP_URL} (chu kỳ ${INTERVAL_SEC}s)`);
 await syncOnce();
 if (!ONCE) {
   setInterval(syncOnce, INTERVAL_SEC * 1000);

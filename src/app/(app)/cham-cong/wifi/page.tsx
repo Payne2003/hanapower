@@ -33,13 +33,14 @@ export default async function WifiAttendancePage() {
   }
 
   const supabase = await createSupabaseServerClient();
-  const [cfgRes, devRes, seenRes, officesRes, lookups, collabRes] = await Promise.all([
+  const [cfgRes, devRes, seenRes, officesRes, routersRes, lookups, collabRes] = await Promise.all([
     supabase.from("wifi_attendance_config").select("*").eq("org_id", ctx.org_id).maybeSingle(),
     supabase.from("staff_wifi_devices").select("*").eq("org_id", ctx.org_id).order("created_at", { ascending: false }),
     canManage
       ? supabase.from("wifi_seen_devices").select("*").eq("org_id", ctx.org_id).order("last_seen_at", { ascending: false }).limit(80)
       : Promise.resolve({ data: [], error: null }),
     supabase.from("wifi_office_agents").select("*").eq("org_id", ctx.org_id).order("last_sync_at", { ascending: false }),
+    supabase.from("wifi_office_routers").select("*").eq("org_id", ctx.org_id).order("last_sync_at", { ascending: false }),
     loadLookups(["people"]),
     supabase.from("user_roles").select("user_id").eq("role", "collaborator"),
   ]);
@@ -95,6 +96,21 @@ export default async function WifiAttendancePage() {
     last_sync_count: Number(o.last_sync_count ?? 0),
   }));
 
+  const routers = routersRes.error
+    ? []
+    : ((routersRes.data ?? []) as Record<string, unknown>[]).map((r) => ({
+        gateway_mac: String(r.gateway_mac),
+        gateway_ip: (r.gateway_ip as string | null) ?? null,
+        office_name: (r.office_name as string | null) ?? null,
+        status: String(r.status) as "pending" | "approved" | "rejected",
+        latitude: typeof r.latitude === "number" ? r.latitude : null,
+        longitude: typeof r.longitude === "number" ? r.longitude : null,
+        gps_accuracy: typeof r.gps_accuracy === "number" ? r.gps_accuracy : null,
+        last_host_name: (r.last_host_name as string | null) ?? null,
+        last_sync_at: String(r.last_sync_at),
+        last_sync_count: Number(r.last_sync_count ?? 0),
+      }));
+
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5">
       <Link href="/cham-cong" className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
@@ -103,11 +119,11 @@ export default async function WifiAttendancePage() {
       </Link>
       <PageHeader
         title="Chấm công tự động qua Wi-Fi"
-        description="Hỗ trợ nhiều văn phòng cùng lúc — không cần nhập tọa độ GPS. Điện thoại cá nhân tự bắt Wi-Fi khi đến văn phòng → tự ghi giờ vào; rời đi → tự chốt giờ ra."
+        description="Dùng 1 tệp chạy duy nhất cho mọi văn phòng. Máy tính tự gửi GPS + mã Router để quản trị xem bản đồ và duyệt văn phòng; mang máy ra ngoài công ty tự động bị chặn."
       />
       {missingMigration ? (
         <Alert tone="warning">
-          Cơ sở dữ liệu chưa được cập nhật bảng chấm công Wi-Fi (<code>20261217000300_wifi_attendance.sql</code>). Vào GitHub → tab <strong>Actions</strong> → chạy <strong>&ldquo;Cập nhật cơ sở dữ liệu cloud&rdquo;</strong> rồi tải lại trang này.
+          Cơ sở dữ liệu chưa được cập nhật bảng chấm công Wi-Fi. Vào GitHub → tab <strong>Actions</strong> → chạy <strong>&ldquo;Cập nhật cơ sở dữ liệu cloud&rdquo;</strong> rồi tải lại trang này.
         </Alert>
       ) : (
         <WifiConfigPanel
@@ -115,6 +131,7 @@ export default async function WifiAttendancePage() {
           devices={devices}
           unassignedSeen={unassignedSeen}
           officeAgents={officeAgents}
+          routers={routers}
           people={staffPeople}
           today={ctx.today}
           timezone={ctx.timezone}

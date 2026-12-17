@@ -2,14 +2,17 @@ import { describe, expect, it } from "vitest";
 import {
   buildWindowsBatScript,
   computeWifiAttendancePatch,
+  googleMapsUrl,
   guessDeviceKind,
   isBlockedByOvernight,
   isOvernightWindow,
   isRandomizedMac,
+  isValidGps,
   isWithinWorkWindow,
   normalizeMac,
   orgTodayIso,
   parseArpDevices,
+  resolveRouterDecision,
 } from "@/lib/wifi-attendance";
 
 describe("normalizeMac & isRandomizedMac", () => {
@@ -164,10 +167,61 @@ describe("parseArpDevices & buildWindowsBatScript", () => {
     ]);
   });
 
-  it("tạo tệp .bat chứa đúng URL, khóa và tên văn phòng", () => {
-    const bat = buildWindowsBatScript("https://hanapower.vercel.app/", "hpw_secret123", 60, "Văn phòng 2");
+  it("tạo 1 tệp .bat dùng chung chứa đúng URL, khóa, đọc Gateway MAC và Windows GPS", () => {
+    const bat = buildWindowsBatScript("https://hanapower.vercel.app/", "hpw_secret123", 60);
     expect(bat).toContain("https://hanapower.vercel.app/api/attendance/wifi-sync");
     expect(bat).toContain("hpw_secret123");
-    expect(bat).toContain("Văn phòng 2");
+    expect(bat).toContain("GeoCoordinateWatcher");
+    expect(bat).toContain("gatewayMac=$gwMac");
+  });
+});
+
+describe("isValidGps, googleMapsUrl & resolveRouterDecision", () => {
+  it("kiểm tra tọa độ GPS hợp lệ và tạo đúng link Google Maps", () => {
+    expect(isValidGps(20.5411, 105.9139)).toBe(true);
+    expect(isValidGps(0, 0)).toBe(false);
+    expect(isValidGps(95, 105)).toBe(false);
+    expect(isValidGps(null, 105)).toBe(false);
+    expect(googleMapsUrl(20.5411, 105.9139)).toBe(
+      "https://www.google.com/maps/search/?api=1&query=20.541100%2C105.913900",
+    );
+  });
+
+  it("chặn chấm công khi Router mới/chờ duyệt hoặc bị từ chối; chỉ ghi công khi Router đã duyệt", () => {
+    // Router mới chưa có trong DB -> pending, KHÔNG ghi công
+    expect(
+      resolveRouterDecision({
+        gatewayMac: "C0:25:E9:11:22:33",
+        routerRow: null,
+        fallbackOfficeName: "PC-1",
+      }),
+    ).toEqual({ allowAttendance: false, routerStatus: "pending", officeName: null });
+
+    // Router mạng nhà bị từ chối -> rejected, KHÔNG ghi công
+    expect(
+      resolveRouterDecision({
+        gatewayMac: "C0:25:E9:99:88:77",
+        routerRow: { status: "rejected", office_name: null },
+        fallbackOfficeName: "LAPTOP-A",
+      }),
+    ).toEqual({ allowAttendance: false, routerStatus: "rejected", officeName: null });
+
+    // Router VP2 đã duyệt -> cho ghi công với đúng tên Văn phòng 2
+    expect(
+      resolveRouterDecision({
+        gatewayMac: "B4:FB:E4:44:55:66",
+        routerRow: { status: "approved", office_name: "Văn phòng 2" },
+        fallbackOfficeName: "LAPTOP-A",
+      }),
+    ).toEqual({ allowAttendance: true, routerStatus: "approved", officeName: "Văn phòng 2" });
+
+    // Script cũ không gửi gatewayMac -> tương thích ngược
+    expect(
+      resolveRouterDecision({
+        gatewayMac: null,
+        routerRow: null,
+        fallbackOfficeName: "Văn phòng 1",
+      }),
+    ).toEqual({ allowAttendance: true, routerStatus: "legacy", officeName: "Văn phòng 1" });
   });
 });
