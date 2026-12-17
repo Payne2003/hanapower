@@ -16,3 +16,6 @@ supabase/.temp/
 supabase/.branches/
 dist/
 cai-dat.log
+
+__pycache__/
+*.pyc
