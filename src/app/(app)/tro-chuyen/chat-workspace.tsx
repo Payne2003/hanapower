@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useCall } from "@/components/call/call-provider";
 import { EmojiPicker } from "./emoji-picker";
+import { GifPicker } from "./gif-picker";
+import type { BuiltinGif } from "./gif-library";
 
 type Conv = { id: string; kind: "direct" | "group" | "channel" | "announcement"; visibility: string; name: string | null; description: string | null; last_at: string | null; archived: boolean; role: string; pinned: boolean; favorite: boolean; muted: boolean; notify_level: string; post_policy: string; member_count: number; unread: number; mentions: number; last_message: { body: string; sender: string | null; kind: string } | null; other_id?: string | null; other_title: string | null };
 type Msg = { id: string; seq: number; kind: string; sender_id: string | null; sender_name: string | null; body: string | null; deleted: boolean; edited: boolean; created_at: string; client_id: string | null; entity: ({ type: string; id: string } & Record<string, unknown>) | null; thread_root: string | null; reply_to: { id: string; seq: number; sender_name: string | null; body: string | null } | null; thread_count: number; reactions: { emoji: string; count: number; mine: boolean }[]; pinned: boolean; bookmarked: boolean; mentions_me: boolean };
@@ -215,6 +217,21 @@ export function ChatWorkspace({ me, initialList, people, avatars = {}, canCreate
     if (!r.data) { setNotice(r.error ?? "Tải lên thất bại"); return; }
     setNotice(null); queue(`${label} ${r.data.name}`, { type: "file", id: r.data.id });
   };
+  const sendGif = async (gif: BuiltinGif) => {
+    if (!active) return;
+    try {
+      setNotice(`Đang gửi GIF ${gif.title}…`);
+      const res = await fetch(`/gifs/${gif.file}`);
+      if (!res.ok) throw new Error("Không tải được GIF");
+      const blob = await res.blob();
+      await uploadBlob(blob, gif.file, "image/gif", "🎞️");
+    } catch {
+      setNotice("Không thể gửi GIF, vui lòng thử lại");
+    }
+  };
+  const uploadCustomGif = (file: File) => {
+    void uploadBlob(file, file.name, file.type || "image/gif", "🎞️");
+  };
   const startVoice = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -377,6 +394,7 @@ export function ChatWorkspace({ me, initialList, people, avatars = {}, canCreate
                       onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void submit(); } if (e.key === "Escape") { setReply(null); setEditing(null); } }}
                       className="max-h-40 min-h-10 min-w-0 flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-sm" />
                     <EmojiPicker onPick={insertEmoji} label="Chọn biểu tượng" />
+                    <GifPicker onPick={(gif) => void sendGif(gif)} onUploadFile={uploadCustomGif} disabled={!active} />
                     <input ref={fileInput} type="file" hidden aria-label="Chọn tệp" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain,text/csv,.docx,.xlsx,.pptx" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void uploadBlob(f, f.name, f.type || "application/octet-stream", "📎"); }} />
                     {/* Điện thoại: gom vào một nút "+" mở menu phía trên; máy tính: hiện đủ các nút */}
                     {recording ? <Button size="icon" variant="destructive" aria-label="Dừng và gửi ghi âm" title="Dừng và gửi" onClick={() => recording.rec.stop()}><Square /></Button> : null}
