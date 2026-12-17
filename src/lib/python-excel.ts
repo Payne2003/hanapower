@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 
 export type ExcelColumnType =
@@ -52,6 +53,7 @@ const PYTHON_CANDIDATES = [
 ].filter((v): v is string => Boolean(v && v.trim()));
 
 let cachedPythonBin: string | null = null;
+let lastEngineUsed = "python-xlsxwriter";
 
 function resolveScriptPath(): string {
   return join(process.cwd(), "scripts", "excel_export.py");
@@ -98,37 +100,76 @@ function runPythonScript(pythonBin: string, scriptPath: string, payload: string)
   });
 }
 
-async function runVercelPythonFunction(payload: string): Promise<Buffer | null> {
-  const host = (process.env.VERCEL_URL || "").trim();
-  const secret = (process.env.EXCEL_HMAC_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-  if (!host || !secret) return null;
+async function resolveVercelCandidates(): Promise<{ origin: string; cookie?: string }[]> {
+  const candidates: { origin: string; cookie?: string }[] = [];
+  const seen = new Set<string>();
+  const add = (raw: string | undefined | null, cookie?: string) => {
+    const trimmed = (raw ?? "").trim().replace(/\/+$/, "");
+    if (!trimmed) return;
+    const origin = trimmed.startsWith("http") ? trimmed : `https://${trimmed}`;
+    if (seen.has(origin)) return;
+    seen.add(origin);
+    candidates.push({ origin, cookie });
+  };
 
-  const base = host.startsWith("http") ? host : `https://${host}`;
+  try {
+    const h = await headers();
+    const host = h.get("x-forwarded-host") || h.get("host");
+    const proto = h.get("x-forwarded-proto") || "https";
+    const cookie = h.get("cookie") || undefined;
+    if (host && !/^localhost(?::|$)|^127\.0\.0\.1(?::|$)/i.test(host)) {
+      add(`${proto}://${host}`, cookie);
+    }
+  } catch {
+    // Ngoài ngữ cảnh request (ví dụ trong Vitest)
+  }
+
+  add(process.env.VERCEL_PROJECT_PRODUCTION_URL);
+  add(process.env.VERCEL_URL);
+  return candidates;
+}
+
+async function runVercelPythonFunction(payload: string): Promise<Buffer | null> {
+  const secret = (process.env.EXCEL_HMAC_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  if (!secret) return null;
+
+  const candidates = await resolveVercelCandidates();
+  if (candidates.length === 0) return null;
+
   const ts = String(Math.floor(Date.now() / 1000));
   const sig = createHmac("sha256", secret).update(`${ts}.${payload}`, "utf8").digest("hex");
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json; charset=utf-8",
-    "x-hana-ts": ts,
-    "x-hana-sig": sig,
-  };
-  if (process.env.VERCEL_AUTOMATION_BYPASS_SECRET) {
-    headers["x-vercel-protection-bypass"] = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
-  }
 
-  const res = await fetch(`${base}/api/excel`, {
-    method: "POST",
-    headers,
-    body: payload,
-    cache: "no-store",
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!res.ok) {
-    console.warn(`[python-excel] /api/excel HTTP ${res.status}`);
-    return null;
+  for (const { origin, cookie } of candidates) {
+    try {
+      const reqHeaders: Record<string, string> = {
+        "Content-Type": "application/json; charset=utf-8",
+        "x-hana-ts": ts,
+        "x-hana-sig": sig,
+      };
+      if (cookie) reqHeaders.cookie = cookie;
+      if (process.env.VERCEL_AUTOMATION_BYPASS_SECRET) {
+        reqHeaders["x-vercel-protection-bypass"] = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+      }
+      const res = await fetch(`${origin}/api/excel`, {
+        method: "POST",
+        headers: reqHeaders,
+        body: payload,
+        cache: "no-store",
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!res.ok) {
+        console.warn(`[python-excel] ${origin}/api/excel HTTP ${res.status}`);
+        continue;
+      }
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b) {
+        return buf;
+      }
+    } catch (err) {
+      console.warn(`[python-excel] ${origin}/api/excel error:`, err);
+    }
   }
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length < 4 || buf[0] !== 0x50 || buf[1] !== 0x4b) return null;
-  return buf;
+  return null;
 }
 
 function colLetter(idx: number): string {
@@ -149,7 +190,7 @@ function inferGroup(col: ExcelColumnSpec): string {
     return "2. GIAI ĐOẠN CONTENT";
   }
   if (lbl.includes("editor") || lbl.includes("bàn giao") || lbl.includes("giai đoạn") || lbl.includes("tiến độ") || lbl.includes("bản dựng") || lbl.includes("bổ sung") || lbl.includes("sửa") || lbl.includes("xác nhận")) {
-    return "3. GIAI ĐOẠN DỰNG & KIỂM DUYỆT";
+    return "3. GIAI ĐOẠN DỰNG VIDEO (EDIT)";
   }
   if (lbl.includes("hạn đăng") || lbl.includes("ngày đăng") || lbl.includes("video đã đăng")) {
     return "4. PHÁT HÀNH";
@@ -167,10 +208,10 @@ function inferGroup(col: ExcelColumnSpec): string {
 }
 
 const GROUP_COLORS: [string, string][] = [
-  ["FF1E3A6D", "FF2B4F8F"],
+  ["FF1B365D", "FF2B4F8F"],
   ["FF1D5E6B", "FF267888"],
-  ["FF264170", "FF33548E"],
-  ["FF256D4F", "FF2F8762"],
+  ["FF264170", "FF3B5998"],
+  ["FF1E6B4B", "FF2E8560"],
 ];
 
 function statusColors(val: string): [string, string] | null {
@@ -197,6 +238,17 @@ function shortLink(url: string, label: string): string {
   return "Mở link ↗";
 }
 
+function numList(rows: (string | number | null | undefined)[][], colIdx: number): number[] {
+  const out: number[] = [];
+  for (const r of rows) {
+    const v = r[colIdx];
+    if (v === null || v === undefined || v === "") continue;
+    const n = typeof v === "number" ? v : Number(v);
+    if (Number.isFinite(n)) out.push(n);
+  }
+  return out;
+}
+
 async function fallbackExcelJs(spec: ExcelWorkbookSpec): Promise<Buffer> {
   const ExcelJS = (await import("exceljs")).default;
   const safe = (v: string | number | null | undefined): string | number => {
@@ -205,6 +257,9 @@ async function fallbackExcelJs(spec: ExcelWorkbookSpec): Promise<Buffer> {
     return v;
   };
   const wb = new ExcelJS.Workbook();
+  wb.creator = "HANA Media";
+  wb.calcProperties.fullCalcOnLoad = true;
+
   const sheetsToWrite = spec.sheets && spec.sheets.length > 0 ? spec.sheets : [spec];
   const used = new Set<string>();
 
@@ -219,9 +274,21 @@ async function fallbackExcelJs(spec: ExcelWorkbookSpec): Promise<Buffer> {
     return name;
   };
 
+  // Nếu xuất đơn bảng báo cáo có dữ liệu, tạo thêm Tab 1 "Tổng quan & Biểu đồ" với 5 thẻ KPI công thức động!
+  const isSingleReport = (!spec.sheets || spec.sheets.length === 0) && spec.mode !== "template" && spec.rows.length > 0 && spec.dashboard !== false;
+  let dashWs: import("exceljs").Worksheet | null = null;
+  if (isSingleReport) {
+    dashWs = wb.addWorksheet(uniqueSheet("Tổng quan & Biểu đồ"), { views: [{ showGridLines: false }] });
+  }
+
+  let primaryDetailName = "";
+  let primaryDataStart = 5;
+  let primaryDataEnd = 5;
+
   for (const s of sheetsToWrite) {
     const isTemplate = s.mode === "template";
-    const ws = wb.addWorksheet(uniqueSheet(s.sheet));
+    const sheetName = uniqueSheet(s.sheet);
+    const ws = wb.addWorksheet(sheetName);
     if (isTemplate) {
       const hr = ws.addRow(s.columns.map((c) => c.label));
       hr.height = 24;
@@ -240,7 +307,7 @@ async function fallbackExcelJs(spec: ExcelWorkbookSpec): Promise<Buffer> {
     const lastCol = Math.max(1, s.columns.length);
     const r1 = ws.addRow([s.title || s.sheet]);
     if (lastCol > 1) ws.mergeCells(1, 1, 1, lastCol);
-    r1.height = 30;
+    r1.height = 32;
     r1.font = { name: "Arial", bold: true, size: 14, color: { argb: "FFFFFFFF" } };
     r1.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1B365D" } };
     r1.getCell(1).alignment = { vertical: "middle", indent: 1 };
@@ -252,7 +319,6 @@ async function fallbackExcelJs(spec: ExcelWorkbookSpec): Promise<Buffer> {
     r2.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
     r2.getCell(1).alignment = { vertical: "middle", indent: 1 };
 
-    // 2-tier grouped headers
     const spans: { name: string; start: number; end: number; theme: number }[] = [];
     const themeMap = new Map<string, number>();
     let curGrp = inferGroup(s.columns[0] ?? { label: "" });
@@ -285,7 +351,7 @@ async function fallbackExcelJs(spec: ExcelWorkbookSpec): Promise<Buffer> {
     }
 
     const headerRow = ws.addRow(s.columns.map((c) => c.label));
-    headerRow.height = 26;
+    headerRow.height = 28;
     for (const sp of spans) {
       const [, mid] = GROUP_COLORS[sp.theme]!;
       for (let c = sp.start; c <= sp.end; c++) {
@@ -305,11 +371,12 @@ async function fallbackExcelJs(spec: ExcelWorkbookSpec): Promise<Buffer> {
         }
         return safe(cellVal);
       }));
-      r.height = 22;
+      r.height = 24;
       const zebra = rIdx % 2 === 1 ? "FFF8FAFC" : "FFFFFFFF";
       s.columns.forEach((col, cIdx) => {
         const cell = r.getCell(cIdx + 1);
-        const rawStr = String(row[cIdx] ?? "");
+        const rawVal = row[cIdx];
+        const rawStr = String(rawVal ?? "");
         const st = col.numFmt === "@" ? null : statusColors(rawStr);
         cell.border = { top: { style: "thin", color: { argb: "FFE2E8F0" } }, left: { style: "thin", color: { argb: "FFE2E8F0" } }, right: { style: "thin", color: { argb: "FFE2E8F0" } }, bottom: { style: "thin", color: { argb: "FFE2E8F0" } } };
         if (st) {
@@ -322,50 +389,177 @@ async function fallbackExcelJs(spec: ExcelWorkbookSpec): Promise<Buffer> {
           cell.alignment = { horizontal: "center", vertical: "middle" };
         } else {
           cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: zebra } };
-          cell.font = { name: "Arial", size: 10, color: { argb: "FF0F172A" } };
-          if (col.type === "money" || col.type === "number" || col.type === "days") {
+          const isCode = /^mã(\s|$)/i.test(col.label);
+          cell.font = { name: "Arial", size: 10, bold: isCode || col.type === "pct", color: { argb: isCode ? "FF1B365D" : "FF0F172A" } };
+          const n = typeof rawVal === "number" ? rawVal : Number(rawVal);
+          const isInt = Number.isFinite(n) && Math.abs(n - Math.round(n)) < 1e-9;
+          if (col.type === "money" || col.type === "days") {
             cell.alignment = { horizontal: "right", vertical: "middle" };
-            cell.numFmt = col.type === "money" ? "#,##0" : "#,##0.##";
+            cell.numFmt = "#,##0";
+          } else if (col.type === "number") {
+            cell.alignment = { horizontal: "right", vertical: "middle" };
+            cell.numFmt = isInt ? "#,##0" : "#,##0.0";
           } else if (col.type === "pct") {
             cell.alignment = { horizontal: "center", vertical: "middle" };
-            cell.numFmt = '0.##"%"';
+            cell.numFmt = isInt ? '0"%"' : '0.0"%"';
           } else {
-            cell.alignment = { horizontal: col.type === "date" ? "center" : "left", vertical: "middle" };
+            cell.alignment = { horizontal: col.type === "date" || isCode ? "center" : "left", vertical: "middle" };
           }
         }
       });
     });
 
     const dataEnd = dataStart + s.rows.length - 1;
+    if (!primaryDetailName) {
+      primaryDetailName = sheetName;
+      primaryDataStart = dataStart;
+      primaryDataEnd = Math.max(dataStart, dataEnd);
+    }
+
     if (s.showTotals !== false && s.rows.length > 0) {
       const totVals = s.columns.map((c, i) => {
         const lettr = colLetter(i);
         if (i === 0 && c.label.toUpperCase() !== "STT") return `Tổng (${s.rows.length} dòng)`;
-        if (i === 0) return { formula: `SUBTOTAL(103,${lettr}${dataStart}:${lettr}${dataEnd})` };
+        if (i === 0) return { formula: `SUBTOTAL(103,${lettr}${dataStart}:${lettr}${dataEnd})`, result: s.rows.length };
         if (i === 1 && s.columns[0]?.label.toUpperCase() === "STT") return `Tổng (${s.rows.length} dòng)`;
-        if (c.sum || c.type === "money") return { formula: `SUBTOTAL(109,${lettr}${dataStart}:${lettr}${dataEnd})` };
-        if (c.type === "pct") return { formula: `SUBTOTAL(101,${lettr}${dataStart}:${lettr}${dataEnd})` };
+        if (c.sum || c.type === "money") {
+          const sumVal = numList(s.rows, i).reduce((a, b) => a + b, 0);
+          return { formula: `SUBTOTAL(109,${lettr}${dataStart}:${lettr}${dataEnd})`, result: sumVal };
+        }
+        if (c.type === "pct") {
+          const vals = numList(s.rows, i);
+          const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+          return { formula: `SUBTOTAL(101,${lettr}${dataStart}:${lettr}${dataEnd})`, result: avg };
+        }
         return "";
       });
       const totRow = ws.addRow(totVals);
-      totRow.height = 24;
+      totRow.height = 26;
       totRow.eachCell((cell, colNum) => {
         const c = s.columns[colNum - 1];
         cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEFF6FF" } };
         cell.font = { name: "Arial", bold: true, size: 10, color: { argb: c?.type === "money" ? "FF0266EB" : "FF0F172A" } };
         cell.border = { top: { style: "medium", color: { argb: "FF1B365D" } }, bottom: { style: "medium", color: { argb: "FF1B365D" } }, left: { style: "thin", color: { argb: "FFCBD5E1" } }, right: { style: "thin", color: { argb: "FFCBD5E1" } } };
-        if (c?.type === "money") cell.numFmt = "#,##0";
-        else if (c?.type === "pct") cell.numFmt = '0.0"%"';
+        if (c?.type === "money" || c?.type === "number" || c?.type === "days") {
+          cell.numFmt = "#,##0";
+          cell.alignment = { horizontal: "right", vertical: "middle" };
+        } else if (c?.type === "pct") {
+          cell.numFmt = '0.0"%"';
+          cell.alignment = { horizontal: "center", vertical: "middle" };
+        }
       });
       ws.autoFilter = { from: { row: headerRow.number, column: 1 }, to: { row: dataEnd, column: s.columns.length } };
+      s.columns.forEach((col, cIdx) => {
+        if (col.type === "pct" || col.type === "money") {
+          const lettr = colLetter(cIdx);
+          ws.addConditionalFormatting({
+            ref: `${lettr}${dataStart}:${lettr}${dataEnd}`,
+            rules: [{ type: "dataBar", priority: 1, showValue: true }],
+          });
+        }
+      });
     }
     s.columns.forEach((col, i) => {
       const column = ws.getColumn(i + 1);
       column.width = Math.max(14, Math.min(40, col.label.length + 6));
       if (col.numFmt) column.numFmt = col.numFmt;
     });
-    ws.views = [{ state: "frozen", ySplit: headerRow.number, xSplit: s.columns.length > 6 ? 2 : 0 }];
+    // Chỉ đóng băng dòng tiêu đề, KHÔNG chia dọc để banner đầu trang không bao giờ bị cắt
+    ws.views = [{ state: "frozen", ySplit: headerRow.number, xSplit: 0 }];
   }
+
+  // Điền 5 thẻ KPI công thức động + bảng phân tích COUNTIF cho tab Tổng quan
+  if (dashWs && primaryDetailName) {
+    const ref = `'${primaryDetailName}'`;
+    const cols = spec.columns;
+    const rows = spec.rows;
+    dashWs.mergeCells("A1:O1");
+    dashWs.getCell("A1").value = spec.title || spec.sheet;
+    dashWs.getRow(1).height = 30;
+    dashWs.getCell("A1").font = { name: "Arial", bold: true, size: 15, color: { argb: "FFFFFFFF" } };
+    dashWs.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1B365D" } };
+    dashWs.getCell("A1").alignment = { vertical: "middle", indent: 1 };
+
+    dashWs.mergeCells("A2:O2");
+    dashWs.getCell("A2").value = spec.subtitle || `Tổng hợp tự động từ bảng dữ liệu (${rows.length} bản ghi)`;
+    dashWs.getRow(2).height = 19;
+    dashWs.getCell("A2").font = { name: "Arial", size: 9.5, color: { argb: "FFE2E8F0" } };
+    dashWs.getCell("A2").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1B365D" } };
+    dashWs.getCell("A2").alignment = { vertical: "middle", indent: 1 };
+
+    const moneyIdx = cols.findIndex((c) => c.type === "money");
+    const pctIdx = cols.findIndex((c) => c.type === "pct");
+    const stageIdx = cols.findIndex((c) => /giai đoạn|trạng thái/i.test(c.label));
+    const sumNumIdxs = cols.map((c, i) => (c.sum && c.type !== "money" ? i : -1)).filter((i) => i >= 0);
+
+    const kpis: { title: string; formula: string; result: number; fmt: string; color: string; hint: string }[] = [
+      { title: "TỔNG BẢN GHI", formula: `COUNTA(${ref}!A${primaryDataStart}:A${primaryDataEnd})`, result: rows.length, fmt: "#,##0", color: "FF1B365D", hint: "100% đang theo dõi" },
+    ];
+    if (moneyIdx >= 0) {
+      const mLet = colLetter(moneyIdx);
+      const vals = numList(rows, moneyIdx);
+      const sum = vals.reduce((a, b) => a + b, 0);
+      kpis.push(
+        { title: `TỔNG ${cols[moneyIdx]!.label.toUpperCase()}`, formula: `SUM(${ref}!${mLet}${primaryDataStart}:${mLet}${primaryDataEnd})`, result: sum, fmt: "#,##0", color: "FF1E5B45", hint: "Tổng giá trị lũy kế" },
+        { title: "TRUNG BÌNH / DÒNG", formula: `IFERROR(AVERAGE(${ref}!${mLet}${primaryDataStart}:${mLet}${primaryDataEnd}),0)`, result: vals.length ? sum / vals.length : 0, fmt: "#,##0", color: "FF1D6F72", hint: "Bình quân bản ghi" },
+        { title: "GIÁ TRỊ CAO NHẤT", formula: `MAX(${ref}!${mLet}${primaryDataStart}:${mLet}${primaryDataEnd})`, result: vals.length ? Math.max(...vals) : 0, fmt: "#,##0", color: "FF2B4C7E", hint: "Mức cao nhất" },
+      );
+    } else if (pctIdx >= 0) {
+      const pLet = colLetter(pctIdx);
+      const vals = numList(rows, pctIdx);
+      const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+      if (stageIdx >= 0) {
+        const sLet = colLetter(stageIdx);
+        const doneCnt = rows.filter((r) => ["Đã đăng", "Hoàn thành"].includes(String(r[stageIdx] ?? ""))).length;
+        const wipCnt = rows.filter((r) => ["Đang dựng", "Chờ duyệt"].includes(String(r[stageIdx] ?? ""))).length;
+        kpis.push(
+          { title: "ĐÃ ĐĂNG / HOÀN THÀNH", formula: `COUNTIF(${ref}!${sLet}${primaryDataStart}:${sLet}${primaryDataEnd},"Đã đăng")+COUNTIF(${ref}!${sLet}${primaryDataStart}:${sLet}${primaryDataEnd},"Hoàn thành")`, result: doneCnt, fmt: "#,##0", color: "FF1E5B45", hint: "Tự động theo trạng thái" },
+          { title: "ĐANG DỰNG / CHỜ DUYỆT", formula: `COUNTIF(${ref}!${sLet}${primaryDataStart}:${sLet}${primaryDataEnd},"Đang dựng")+COUNTIF(${ref}!${sLet}${primaryDataStart}:${sLet}${primaryDataEnd},"Chờ duyệt")`, result: wipCnt, fmt: "#,##0", color: "FF1D6F72", hint: "Sẵn sàng lên lịch" },
+        );
+      }
+      kpis.push({ title: `${cols[pctIdx]!.label.toUpperCase()} TB`, formula: `IFERROR(AVERAGE(${ref}!${pLet}${primaryDataStart}:${pLet}${primaryDataEnd}),0)`, result: avg, fmt: '0.0"%"', color: "FF2B4C7E", hint: "Hiệu suất toàn đội" });
+      if (sumNumIdxs.length > 0) {
+        const s1 = sumNumIdxs[0]!;
+        const sLet = colLetter(s1);
+        const sVal = numList(rows, s1).reduce((a, b) => a + b, 0);
+        kpis.push({ title: cols[s1]!.label.toUpperCase(), formula: `SUM(${ref}!${sLet}${primaryDataStart}:${sLet}${primaryDataEnd})`, result: sVal, fmt: "#,##0", color: "FFC25E00", hint: "Tổng số phát sinh" });
+      }
+    }
+
+    dashWs.getRow(4).height = 18;
+    dashWs.getRow(5).height = 30;
+    dashWs.getRow(6).height = 16;
+    kpis.slice(0, 5).forEach((k, idx) => {
+      const c1 = idx * 3 + 1;
+      const c2 = c1 + 1;
+      dashWs!.mergeCells(4, c1, 4, c2);
+      dashWs!.mergeCells(5, c1, 5, c2);
+      dashWs!.mergeCells(6, c1, 6, c2);
+      const topC = dashWs!.getCell(4, c1);
+      topC.value = k.title;
+      topC.font = { name: "Arial", bold: true, size: 8.5, color: { argb: "FF64748B" } };
+      topC.alignment = { horizontal: "center", vertical: "middle" };
+      topC.border = { top: { style: "thick", color: { argb: k.color } }, left: { style: "thin", color: { argb: "FFE2E8F0" } }, right: { style: "thin", color: { argb: "FFE2E8F0" } } };
+
+      const valC = dashWs!.getCell(5, c1);
+      valC.value = { formula: k.formula, result: k.result };
+      valC.numFmt = k.fmt;
+      valC.font = { name: "Arial", bold: true, size: 17, color: { argb: k.color } };
+      valC.alignment = { horizontal: "center", vertical: "middle" };
+      valC.border = { left: { style: "thin", color: { argb: "FFE2E8F0" } }, right: { style: "thin", color: { argb: "FFE2E8F0" } } };
+
+      const botC = dashWs!.getCell(6, c1);
+      botC.value = k.hint;
+      botC.font = { name: "Arial", size: 8, color: { argb: "FF64748B" } };
+      botC.alignment = { horizontal: "center", vertical: "middle" };
+      botC.border = { bottom: { style: "thin", color: { argb: "FFE2E8F0" } }, left: { style: "thin", color: { argb: "FFE2E8F0" } }, right: { style: "thin", color: { argb: "FFE2E8F0" } } };
+    });
+
+    for (let i = 1; i <= 15; i++) {
+      dashWs.getColumn(i).width = i % 3 === 0 ? 3 : 15;
+    }
+  }
+
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
@@ -386,6 +580,7 @@ export async function buildExcelWorkbook(spec: ExcelWorkbookSpec): Promise<Buffe
       try {
         const buf = await runPythonScript(bin, scriptPath, payload);
         cachedPythonBin = bin;
+        lastEngineUsed = "python-xlsxwriter-local";
         return buf;
       } catch (err) {
         lastErr = err;
@@ -400,12 +595,16 @@ export async function buildExcelWorkbook(spec: ExcelWorkbookSpec): Promise<Buffe
 
   try {
     const remoteBuf = await runVercelPythonFunction(payload);
-    if (remoteBuf) return remoteBuf;
+    if (remoteBuf) {
+      lastEngineUsed = "python-xlsxwriter-vercel";
+      return remoteBuf;
+    }
   } catch (err) {
     console.warn("[python-excel] Vercel /api/excel failed:", err);
   }
 
   console.warn("[python-excel] Falling back to styled ExcelJS");
+  lastEngineUsed = "exceljs-fallback";
   return fallbackExcelJs(spec);
 }
 
@@ -517,6 +716,7 @@ export function excelFileResponse(buffer: Buffer, filename: string): NextRespons
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       "Content-Disposition": `attachment; filename="${filename}"`,
       "Cache-Control": "no-store",
+      "X-Excel-Engine": lastEngineUsed,
     },
   });
 }

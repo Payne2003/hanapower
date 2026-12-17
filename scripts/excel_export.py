@@ -3,23 +3,26 @@
 
 Visual & functional architecture matching executive dashboard + 2-tier detail table:
   - Tab 1 ("Tổng quan & Biểu đồ"):
-      * Navy executive banner + period/record subtitle
-      * 5 KPI summary cards powered by live Excel formulas (COUNTA, SUM, AVERAGE, MAX, COUNTIF/S)
+      * Navy executive banner (#1B365D) + period/record subtitle
+      * 5 KPI summary cards powered by live Excel formulas (COUNTA, SUM, AVERAGE, MAX, COUNTIF)
+        with pre-computed cached values so numbers show immediately on open
       * 4-chart executive grid:
           1. Doughnut chart: Phân bổ theo Giai đoạn / Trạng thái
-          2. Horizontal Bar chart: Top tiến độ / giá trị theo hạng mục
-          3. Clustered Column chart: Khối lượng công việc theo Nhân sự (Content vs Editor hoặc nhóm chính)
-          4. 100% Stacked Bar chart: Tỷ lệ hoàn thiện hạng mục (Hoàn thành / Đang làm / Chưa làm)
-      * Formula calculation tables (COUNTIF / COUNTIFS / SUMIF / AVERAGEIF) cleanly formatted below charts
+          2. Horizontal Bar chart: Tiến độ (%) / giá trị các mục
+          3. Clustered Column chart: Khối lượng công việc theo Nhân sự (Content vs Editor)
+          4. 100% Stacked Bar chart: Tỷ lệ hoàn thiện 4 hạng mục tài nguyên Content
+      * Formula calculation tables (COUNTIF / SUMIF / AVERAGEIF) cleanly formatted below charts
   - Tab 2 ("Chi tiết"):
-      * Navy rounded-banner header
-      * 2-tier color-coded grouped headers (1. Thông tin..., 2. Giai đoạn Content..., 3. Dựng/Tài chính..., 4. Phát hành/Thời gian...)
-      * Conditional formatting Data Bars on % / money columns + live status pill formatting + Dropdown Data Validation
-      * Short clickable hyperlinks ("Mở Drive ↗", "Xem Video ↗", "Mở link ↗")
-      * Structured Excel Table / Freeze panes + dynamic SUBTOTAL(109/101/103) totals row
+      * Navy banner + subtitle
+      * 2-tier color-coded grouped headers
+      * Bold navy project codes, pastel status pills, dark teal Data Bar on % columns,
+        Dropdown Data Validation, short clickable hyperlinks ("Mở Drive ↗", "Xem Video ↗")
+      * Freeze header rows ONLY (never slices the top banner on horizontal scroll)
+      * Dynamic SUBTOTAL(109/101/103) totals row with cached values + footer note
   - Multi-sheet daily mode (sheets=[...]):
-      * Tab 1 ("Tổng hợp theo ngày") with cross-sheet =COUNTA(...) / =SUM(...) formulas + daily trend chart
-      * Daily tabs (each styled with the 2-tier grouped table, formulas, data bars & status pills)
+      * Tab 1 ("Tổng hợp theo ngày") with cross-sheet =COUNTA(...) / =SUM(...) formulas
+        (with cached values) + daily column trend chart
+      * Styled individual tabs per day (2-tier grouped table, formulas, data bars, status pills)
 """
 
 from __future__ import annotations
@@ -27,7 +30,6 @@ from __future__ import annotations
 import io
 import json
 import math
-import re
 import sys
 from collections import Counter
 from typing import Any
@@ -51,11 +53,11 @@ BG_SUBTLE = "#F1F5F9"
 BG_BLUE_SOFT = "#EFF6FF"
 
 GROUP_THEMES: list[tuple[str, str]] = [
-    ("#1E3A6D", "#2B4F8F"),  # Navy
-    ("#1D5E6B", "#267888"),  # Teal
-    ("#264170", "#33548E"),  # Slate Cobalt
-    ("#256D4F", "#2F8762"),  # Forest Green
-    ("#7C3AED", "#8B5CF6"),  # Violet
+    ("#1B365D", "#2B4F8F"),  # 1. Navy
+    ("#1D5E6B", "#267888"),  # 2. Teal
+    ("#264170", "#3B5998"),  # 3. Slate Cobalt
+    ("#1E6B4B", "#2E8560"),  # 4. Forest Green
+    ("#6D28D9", "#7C3AED"),  # 5. Violet
 ]
 
 STATUS_STYLES: list[tuple[list[str], str, str]] = [
@@ -170,8 +172,33 @@ def to_number(val: Any) -> float | None:
     return None
 
 
+def col_numbers(rows: list[list[Any]], col_idx: int) -> list[float]:
+    out: list[float] = []
+    for r in rows:
+        if col_idx < len(r):
+            n = to_number(r[col_idx])
+            if n is not None:
+                out.append(n)
+    return out
+
+
+def count_non_empty(rows: list[list[Any]], col_idx: int) -> int:
+    c = 0
+    for r in rows:
+        if col_idx < len(r) and r[col_idx] is not None and str(r[col_idx]).strip() != "":
+            c += 1
+    return c
+
+
+def count_matching(rows: list[list[Any]], col_idx: int, targets: set[str]) -> int:
+    c = 0
+    for r in rows:
+        if col_idx < len(r) and str(r[col_idx] or "").strip() in targets:
+            c += 1
+    return c
+
+
 def auto_assign_groups(columns: list[dict[str, Any]]) -> list[tuple[str, int, int, int]]:
-    """Group adjacent columns into 2-tier executive header bands."""
     if not columns:
         return [("1. THÔNG TIN", 0, 0, 0)]
 
@@ -185,7 +212,7 @@ def auto_assign_groups(columns: list[dict[str, Any]]) -> list[tuple[str, int, in
             if "phụ trách" not in lbl:
                 return "2. GIAI ĐOẠN CONTENT"
         if any(k in lbl for k in ("editor", "bàn giao", "giai đoạn", "tiến độ", "bản dựng", "bổ sung", "sửa", "xác nhận")):
-            return "3. GIAI ĐOẠN DỰNG & KIỂM DUYỆT"
+            return "3. GIAI ĐOẠN DỰNG VIDEO (EDIT)"
         if any(k in lbl for k in ("hạn đăng", "ngày đăng", "video đã đăng")):
             return "4. PHÁT HÀNH"
         if ctype == "money" or any(k in lbl for k in ("tiền", "lương", "phụ cấp", "thưởng", "bảo hiểm", "thuế", "khấu trừ", "thực nhận", "giá", "doanh thu", "lợi nhuận", "chi phí", "giá vốn", "phải thu", "phải trả")):
@@ -196,7 +223,6 @@ def auto_assign_groups(columns: list[dict[str, Any]]) -> list[tuple[str, int, in
             return "4. THỜI GIAN & PHỤ TRÁCH"
         return "1. THÔNG TIN CHUNG"
 
-    # Keep contiguous spans merged neatly (or reorder? No: NEVER reorder columns so data rows stay 1:1!)
     spans: list[tuple[str, int, int, int]] = []
     theme_map: dict[str, int] = {}
     cur_grp = infer_group(columns[0])
@@ -234,7 +260,7 @@ def calc_col_widths(
             if col_type == "money" and is_finite_number(val):
                 s = f"{int(round(float(val))):,}"
             elif col_type in ("number", "days", "pct") and is_finite_number(val):
-                s = f"{float(val):,.2f}".rstrip("0").rstrip(".") + ("%" if col_type == "pct" else "")
+                s = f"{int(round(float(val))):,}" + ("%" if col_type == "pct" else "")
             elif is_http_url(val):
                 s = short_link_label(str(val), label)
             else:
@@ -279,7 +305,6 @@ def apply_status_formatting(
                     "format": fmt,
                 },
             )
-    # Dropdown validation when the column has recognized status values
     known = sorted({v for v in distinct_vals if match_status_style(v) is not None})
     if 2 <= len(known) <= 12:
         ws.data_validation(
@@ -333,9 +358,7 @@ def build_detail_sheet(
     wb: xlsxwriter.Workbook,
     spec: dict[str, Any],
     sheet_name: str,
-    table_name: str,
     used_names: set[str],
-    freeze_cols: int = 2,
 ) -> dict[str, Any]:
     safe_name = sanitize_sheet_name(sheet_name, used_names)
     ws = wb.add_worksheet(safe_name)
@@ -372,7 +395,6 @@ def build_detail_sheet(
         "bottom_color": BORDER_MED,
     })
 
-    # Pre-build group & column header formats
     group_spans = auto_assign_groups(columns)
     group_hdr_formats = [
         wb.add_format({
@@ -406,19 +428,21 @@ def build_detail_sheet(
         }
         return {
             "text": wb.add_format({**base, "align": "left"}),
+            "bold_code": wb.add_format({**base, "align": "center", "bold": True, "font_color": NAVY_BANNER}),
             "text_raw": wb.add_format({**base, "align": "left", "num_format": "@"}),
             "center": wb.add_format({**base, "align": "center"}),
             "money": wb.add_format({**base, "align": "right", "num_format": "#,##0"}),
-            "number": wb.add_format({**base, "align": "right", "num_format": "#,##0.##"}),
+            "number": wb.add_format({**base, "align": "right", "num_format": "#,##0"}),
+            "number_dec": wb.add_format({**base, "align": "right", "num_format": "#,##0.0"}),
             "days": wb.add_format({**base, "align": "right", "num_format": "#,##0"}),
-            "pct": wb.add_format({**base, "align": "center", "bold": True, "num_format": '0.##"%"'}),
+            "pct": wb.add_format({**base, "align": "center", "bold": True, "num_format": '0"%"'}),
+            "pct_dec": wb.add_format({**base, "align": "center", "bold": True, "num_format": '0.0"%"'}),
             "link": wb.add_format({**base, "align": "center", "font_color": HANA_BLUE, "underline": True, "bold": True}),
         }
 
     styles_even = make_cell_formats("#FFFFFF")
     styles_odd = make_cell_formats(BG_SOFT)
 
-    # Status cell format cache so cells render colored pills immediately even before Excel recalculates CF
     status_fmt_cache: dict[tuple[str, str], Any] = {}
 
     def get_status_fmt(bg: str, fg: str) -> Any:
@@ -445,7 +469,7 @@ def build_detail_sheet(
     })
     fmt_total_number = wb.add_format({
         "font_name": font_name, "font_size": 10, "bold": True, "font_color": NAVY_DARK,
-        "bg_color": BG_BLUE_SOFT, "align": "right", "valign": "vcenter", "num_format": "#,##0.##",
+        "bg_color": BG_BLUE_SOFT, "align": "right", "valign": "vcenter", "num_format": "#,##0",
         "top": 2, "top_color": NAVY_BANNER, "bottom": 2, "bottom_color": NAVY_BANNER,
         "left": 1, "right": 1, "left_color": BORDER_MED, "right_color": BORDER_MED,
     })
@@ -455,8 +479,11 @@ def build_detail_sheet(
         "top": 2, "top_color": NAVY_BANNER, "bottom": 2, "bottom_color": NAVY_BANNER,
         "left": 1, "right": 1, "left_color": BORDER_MED, "right_color": BORDER_MED,
     })
+    fmt_footer_note = wb.add_format({
+        "font_name": font_name, "font_size": 9, "italic": True, "font_color": SLATE_MUTED, "valign": "vcenter",
+    })
 
-    # Row 0: Navy Title Banner
+    # Row 0: Navy Banner
     if last_col > 0:
         ws.merge_range(0, 0, 0, last_col, title, fmt_banner)
     else:
@@ -464,7 +491,7 @@ def build_detail_sheet(
     ws.set_row(0, 32)
 
     # Row 1: Subtitle
-    sub_text = subtitle or f"Tích hợp Dropdown trạng thái, Data Bar thanh tiến độ, Link rút gọn & công thức tổng hợp tự động ({len(rows)} dòng)"
+    sub_text = subtitle or f"Tích hợp Dropdown chọn trạng thái, Data Bar thanh tiến độ, Link rút gọn & công thức tổng hợp tự động ({len(rows)} dòng)"
     if last_col > 0:
         ws.merge_range(1, 0, 1, last_col, sub_text, fmt_subtitle)
     else:
@@ -494,7 +521,7 @@ def build_detail_sheet(
 
     for r_offset, row in enumerate(rows):
         palette = styles_even if r_offset % 2 == 0 else styles_odd
-        ws.set_row(row_idx, 23)
+        ws.set_row(row_idx, 24)
         for c_idx, col in enumerate(columns):
             val = row[c_idx] if c_idx < len(row) else ""
             col_type = str(col.get("type") or "text")
@@ -507,7 +534,14 @@ def build_detail_sheet(
             if not force_text and col_type in ("money", "number", "pct", "days"):
                 num = to_number(val)
                 if num is not None:
-                    ws.write_number(row_idx, c_idx, num, palette[col_type])
+                    is_int = abs(num - round(num)) < 1e-9
+                    if col_type == "pct":
+                        fmt = palette["pct" if is_int else "pct_dec"]
+                    elif col_type == "number":
+                        fmt = palette["number" if is_int else "number_dec"]
+                    else:
+                        fmt = palette[col_type]
+                    ws.write_number(row_idx, c_idx, num, fmt)
                     continue
             if not force_text and is_http_url(val):
                 url_str = str(val)
@@ -521,10 +555,14 @@ def build_detail_sheet(
                 ws.write_string(row_idx, c_idx, text_val, get_status_fmt(st[0], st[1]))
                 continue
 
+            if lbl.lower().startswith("mã ") or lbl.lower() == "mã":
+                ws.write_string(row_idx, c_idx, text_val, palette["bold_code"])
+                continue
+
             style_key = (
                 "text_raw"
                 if force_text
-                else ("center" if col_type in ("date", "datetime", "bool") or lbl.lower().startswith("mã ") else "text")
+                else ("center" if col_type in ("date", "datetime", "bool") else "text")
             )
             ws.write_string(row_idx, c_idx, text_val, palette[style_key])
         row_idx += 1
@@ -537,7 +575,7 @@ def build_detail_sheet(
 
         if show_totals:
             total_row_idx = data_end_row + 1
-            ws.set_row(total_row_idx, 25)
+            ws.set_row(total_row_idx, 26)
             excel_start = data_start_row + 1
             excel_end = data_end_row + 1
             for c_idx, col in enumerate(columns):
@@ -547,14 +585,19 @@ def build_detail_sheet(
                 if c_idx == 0 and lbl_upper != "STT":
                     ws.write_string(total_row_idx, c_idx, f"Tổng ({len(rows)} dòng)", fmt_total_label)
                 elif c_idx == 0:
-                    ws.write_formula(total_row_idx, c_idx, f"SUBTOTAL(103,{col_letter}{excel_start}:{col_letter}{excel_end})", fmt_total_number)
+                    cnt_val = count_non_empty(rows, 0)
+                    ws.write_formula(total_row_idx, c_idx, f"SUBTOTAL(103,{col_letter}{excel_start}:{col_letter}{excel_end})", fmt_total_number, cnt_val)
                 elif c_idx == 1 and str(columns[0].get("label") or "").upper() == "STT":
                     ws.write_string(total_row_idx, c_idx, f"Tổng ({len(rows)} dòng)", fmt_total_label)
                 elif col.get("sum") or col_type == "money":
+                    nums = col_numbers(rows, c_idx)
+                    sum_val = sum(nums) if nums else 0
                     fmt = fmt_total_money if col_type == "money" else fmt_total_number
-                    ws.write_formula(total_row_idx, c_idx, f"SUBTOTAL(109,{col_letter}{excel_start}:{col_letter}{excel_end})", fmt)
+                    ws.write_formula(total_row_idx, c_idx, f"SUBTOTAL(109,{col_letter}{excel_start}:{col_letter}{excel_end})", fmt, sum_val)
                 elif col_type == "pct":
-                    ws.write_formula(total_row_idx, c_idx, f"SUBTOTAL(101,{col_letter}{excel_start}:{col_letter}{excel_end})", fmt_total_pct)
+                    nums = col_numbers(rows, c_idx)
+                    avg_val = (sum(nums) / len(nums)) if nums else 0
+                    ws.write_formula(total_row_idx, c_idx, f"SUBTOTAL(101,{col_letter}{excel_start}:{col_letter}{excel_end})", fmt_total_pct, avg_val)
                 else:
                     ws.write_string(total_row_idx, c_idx, "", fmt_total_label)
 
@@ -576,6 +619,14 @@ def build_detail_sheet(
                 if any(match_status_style(v) is not None for v in distinct):
                     apply_status_formatting(wb, ws, data_start_row, data_end_row, c_idx, distinct)
 
+        note_row = (total_row_idx if total_row_idx is not None else data_end_row) + 2
+        ws.write_string(
+            note_row,
+            0,
+            "Ghi chú: File Excel tích hợp sẵn Dropdown chọn trạng thái, Data Bar thanh tiến độ, Link rút gọn & công thức SUBTOTAL tổng hợp tự động.",
+            fmt_footer_note,
+        )
+
     widths = calc_col_widths(columns, rows)
     for c_idx, w in enumerate(widths):
         col_type = str(columns[c_idx].get("type") or "text")
@@ -587,9 +638,9 @@ def build_detail_sheet(
         else:
             ws.set_column(c_idx, c_idx, w)
 
+    # Freeze ONLY rows (never split columns vertically so top banner never gets sliced!)
     if freeze_header:
-        fc = freeze_cols if len(columns) > 6 else 0
-        ws.freeze_panes(header_row + 1, fc)
+        ws.freeze_panes(header_row + 1, 0)
 
     ws.repeat_rows(group_row, header_row)
     ws.set_landscape()
@@ -612,7 +663,7 @@ def build_dashboard_sheet(
     spec: dict[str, Any],
     detail_info: dict[str, Any],
 ) -> None:
-    """Populate Sheet 1 ('Tổng quan & Biểu đồ') matching executive 5-card + 4-chart layout."""
+    """Populate Sheet 1 ('Tổng quan & Biểu đồ') matching the executive 5-card + 4-chart layout."""
     columns: list[dict[str, Any]] = detail_info["columns"]
     rows: list[list[Any]] = detail_info["rows"]
     detail_name: str = detail_info["sheet_name"]
@@ -676,57 +727,77 @@ def build_dashboard_sheet(
     ws.set_row(1, 19)
     ws.set_row(2, 8)
 
-    # 5 KPI Cards (Rows 3..5, spanning cols 0..14 in 5 groups of 3 cols separated by narrow visual padding? Even cleaner: cols (0..1), (3..4), (6..7), (9..10), (12..13)!)
     ws.set_row(3, 18)
     ws.set_row(4, 30)
     ws.set_row(5, 16)
     ws.set_row(6, 10)
 
-    # Identify key columns dynamically
     money_cols = [(i, str(c.get("label"))) for i, c in enumerate(columns) if c.get("type") == "money"]
     pct_cols = [(i, str(c.get("label"))) for i, c in enumerate(columns) if c.get("type") == "pct"]
     sum_num_cols = [(i, str(c.get("label"))) for i, c in enumerate(columns) if c.get("sum") and c.get("type") != "money"]
     stage_col = next(((i, str(c.get("label"))) for i, c in enumerate(columns) if "giai đoạn" in str(c.get("label")).lower() or "trạng thái" in str(c.get("label")).lower()), None)
 
-    id_col_let = xl_col_to_name(2 if len(columns) > 2 and str(columns[0].get("label") or "").upper() == "STT" else 0)
-    kpi_cards: list[tuple[str, str, str, str, str]] = [
-        ("TỔNG BẢN GHI", f"=COUNTA({ref}!{id_col_let}{d_start}:{id_col_let}{d_end})", "#,##0", "#1B365D", "100% đang theo dõi"),
+    id_col_idx = 2 if len(columns) > 2 and str(columns[0].get("label") or "").upper() == "STT" else 0
+    id_col_let = xl_col_to_name(id_col_idx)
+    total_cnt = count_non_empty(rows, id_col_idx)
+
+    # Tuple: (title, formula, cached_value, num_format, accent_color, hint)
+    kpi_cards: list[tuple[str, str, float, str, str, str]] = [
+        ("TỔNG BẢN GHI", f"=COUNTA({ref}!{id_col_let}{d_start}:{id_col_let}{d_end})", total_cnt, "#,##0", "#1B365D", "100% đang theo dõi"),
     ]
 
     if stage_col and len(pct_cols) > 0:
-        # Video production style 5-card KPI
-        st_let = xl_col_to_name(stage_col[0])
-        p_let = xl_col_to_name(pct_cols[0][0])
-        kpi_cards.append(("ĐÃ ĐĂNG / HOÀN THÀNH", f'=COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đã đăng")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Hoàn thành")', "#,##0", "#1E5B45", "Tự động theo trạng thái"))
-        kpi_cards.append(("ĐANG DỰNG / CHỜ DUYỆT", f'=COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đang dựng")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Chờ duyệt")', "#,##0", "#1D6F72", "Sẵn sàng lên lịch"))
-        kpi_cards.append((f"{pct_cols[0][1].upper()} TB", f"=IFERROR(AVERAGE({ref}!{p_let}{d_start}:{p_let}{d_end}),0)", '0.0"%"', "#2B4C7E", "Hiệu suất trung bình"))
+        st_idx = stage_col[0]
+        st_let = xl_col_to_name(st_idx)
+        p_idx = pct_cols[0][0]
+        p_let = xl_col_to_name(p_idx)
+        done_cnt = count_matching(rows, st_idx, {"Đã đăng", "Hoàn thành"})
+        wip_cnt = count_matching(rows, st_idx, {"Đang dựng", "Chờ duyệt"})
+        p_nums = col_numbers(rows, p_idx)
+        avg_pct = (sum(p_nums) / len(p_nums)) if p_nums else 0.0
+        kpi_cards.append(("ĐÃ ĐĂNG PHÁT HÀNH", f'=COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đã đăng")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Hoàn thành")', done_cnt, "#,##0", "#1E5B45", "Tự động theo trạng thái"))
+        kpi_cards.append(("ĐANG DỰNG / CHỜ DUYỆT", f'=COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đang dựng")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Chờ duyệt")', wip_cnt, "#,##0", "#1D6F72", "Sẵn sàng lên lịch"))
+        kpi_cards.append((f"{pct_cols[0][1].upper()} TB", f"=IFERROR(AVERAGE({ref}!{p_let}{d_start}:{p_let}{d_end}),0)", avg_pct, '0.0"%"', "#2B4C7E", "Hiệu suất toàn đội"))
         if len(sum_num_cols) >= 2:
-            s1 = xl_col_to_name(sum_num_cols[0][0])
-            s2 = xl_col_to_name(sum_num_cols[1][0])
-            kpi_cards.append(("LƯỢT SỬA & BỔ SUNG", f"=SUM({ref}!{s1}{d_start}:{s1}{d_end})+SUM({ref}!{s2}{d_start}:{s2}{d_end})", "#,##0", "#C25E00", "Tổng số lượt phát sinh"))
+            s1_idx, s2_idx = sum_num_cols[0][0], sum_num_cols[1][0]
+            s1, s2 = xl_col_to_name(s1_idx), xl_col_to_name(s2_idx)
+            s_val = sum(col_numbers(rows, s1_idx)) + sum(col_numbers(rows, s2_idx))
+            kpi_cards.append(("LƯỢT SỬA & BỔ SUNG", f"=SUM({ref}!{s1}{d_start}:{s1}{d_end})+SUM({ref}!{s2}{d_start}:{s2}{d_end})", s_val, "#,##0", "#C25E00", "Tổng số lượt phát sinh"))
         elif sum_num_cols:
-            s1 = xl_col_to_name(sum_num_cols[0][0])
-            kpi_cards.append((sum_num_cols[0][1].upper(), f"=SUM({ref}!{s1}{d_start}:{s1}{d_end})", "#,##0", "#C25E00", "Tổng cộng"))
+            s1_idx = sum_num_cols[0][0]
+            s1 = xl_col_to_name(s1_idx)
+            s_val = sum(col_numbers(rows, s1_idx))
+            kpi_cards.append((sum_num_cols[0][1].upper(), f"=SUM({ref}!{s1}{d_start}:{s1}{d_end})", s_val, "#,##0", "#C25E00", "Tổng cộng"))
     elif money_cols:
-        m_let = xl_col_to_name(money_cols[0][0])
-        kpi_cards.append((f"TỔNG {money_cols[0][1].upper()}", f"=SUM({ref}!{m_let}{d_start}:{m_let}{d_end})", "#,##0", "#1E5B45", "Tổng giá trị lũy kế"))
-        kpi_cards.append(("TRUNG BÌNH / DÒNG", f"=IFERROR(AVERAGE({ref}!{m_let}{d_start}:{m_let}{d_end}),0)", "#,##0", "#1D6F72", "Bình quân bản ghi"))
-        kpi_cards.append(("GIÁ TRỊ CAO NHẤT", f"=MAX({ref}!{m_let}{d_start}:{m_let}{d_end})", "#,##0", "#2B4C7E", "Mức cao nhất"))
+        m_idx = money_cols[0][0]
+        m_let = xl_col_to_name(m_idx)
+        m_nums = col_numbers(rows, m_idx)
+        m_sum = sum(m_nums)
+        m_avg = (m_sum / len(m_nums)) if m_nums else 0.0
+        m_max = max(m_nums) if m_nums else 0.0
+        kpi_cards.append((f"TỔNG {money_cols[0][1].upper()}", f"=SUM({ref}!{m_let}{d_start}:{m_let}{d_end})", m_sum, "#,##0", "#1E5B45", "Tổng giá trị lũy kế"))
+        kpi_cards.append(("TRUNG BÌNH / DÒNG", f"=IFERROR(AVERAGE({ref}!{m_let}{d_start}:{m_let}{d_end}),0)", m_avg, "#,##0", "#1D6F72", "Bình quân bản ghi"))
+        kpi_cards.append(("GIÁ TRỊ CAO NHẤT", f"=MAX({ref}!{m_let}{d_start}:{m_let}{d_end})", m_max, "#,##0", "#2B4C7E", "Mức cao nhất"))
         if len(money_cols) > 1:
-            m2_let = xl_col_to_name(money_cols[1][0])
-            kpi_cards.append((f"TỔNG {money_cols[1][1].upper()}", f"=SUM({ref}!{m2_let}{d_start}:{m2_let}{d_end})", "#,##0", "#C25E00", "Chỉ số tài chính thứ 2"))
+            m2_idx = money_cols[1][0]
+            m2_let = xl_col_to_name(m2_idx)
+            kpi_cards.append((f"TỔNG {money_cols[1][1].upper()}", f"=SUM({ref}!{m2_let}{d_start}:{m2_let}{d_end})", sum(col_numbers(rows, m2_idx)), "#,##0", "#C25E00", "Chỉ số tài chính thứ 2"))
         elif stage_col:
-            st_let = xl_col_to_name(stage_col[0])
-            kpi_cards.append(("ĐÃ DUYỆT / HOÀN THÀNH", f'=COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đã duyệt")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Hoàn thành")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đã ký")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đã thanh toán")', "#,##0", "#C25E00", "Số dòng hoàn tất"))
+            st_idx = stage_col[0]
+            st_let = xl_col_to_name(st_idx)
+            ok_cnt = count_matching(rows, st_idx, {"Đã duyệt", "Hoàn thành", "Đã ký", "Đã thanh toán"})
+            kpi_cards.append(("ĐÃ DUYỆT / HOÀN THÀNH", f'=COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đã duyệt")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Hoàn thành")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đã ký")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đã thanh toán")', ok_cnt, "#,##0", "#C25E00", "Số dòng hoàn tất"))
     else:
         for s_idx, s_lbl in sum_num_cols[:3]:
             s_let = xl_col_to_name(s_idx)
-            kpi_cards.append((f"TỔNG {s_lbl.upper()}", f"=SUM({ref}!{s_let}{d_start}:{s_let}{d_end})", "#,##0", "#1E5B45", "Tổng số liệu"))
+            kpi_cards.append((f"TỔNG {s_lbl.upper()}", f"=SUM({ref}!{s_let}{d_start}:{s_let}{d_end})", sum(col_numbers(rows, s_idx)), "#,##0", "#1E5B45", "Tổng số liệu"))
         if stage_col and len(kpi_cards) < 5:
-            st_let = xl_col_to_name(stage_col[0])
-            kpi_cards.append(("HOÀN THÀNH / HOẠT ĐỘNG", f'=COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Hoàn thành")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đang hoạt động")', "#,##0", "#C25E00", "Tự động theo trạng thái"))
+            st_idx = stage_col[0]
+            st_let = xl_col_to_name(st_idx)
+            ok_cnt = count_matching(rows, st_idx, {"Hoàn thành", "Đang hoạt động"})
+            kpi_cards.append(("HOÀN THÀNH / HOẠT ĐỘNG", f'=COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Hoàn thành")+COUNTIF({ref}!{st_let}{d_start}:{st_let}{d_end},"Đang hoạt động")', ok_cnt, "#,##0", "#C25E00", "Tự động theo trạng thái"))
 
-    for idx, (c_title, c_formula, c_fmt, accent, c_hint) in enumerate(kpi_cards[:5]):
+    for idx, (c_title, c_formula, c_cached, c_fmt, accent, c_hint) in enumerate(kpi_cards[:5]):
         c1 = idx * 3
         c2 = c1 + 1
         fmt_top = wb.add_format({
@@ -745,10 +816,10 @@ def build_dashboard_sheet(
             "bottom": 1, "bottom_color": BORDER_LIGHT, "left": 1, "right": 1, "left_color": BORDER_LIGHT, "right_color": BORDER_LIGHT,
         })
         ws.merge_range(3, c1, 3, c2, c_title, fmt_top)
-        ws.merge_range(4, c1, 4, c2, c_formula, fmt_val)
+        ws.merge_range(4, c1, 4, c2, "", fmt_val)
+        ws.write_formula(4, c1, c_formula, fmt_val, c_cached)
         ws.merge_range(5, c1, 5, c2, c_hint, fmt_bot)
 
-    # Build formula backing tables starting at row 42 so rows 7..40 stay pristine for the 2x2 executive charts grid!
     dash_name = ws.get_name()
     calc_row = 42
     ws.merge_range(calc_row, 0, calc_row, 9, "BẢNG TÍNH TOÁN CÔNG THỨC TỰ ĐỘNG (COUNTIF / SUMIF / AVERAGEIF)", fmt_sec)
@@ -764,7 +835,7 @@ def build_dashboard_sheet(
     elif sum_num_cols:
         metric_col = (sum_num_cols[0][0], sum_num_cols[0][1], "sumif")
 
-    # Chart 1 (Top-Left, Doughnut at A8): Primary Stage / Status distribution
+    # Chart 1 (Top-Left at A8): Doughnut
     if cat_picks:
         col_idx, col_label, top_items = cat_picks[0]
         dim_let = xl_col_to_name(col_idx)
@@ -776,22 +847,33 @@ def build_dashboard_sheet(
         first_r = calc_row + 1
         last_r = first_r + len(top_items) - 1
         tot_r = last_r + 1
-        for offset, (val_str, _) in enumerate(top_items):
+        sum_top_cnt = sum(cnt for _, cnt in top_items)
+        metric_vals_list: list[float] = []
+        for offset, (val_str, cnt_val) in enumerate(top_items):
             r = first_r + offset
             rx = r + 1
             ws.write_string(r, 0, safe_text(val_str), fmt_lbl)
-            ws.write_formula(r, 1, f"=COUNTIF({ref}!${dim_let}${d_start}:${dim_let}${d_end}, A{rx})", fmt_cnt)
-            ws.write_formula(r, 2, f"=IF($B${tot_r + 1}=0, 0, B{rx}/$B${tot_r + 1})", fmt_pct)
+            ws.write_formula(r, 1, f"=COUNTIF({ref}!${dim_let}${d_start}:${dim_let}${d_end}, A{rx})", fmt_cnt, cnt_val)
+            pct_v = (cnt_val / sum_top_cnt) if sum_top_cnt else 0.0
+            ws.write_formula(r, 2, f"=IF($B${tot_r + 1}=0, 0, B{rx}/$B${tot_r + 1})", fmt_pct, pct_v)
             if metric_col:
                 m_idx, _, m_op = metric_col
                 m_let = xl_col_to_name(m_idx)
                 fn = "SUMIF" if m_op == "sumif" else "AVERAGEIF"
-                ws.write_formula(r, 3, f"=IFERROR({fn}({ref}!${dim_let}${d_start}:${dim_let}${d_end}, A{rx}, {ref}!${m_let}${d_start}:${m_let}${d_end}), 0)", fmt_money if columns[m_idx].get("type") == "money" else fmt_cnt)
+                matching_nums = [
+                    n for row in rows
+                    if col_idx < len(row) and str(row[col_idx] or "").strip() == val_str
+                    and m_idx < len(row) and (n := to_number(row[m_idx])) is not None
+                ]
+                cached_m = sum(matching_nums) if m_op == "sumif" else ((sum(matching_nums) / len(matching_nums)) if matching_nums else 0.0)
+                metric_vals_list.append(cached_m)
+                ws.write_formula(r, 3, f"=IFERROR({fn}({ref}!${dim_let}${d_start}:${dim_let}${d_end}, A{rx}, {ref}!${m_let}${d_start}:${m_let}${d_end}), 0)", fmt_money if columns[m_idx].get("type") == "money" else fmt_cnt, cached_m)
         ws.write_string(tot_r, 0, "Tổng cộng", fmt_tot_lbl)
-        ws.write_formula(tot_r, 1, f"=SUM(B{first_r + 1}:B{last_r + 1})", fmt_tot_num)
-        ws.write_formula(tot_r, 2, f"=SUM(C{first_r + 1}:C{last_r + 1})", fmt_tot_pct)
+        ws.write_formula(tot_r, 1, f"=SUM(B{first_r + 1}:B{last_r + 1})", fmt_tot_num, sum_top_cnt)
+        ws.write_formula(tot_r, 2, f"=SUM(C{first_r + 1}:C{last_r + 1})", fmt_tot_pct, 1.0 if sum_top_cnt else 0.0)
         if metric_col:
-            ws.write_formula(tot_r, 3, f"={'SUM' if metric_col[2] == 'sumif' else 'AVERAGE'}(D{first_r + 1}:D{last_r + 1})", fmt_tot_num)
+            tot_m = sum(metric_vals_list) if metric_col[2] == "sumif" else ((sum(metric_vals_list) / len(metric_vals_list)) if metric_vals_list else 0.0)
+            ws.write_formula(tot_r, 3, f"={'SUM' if metric_col[2] == 'sumif' else 'AVERAGE'}(D{first_r + 1}:D{last_r + 1})", fmt_tot_num, tot_m)
 
         ch1 = wb.add_chart({"type": "doughnut"})
         palette_pts = [
@@ -816,7 +898,7 @@ def build_dashboard_sheet(
         ws.insert_chart("A8", ch1, {"x_scale": 1.15, "y_scale": 1.05})
         calc_row = tot_r + 2
 
-    # Chart 2 (Top-Right, Bar Chart at F8): Top items by Progress % or Money Value
+    # Chart 2 (Top-Right at F8): Horizontal Bar Chart
     item_label_col = next(
         (i for i, c in enumerate(columns) if any(k in str(c.get("label")).lower() for k in ("tên", "họ tên", "dự án", "khách hàng", "nhóm", "mã")) and str(c.get("label")).upper() != "STT"),
         0,
@@ -839,7 +921,7 @@ def build_dashboard_sheet(
         ch2.set_y_axis({"reverse": True})
         ws.insert_chart("F8", ch2, {"x_scale": 1.55, "y_scale": 1.05})
 
-    # Chart 3 (Bottom-Left, Column Chart at A24): Workload by Owner (supports 2 series Content vs Editor!)
+    # Chart 3 (Bottom-Left at A24): Workload by Owner
     owner_cols = [
         (i, str(c.get("label")))
         for i, c in enumerate(columns)
@@ -867,7 +949,8 @@ def build_dashboard_sheet(
                 ws.write_string(r, 0, safe_text(p_name), fmt_lbl)
                 for s_i, (o_idx, _) in enumerate(owner_cols[:2]):
                     o_let = xl_col_to_name(o_idx)
-                    ws.write_formula(r, 1 + s_i, f"=COUNTIF({ref}!${o_let}${d_start}:${o_let}${d_end}, A{rx})", fmt_cnt)
+                    c_val = count_matching(rows, o_idx, {p_name})
+                    ws.write_formula(r, 1 + s_i, f"=COUNTIF({ref}!${o_let}${d_start}:${o_let}${d_end}, A{rx})", fmt_cnt, c_val)
             ch3 = wb.add_chart({"type": "column"})
             for s_i, (_, s_lbl) in enumerate(owner_cols[:2]):
                 ch3.add_series({
@@ -882,7 +965,7 @@ def build_dashboard_sheet(
             ws.insert_chart("A24", ch3, {"x_scale": 1.15, "y_scale": 1.05})
             calc_row = p_last + 2
 
-    # Chart 4 (Bottom-Right at F24): 100% Stacked Status breakdown across resource items (or second category chart)
+    # Chart 4 (Bottom-Right at F24): 100% Stacked Bar for Content resource items
     item_cols = [
         (i, str(c.get("label")))
         for i, c in enumerate(columns)
@@ -900,7 +983,8 @@ def build_dashboard_sheet(
             c_let = xl_col_to_name(c_i)
             ws.write_string(r, 0, c_lbl, fmt_lbl)
             for s_i, (s_lbl, _) in enumerate(statuses):
-                ws.write_formula(r, 1 + s_i, f'=COUNTIF({ref}!${c_let}${d_start}:${c_let}${d_end}, "{s_lbl}")', fmt_cnt)
+                c_val = count_matching(rows, c_i, {s_lbl})
+                ws.write_formula(r, 1 + s_i, f'=COUNTIF({ref}!${c_let}${d_start}:${c_let}${d_end}, "{s_lbl}")', fmt_cnt, c_val)
         ch4 = wb.add_chart({"type": "bar", "subtype": "percent_stacked"})
         for s_i, (s_lbl, s_col) in enumerate(statuses):
             ch4.add_series({
@@ -920,10 +1004,10 @@ def build_dashboard_sheet(
         ws.write_string(calc_row, 1, "Số lượng", fmt_tbl_hdr)
         c2_first = calc_row + 1
         c2_last = c2_first + len(top_items) - 1
-        for off, (val_str, _) in enumerate(top_items):
+        for off, (val_str, cnt_val) in enumerate(top_items):
             r = c2_first + off
             ws.write_string(r, 0, safe_text(val_str), fmt_lbl)
-            ws.write_formula(r, 1, f"=COUNTIF({ref}!${dim_let}${d_start}:${dim_let}${d_end}, A{r + 1})", fmt_cnt)
+            ws.write_formula(r, 1, f"=COUNTIF({ref}!${dim_let}${d_start}:${dim_let}${d_end}, A{r + 1})", fmt_cnt, cnt_val)
         ch4 = wb.add_chart({"type": "bar"})
         ch4.add_series({
             "name": col_label,
@@ -936,10 +1020,9 @@ def build_dashboard_sheet(
         ch4.set_legend({"position": "none"})
         ws.insert_chart("F24", ch4, {"x_scale": 1.55, "y_scale": 1.05})
 
-    # Clean column widths across A..O for 5-card grid + 2x2 charts
     for idx in range(15):
         if idx in (2, 5, 8, 11):
-            ws.set_column(idx, idx, 3)  # narrow gutter between KPI cards
+            ws.set_column(idx, idx, 3)
         elif idx == 0:
             ws.set_column(idx, idx, 24)
         else:
@@ -952,7 +1035,6 @@ def build_dashboard_sheet(
 
 
 def build_daily_multi_sheet(wb: xlsxwriter.Workbook, spec: dict[str, Any], used_names: set[str]) -> None:
-    """Render daily multi-sheet workbook: Tab 1 has executive styling, cross-sheet formulas & daily trend chart."""
     sheets: list[dict[str, Any]] = spec.get("sheets") or []
     summary_spec = sheets[0]
     detail_specs = sheets[1:]
@@ -966,9 +1048,7 @@ def build_daily_multi_sheet(wb: xlsxwriter.Workbook, spec: dict[str, Any], used_
             wb,
             d_spec,
             str(d_spec.get("sheet") or f"Ngày {idx + 1}"),
-            f"TblDay{idx + 1}",
             used_names,
-            freeze_cols=1,
         )
         detail_infos.append(info)
 
@@ -1038,6 +1118,7 @@ def build_daily_multi_sheet(wb: xlsxwriter.Workbook, spec: dict[str, Any], used_
                 break
 
     data_start = header_row + 1
+    col_totals = [0.0 for _ in sum_cols]
     for r_offset, row in enumerate(sum_rows):
         r = data_start + r_offset
         ws_sum.set_row(r, 22)
@@ -1052,22 +1133,28 @@ def build_daily_multi_sheet(wb: xlsxwriter.Workbook, spec: dict[str, Any], used_
             d_sheet = matched_info["sheet_name"]
             d_s = matched_info["data_start_excel"]
             d_e = matched_info["data_end_excel"]
+            cnt_val = count_non_empty(matched_info["rows"], 0)
+            col_totals[1] += cnt_val
             ws_sum.write_url(r, 0, f"internal:'{d_sheet}'!A1", fmt_link_day, string=day_text)
-            ws_sum.write_formula(r, 1, f"=COUNTA('{d_sheet}'!A{d_s}:A{d_e})", fmt_cnt)
+            ws_sum.write_formula(r, 1, f"=COUNTA('{d_sheet}'!A{d_s}:A{d_e})", fmt_cnt, cnt_val)
             for c_idx in range(2, len(sum_cols)):
                 d_c_idx = sum_col_to_detail_idx.get(c_idx)
                 fmt = fmt_money if sum_cols[c_idx].get("type") == "money" else fmt_cnt
                 if d_c_idx is not None:
                     let = xl_col_to_name(d_c_idx)
-                    ws_sum.write_formula(r, c_idx, f"=SUM('{d_sheet}'!{let}{d_s}:{let}{d_e})", fmt)
+                    s_val = sum(col_numbers(matched_info["rows"], d_c_idx))
+                    col_totals[c_idx] += s_val
+                    ws_sum.write_formula(r, c_idx, f"=SUM('{d_sheet}'!{let}{d_s}:{let}{d_e})", fmt, s_val)
                 else:
                     val = to_number(row[c_idx] if c_idx < len(row) else 0) or 0.0
+                    col_totals[c_idx] += val
                     ws_sum.write_number(r, c_idx, val, fmt)
         else:
             ws_sum.write_string(r, 0, day_text, fmt_cnt)
             for c_idx in range(1, len(sum_cols)):
                 fmt = fmt_money if sum_cols[c_idx].get("type") == "money" else fmt_cnt
                 val = to_number(row[c_idx] if c_idx < len(row) else 0) or 0.0
+                col_totals[c_idx] += val
                 ws_sum.write_number(r, c_idx, val, fmt)
 
     if len(sum_rows) > 0:
@@ -1077,7 +1164,7 @@ def build_daily_multi_sheet(wb: xlsxwriter.Workbook, spec: dict[str, Any], used_
         ws_sum.write_string(tot_row, 0, f"Tổng ({len(sum_rows)} ngày)", fmt_tot_lbl)
         for c_idx in range(1, len(sum_cols)):
             let = xl_col_to_name(c_idx)
-            ws_sum.write_formula(tot_row, c_idx, f"=SUM({let}{data_start + 1}:{let}{last_data + 1})", fmt_tot_num)
+            ws_sum.write_formula(tot_row, c_idx, f"=SUM({let}{data_start + 1}:{let}{last_data + 1})", fmt_tot_num, col_totals[c_idx])
 
         ws_sum.autofilter(header_row, 0, last_data, last_col)
 
@@ -1174,10 +1261,10 @@ def generate_xlsx_bytes(spec: dict[str, Any]) -> bytes:
                 detail_name = str(spec.get("sheet") or "Chi tiết")
                 if detail_name.lower() == "tổng quan & biểu đồ":
                     detail_name = "Chi tiết"
-                detail_info = build_detail_sheet(wb, spec, detail_name, "TblMain", used_names)
+                detail_info = build_detail_sheet(wb, spec, detail_name, used_names)
                 build_dashboard_sheet(wb, ws_dash, spec, detail_info)
             else:
-                build_detail_sheet(wb, spec, str(spec.get("sheet") or "Dữ liệu"), "TblMain", used_names)
+                build_detail_sheet(wb, spec, str(spec.get("sheet") or "Dữ liệu"), used_names)
     wb.close()
     return buf.getvalue()
 

@@ -60,12 +60,18 @@ describe("xuất bảng Excel bằng Python + XlsxWriter", () => {
     const dash = wb.getWorksheet("Tổng quan & Biểu đồ");
     expect(dash).toBeDefined();
     expect(dash!.getCell("A1").value).toBe("BÁO CÁO TIẾN ĐỘ SẢN XUẤT CONTENT & DỰNG VIDEO");
-    // 5 KPI cards tại dòng 5 (row 5): A5, D5, G5, J5, M5
-    expect((dash!.getCell("A5").value as { formula?: string })?.formula).toContain("COUNTA('Báo cáo Content'!");
-    expect((dash!.getCell("D5").value as { formula?: string })?.formula).toContain("COUNTIF('Báo cáo Content'!");
-    expect((dash!.getCell("G5").value as { formula?: string })?.formula).toContain("COUNTIF('Báo cáo Content'!");
-    expect((dash!.getCell("J5").value as { formula?: string })?.formula).toContain("AVERAGE('Báo cáo Content'!");
-    expect((dash!.getCell("M5").value as { formula?: string })?.formula).toContain("SUM('Báo cáo Content'!");
+    // 5 KPI cards tại dòng 5 (row 5): A5, D5, G5, J5, M5 — có cả công thức lẫn giá trị tính sẵn (result)
+    const kpiTotal = dash!.getCell("A5").value as { formula?: string; result?: number };
+    expect(kpiTotal?.formula).toContain("COUNTA('Báo cáo Content'!");
+    expect(kpiTotal?.result).toBe(2);
+    expect((dash!.getCell("D5").value as { formula?: string; result?: number })?.formula).toContain("COUNTIF('Báo cáo Content'!");
+    expect((dash!.getCell("D5").value as { result?: number })?.result).toBe(1);
+    expect((dash!.getCell("G5").value as { formula?: string; result?: number })?.formula).toContain("COUNTIF('Báo cáo Content'!");
+    expect((dash!.getCell("G5").value as { result?: number })?.result).toBe(1);
+    expect((dash!.getCell("J5").value as { formula?: string; result?: number })?.formula).toContain("AVERAGE('Báo cáo Content'!");
+    expect((dash!.getCell("J5").value as { result?: number })?.result).toBe(92.5);
+    expect((dash!.getCell("M5").value as { formula?: string; result?: number })?.formula).toContain("SUM('Báo cáo Content'!");
+    expect((dash!.getCell("M5").value as { result?: number })?.result).toBe(3);
 
     const ws = wb.getWorksheet("Báo cáo Content");
     expect(ws).toBeDefined();
@@ -77,18 +83,25 @@ describe("xuất bảng Excel bằng Python + XlsxWriter", () => {
     expect(ws!.getCell("O3").value).toBe("4. PHÁT HÀNH");
     expect(ws!.getCell("A4").value).toBe("STT");
     expect(ws!.getCell("C5").value).toBe("'=CMD|calc");
+    // Không dùng định dạng .## gây dấu phẩy thừa (1, hoặc 100,%)
+    expect(ws!.getCell("A5").numFmt).toBe("#,##0");
+    expect(ws!.getCell("L5").numFmt).toBe('0"%"');
 
     const linkCell = ws!.getCell("I5").value as { hyperlink?: string; text?: string };
     expect(linkCell?.hyperlink).toBe("https://drive.google.com/drive/1");
     expect(linkCell?.text).toBe("Mở Drive ↗");
 
-    expect((ws!.getCell("A7").value as { formula?: string })?.formula).toBe("SUBTOTAL(103,A5:A6)");
-    expect((ws!.getCell("L7").value as { formula?: string })?.formula).toBe("SUBTOTAL(101,L5:L6)");
-    expect((ws!.getCell("M7").value as { formula?: string })?.formula).toBe("SUBTOTAL(109,M5:M6)");
+    expect((ws!.getCell("A7").value as { formula?: string; result?: number })?.formula).toBe("SUBTOTAL(103,A5:A6)");
+    expect((ws!.getCell("A7").value as { result?: number })?.result).toBe(2);
+    expect((ws!.getCell("L7").value as { formula?: string; result?: number })?.formula).toBe("SUBTOTAL(101,L5:L6)");
+    expect((ws!.getCell("L7").value as { result?: number })?.result).toBe(92.5);
+    expect((ws!.getCell("M7").value as { formula?: string; result?: number })?.formula).toBe("SUBTOTAL(109,M5:M6)");
+    expect((ws!.getCell("M7").value as { result?: number })?.result).toBe(2);
 
-    const view = ws!.views?.[0] as { state?: string; ySplit?: number } | undefined;
+    const view = ws!.views?.[0] as { state?: string; ySplit?: number; xSplit?: number } | undefined;
     expect(view?.state).toBe("frozen");
     expect(view?.ySplit).toBe(4);
+    expect(view?.xSplit ?? 0).toBe(0);
   });
 
   it("nhóm dữ liệu theo từng ngày thành nhiều tab (Tổng hợp liên kết công thức xuyên sheet + biểu đồ)", async () => {
