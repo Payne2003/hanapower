@@ -6,6 +6,7 @@ import {
   buildDailyExcelWorkbook,
   buildExcelWorkbook,
   excelFileResponse,
+  filterRowsByDay,
   type ExcelColumnSpec,
   type ExcelColumnType,
 } from "@/lib/python-excel";
@@ -55,16 +56,7 @@ export async function sendExport(opts: {
   const singleDay = opts.ngay && DAY_RE.test(opts.ngay) ? opts.ngay : null;
   const fromD = singleDay ?? (opts.fromDay && DAY_RE.test(opts.fromDay) ? opts.fromDay : null);
   const toD = singleDay ?? (opts.toDay && DAY_RE.test(opts.toDay) ? opts.toDay : null);
-
-  const rows = (fromD || toD)
-    ? opts.rows.filter((r) => {
-        const d = getDay(r);
-        if (!d) return false;
-        if (fromD && d < fromD) return false;
-        if (toD && d > toD) return false;
-        return true;
-      })
-    : opts.rows;
+  const rows = filterRowsByDay(opts.rows, { ngay: opts.ngay, fromDay: opts.fromDay, toDay: opts.toDay }, getDay);
 
   const keys = [cfg.fixedCol, ...opts.cols.filter((k) => k !== cfg.fixedCol)];
   const cols = keys.map((k) => cfg.cols.find((c) => c.key === k)).filter((c): c is ColDef => Boolean(c) && (costOk || !c!.cost));

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireContext, can } from "@/lib/auth";
 import { toUserMessage } from "@/lib/errors";
+import { validateStaffDeletion } from "@/lib/staff-delete";
 import type { ActionResult } from "@/lib/types";
 
 const roles = ["system_admin", "manager", "team_lead", "content", "editor", "accountant", "hr", "collaborator"] as const;
@@ -106,4 +107,77 @@ export async function resetPasswordAction(_p: ActionResult | null, fd: FormData)
     org_id: ctx.org_id, actor_id: ctx.user_id, action: "user.password_reset", entity_type: "profile", entity_id: userId.data, details: {},
   });
   return { ok: true, message: `Đã đặt mật khẩu mới cho ${target.email}.` };
+}
+
+export async function deleteAccountAction(_p: ActionResult | null, fd: FormData): Promise<ActionResult> {
+  const ctx = await requireContext();
+  const userId = z.guid().safeParse(fd.get("user_id"));
+  if (!userId.success) return { ok: false, error: "Mã nhân sự không hợp lệ" };
+
+  let admin;
+  try {
+    admin = createSupabaseAdminClient();
+  } catch {
+    return { ok: false, error: "Máy chủ chưa cấu hình khóa quản trị (SUPABASE_SERVICE_ROLE_KEY)." };
+  }
+
+  const uid = userId.data;
+  const [{ data: target }, { data: adminRoles }] = await Promise.all([
+    admin.from("profiles").select("id, full_name, email, is_active").eq("id", uid).eq("org_id", ctx.org_id).maybeSingle(),
+    admin.from("user_roles").select("user_id").eq("org_id", ctx.org_id).eq("role", "system_admin"),
+  ]);
+
+  const adminIds = [...new Set((adminRoles ?? []).map((r) => String(r.user_id)))];
+  let activeAdminCount = 0;
+  let targetIsActiveAdmin = false;
+  if (adminIds.length > 0) {
+    const { data: activeAdmins } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("org_id", ctx.org_id)
+      .eq("is_active", true)
+      .in("id", adminIds);
+    activeAdminCount = activeAdmins?.length ?? 0;
+    targetIsActiveAdmin = Boolean(activeAdmins?.some((a) => a.id === uid));
+  }
+
+  const check = validateStaffDeletion({
+    actorId: ctx.user_id,
+    targetId: uid,
+    canManageUsers: can(ctx, "users.manage"),
+    targetExistsInOrg: Boolean(target),
+    targetIsActiveAdmin,
+    activeAdminCount,
+  });
+  if (!check.ok) return { ok: false, error: check.error };
+
+  // Gỡ các khóa ngoại RESTRICT / NO ACTION trước khi xóa tài khoản (giữ lại chứng từ/video/công việc/tin nhắn với SET NULL).
+  const [reqReassign, decClear, payDel, advDel] = await Promise.all([
+    admin.from("price_change_requests").update({ requested_by: ctx.user_id }).eq("org_id", ctx.org_id).eq("requested_by", uid),
+    admin.from("price_change_requests").update({ decided_by: null }).eq("org_id", ctx.org_id).eq("decided_by", uid),
+    admin.from("payroll_lines").delete().eq("org_id", ctx.org_id).eq("user_id", uid),
+    admin.from("advances").delete().eq("org_id", ctx.org_id).eq("user_id", uid),
+  ]);
+  const prepError = reqReassign.error ?? decClear.error ?? payDel.error ?? advDel.error;
+  if (prepError) {
+    return { ok: false, error: "Không thể dọn dữ liệu liên kết của nhân sự: " + prepError.message };
+  }
+
+  const { error: delError } = await admin.auth.admin.deleteUser(uid);
+  if (delError) {
+    return { ok: false, error: "Không xóa được tài khoản: " + delError.message };
+  }
+
+  await admin.from("audit_logs").insert({
+    org_id: ctx.org_id,
+    actor_id: ctx.user_id,
+    action: "user.delete",
+    entity_type: "profile",
+    entity_id: uid,
+    details: { email: target!.email, full_name: target!.full_name },
+  });
+
+  revalidatePath("/nhan-su");
+  revalidatePath("/phong-ban");
+  return { ok: true, message: `Đã xóa vĩnh viễn nhân sự ${target!.full_name} (${target!.email}).` };
 }

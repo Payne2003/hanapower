@@ -4,7 +4,7 @@ import { csvCell } from "@/lib/pipeline";
 import { COLUMNS, DEFAULT_COLS, SEGMENTS, STAGE, TIER, TYPES, PRIORITY, sizeLabel, UUID_RE, type AccountRow, type ColKey } from "@/lib/account-ui";
 import { filterJson, parseAccountQuery } from "@/lib/accounts";
 import { formatDate } from "@/lib/dates";
-import { buildDailyExcelWorkbook, buildExcelWorkbook, excelFileResponse, type ExcelColumnSpec } from "@/lib/python-excel";
+import { buildDailyExcelWorkbook, buildExcelWorkbook, excelFileResponse, filterRowsByDay, type ExcelColumnSpec } from "@/lib/python-excel";
 
 export const runtime = "nodejs";
 
@@ -33,11 +33,7 @@ export async function GET(req: NextRequest) {
   });
   if (error) return new NextResponse("Không tải được dữ liệu", { status: 500 });
   const rawRows = ((data as { rows?: AccountRow[] } | null)?.rows ?? []) as AccountRow[];
-  const dayRe = /^\d{4}-\d{2}-\d{2}$/;
-  const singleDay = sp.ngay && dayRe.test(sp.ngay) ? sp.ngay : null;
-  const fromD = singleDay ?? (sp.tu && dayRe.test(sp.tu) ? sp.tu : null);
-  const toD = singleDay ?? (sp.den && dayRe.test(sp.den) ? sp.den : null);
-  const rows = (fromD || toD) ? rawRows.filter((r) => { const d = r.created_at.slice(0, 10); return (!fromD || d >= fromD) && (!toD || d <= toD); }) : rawRows;
+  const rows = filterRowsByDay(rawRows, { ngay: sp.ngay, fromDay: sp.tu, toDay: sp.den }, (r) => r.created_at);
   const money = rows.length ? rows[0]!.money_ok : false;
   const keys = (q.colsExplicit ? q.cols : DEFAULT_COLS).filter((k): k is ColKey => COLUMNS.some((c) => c.key === k && (money || !c.money)));
   const cols = ["name" as ColKey, ...keys.filter((k) => k !== "name")].map((k) => COLUMNS.find((c) => c.key === k)!);

@@ -4,7 +4,7 @@ import { csvCell } from "@/lib/pipeline";
 import { CHANNELS, CLASS, COLUMNS, DEFAULT_COLS, INFLUENCE, LEVELS, PRIORITY, STATUS, UUID_RE, type ColKey, type ContactRow } from "@/lib/contact-ui";
 import { contactFilterJson, parseContactQuery } from "@/lib/contacts";
 import { formatDate } from "@/lib/dates";
-import { buildDailyExcelWorkbook, buildExcelWorkbook, excelFileResponse, type ExcelColumnSpec } from "@/lib/python-excel";
+import { buildDailyExcelWorkbook, buildExcelWorkbook, excelFileResponse, filterRowsByDay, type ExcelColumnSpec } from "@/lib/python-excel";
 
 export const runtime = "nodejs";
 
@@ -52,11 +52,7 @@ export async function GET(req: NextRequest) {
   });
   if (error) return new NextResponse("Không tải được dữ liệu", { status: 500 });
   const rawRows = ((data as { rows?: ContactRow[] } | null)?.rows ?? []) as ContactRow[];
-  const dayRe = /^\d{4}-\d{2}-\d{2}$/;
-  const singleDay = sp.ngay && dayRe.test(sp.ngay) ? sp.ngay : null;
-  const fromD = singleDay ?? (sp.tu && dayRe.test(sp.tu) ? sp.tu : null);
-  const toD = singleDay ?? (sp.den && dayRe.test(sp.den) ? sp.den : null);
-  const rows = (fromD || toD) ? rawRows.filter((r) => { const d = r.created_at.slice(0, 10); return (!fromD || d >= fromD) && (!toD || d <= toD); }) : rawRows;
+  const rows = filterRowsByDay(rawRows, { ngay: sp.ngay, fromDay: sp.tu, toDay: sp.den }, (r) => r.created_at);
   const keys = (q.colsExplicit ? q.cols : DEFAULT_COLS);
   const cols = ["name" as ColKey, ...keys.filter((k) => k !== "name")].map((k) => COLUMNS.find((c) => c.key === k)!).filter(Boolean);
   const { error: aerr } = await supabase.rpc("log_contact_export", { p_count: rows.length, p_note: `${sp.dinhdang === "xlsx" ? "xlsx" : "csv"}: ${ids.length ? `${ids.length} dòng đã chọn` : req.nextUrl.search.slice(0, 230)}` });

@@ -4,7 +4,7 @@ import { csvCell } from "@/lib/pipeline";
 import { COLUMNS, DEFAULT_COLS, FORECAST_CAT, HEALTH, LOST_REASONS, OPP_PRIORITY, OPP_TYPES, UUID_RE, type ColKey, type OppRow } from "@/lib/opp-ui";
 import { oppFilterJson, parseOppQuery } from "@/lib/opportunities";
 import { formatDate } from "@/lib/dates";
-import { buildDailyExcelWorkbook, buildExcelWorkbook, excelFileResponse, type ExcelColumnSpec } from "@/lib/python-excel";
+import { buildDailyExcelWorkbook, buildExcelWorkbook, excelFileResponse, filterRowsByDay, type ExcelColumnSpec } from "@/lib/python-excel";
 
 export const runtime = "nodejs";
 
@@ -106,11 +106,7 @@ export async function GET(req: NextRequest) {
     const { data, error } = await supabase.rpc("opportunity_list", { p_q: q.q || null, p_view: q.view || null, p_f: oppFilterJson(q), p_mode: q.mode, p_archived: q.archived, p_ids: ids.length ? ids : null, p_sort: q.sort, p_dir: q.dir, p_limit: 5000, p_offset: 0, p_board: false, p_pipeline: q.pipeline || null });
     if (error) return new NextResponse("Không tải được dữ liệu", { status: 500 });
     const rawRows = ((data as { rows?: OppRow[] } | null)?.rows ?? []) as OppRow[];
-    const dayRe = /^\d{4}-\d{2}-\d{2}$/;
-    const singleDay = sp.ngay && dayRe.test(sp.ngay) ? sp.ngay : null;
-    const fromD = singleDay ?? (sp.tu && dayRe.test(sp.tu) ? sp.tu : null);
-    const toD = singleDay ?? (sp.den && dayRe.test(sp.den) ? sp.den : null);
-    const rows = (fromD || toD) ? rawRows.filter((r) => { const d = r.created_at.slice(0, 10); return (!fromD || d >= fromD) && (!toD || d <= toD); }) : rawRows;
+    const rows = filterRowsByDay(rawRows, { ngay: sp.ngay, fromDay: sp.tu, toDay: sp.den }, (r) => r.created_at);
     const cost = Boolean(me.permissions?.includes("opportunities.view_cost"));
     const keys = (q.colsExplicit ? q.cols : DEFAULT_COLS);
     const cols = ["name" as ColKey, ...keys.filter((k) => k !== "name")].map((k) => COLUMNS.find((c) => c.key === k)!).filter((c) => c && (cost || !c.cost));

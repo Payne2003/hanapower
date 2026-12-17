@@ -1,6 +1,9 @@
 "use client";
-import { useActionState, useEffect, useRef } from "react";
-import { createAccountAction, resetPasswordAction } from "@/app/(app)/nhan-su/actions";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
+import { createAccountAction, deleteAccountAction, resetPasswordAction } from "@/app/(app)/nhan-su/actions";
+import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/form";
 import { SubmitButton } from "@/components/submit-button";
 import { FormMessage } from "@/components/form-message";
@@ -56,5 +59,59 @@ export function PasswordResetForm({ userId }: { userId: string }) {
       </div>
       <FormMessage state={state} />
     </form>
+  );
+}
+
+export function DeleteStaffForm({ userId, fullName, email }: { userId: string; fullName: string; email: string }) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const [state, action] = useActionState(deleteAccountAction, null);
+
+  useEffect(() => {
+    if (!state?.ok) return;
+    router.replace("/nhan-su");
+    router.refresh();
+  }, [router, state]);
+
+  return (
+    <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3.5" data-testid="delete-staff-zone">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-sm font-semibold text-destructive">Xóa vĩnh viễn nhân viên</p>
+          <p className="text-xs text-muted-foreground">
+            Xóa hoàn toàn tài khoản đăng nhập, hồ sơ nhân sự, phân quyền và dòng lương/tạm ứng của nhân viên này. Hành động không thể hoàn tác.
+          </p>
+        </div>
+        {!confirming ? (
+          <Button type="button" size="sm" variant="destructive" data-testid="delete-staff-open" onClick={() => setConfirming(true)}>
+            <Trash2 className="size-3.5" aria-hidden />
+            Xóa vĩnh viễn
+          </Button>
+        ) : null}
+      </div>
+
+      {confirming ? (
+        <form action={action} className="mt-3 flex flex-col gap-2 border-t border-destructive/20 pt-3">
+          <input type="hidden" name="user_id" value={userId} />
+          <p className="text-xs font-medium text-foreground">
+            Xác nhận xóa vĩnh viễn <span className="font-semibold text-destructive">{fullName}</span> ({email})?
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <SubmitButton size="sm" variant="destructive" pendingText="Đang xóa…" data-testid="delete-staff-confirm">
+              <Trash2 className="size-3.5" aria-hidden />
+              Xác nhận xóa vĩnh viễn
+            </SubmitButton>
+            <Button type="button" size="sm" variant="outline" onClick={() => setConfirming(false)}>
+              Hủy
+            </Button>
+          </div>
+          <FormMessage state={state} />
+        </form>
+      ) : (
+        <div className="mt-2">
+          <FormMessage state={state} />
+        </div>
+      )}
+    </div>
   );
 }

@@ -14,7 +14,7 @@ import { EmptyState } from "@/components/ui/alert";
 import { RpcButton } from "@/components/rpc-button";
 import { RpcForm } from "@/components/rpc-form";
 import { RoleEditor } from "@/components/role-editor";
-import { PasswordResetForm } from "@/components/account-forms";
+import { DeleteStaffForm, PasswordResetForm } from "@/components/account-forms";
 import { DocumentUploadForm } from "@/components/hr/document-upload";
 import { DocRequests } from "@/components/hr/doc-requests";
 import { TABLE, THEAD } from "@/components/hr/ui";
@@ -288,6 +288,7 @@ export function StaffProfile({ d, tab, tabHref, today, timezone, selfId }: { d: 
             <RoleEditor userId={p.id} roles={d.roles} active={p.active} self={p.id === selfId} />
             <PasswordResetForm userId={p.id} />
           </div>
+          {p.id !== selfId ? <DeleteStaffForm userId={p.id} fullName={p.name} email={p.email} /> : null}
           <p className="text-xs text-muted-foreground">Mật khẩu và phiên đăng nhập do hệ thống xác thực quản lý; không hiển thị ở đây. Khóa tài khoản chặn đăng nhập và mọi truy cập dữ liệu ngay lập tức.</p>
         </CardContent></Card>
       ) : null}

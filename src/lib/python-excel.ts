@@ -710,6 +710,27 @@ export async function buildDailyExcelWorkbook(opts: {
   });
 }
 
+const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Lọc danh sách bản ghi theo 1 ngày cụ thể (`ngay`) hoặc khoảng ngày (`fromDay`..`toDay`). */
+export function filterRowsByDay<T>(
+  rows: T[],
+  opts: { ngay?: string | null; fromDay?: string | null; toDay?: string | null },
+  getDayIso: (row: T) => string | null | undefined,
+): T[] {
+  const single = opts.ngay && ISO_DAY_RE.test(opts.ngay) ? opts.ngay : null;
+  const fromD = single ?? (opts.fromDay && ISO_DAY_RE.test(opts.fromDay) ? opts.fromDay : null);
+  const toD = single ?? (opts.toDay && ISO_DAY_RE.test(opts.toDay) ? opts.toDay : null);
+  if (!fromD && !toD) return rows;
+  return rows.filter((row) => {
+    const d = (getDayIso(row) ?? "").trim().slice(0, 10);
+    if (!ISO_DAY_RE.test(d)) return false;
+    if (fromD && d < fromD) return false;
+    if (toD && d > toD) return false;
+    return true;
+  });
+}
+
 export function excelFileResponse(buffer: Buffer, filename: string): NextResponse {
   return new NextResponse(new Uint8Array(buffer), {
     headers: {

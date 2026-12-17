@@ -79,7 +79,6 @@ export function NotificationListener({ initialId }: {
     void unlock().then((ok) => { if (ok) stop(); }); // có trình duyệt cho phát luôn (ứng dụng đã cài, hay dùng)
     events.forEach((e) => document.addEventListener(e, onGesture, true));
     return stop;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

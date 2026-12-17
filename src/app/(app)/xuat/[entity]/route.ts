@@ -3,7 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { csvCell } from "@/lib/pipeline";
 import { entityBySlug, loadLookups, nameOf, STAGE_OPP, type Row } from "@/lib/entities";
 import { formatDate } from "@/lib/dates";
-import { buildDailyExcelWorkbook, buildExcelWorkbook, excelFileResponse, type ExcelColumnSpec } from "@/lib/python-excel";
+import { buildDailyExcelWorkbook, buildExcelWorkbook, excelFileResponse, filterRowsByDay, type ExcelColumnSpec } from "@/lib/python-excel";
 
 export const runtime = "nodejs";
 
@@ -37,11 +37,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ enti
   const extra = EXTRA[e.key] ?? [];
   const header = [...fields.map((x) => x.label.replace(/\s*\*$/, "")), ...extra.map((x) => x[0]), "Ngày tạo"];
   const allRows = (data ?? []) as Row[];
-  const dayRe = /^\d{4}-\d{2}-\d{2}$/;
-  const singleDay = sp.get("ngay") && dayRe.test(sp.get("ngay")!) ? sp.get("ngay")! : null;
-  const fromD = singleDay ?? (sp.get("tu") && dayRe.test(sp.get("tu")!) ? sp.get("tu")! : null);
-  const toD = singleDay ?? (sp.get("den") && dayRe.test(sp.get("den")!) ? sp.get("den")! : null);
-  const rawRows = (fromD || toD) ? allRows.filter((r) => { const d = String(r.created_at ?? "").slice(0, 10); return (!fromD || d >= fromD) && (!toD || d <= toD); }) : allRows;
+  const rawRows = filterRowsByDay(allRows, { ngay: sp.get("ngay"), fromDay: sp.get("tu"), toDay: sp.get("den") }, (r) => String(r.created_at ?? ""));
   const rows = rawRows.map((r) => [
     ...fields.map((fl) => {
       const v = r[fl.name];
