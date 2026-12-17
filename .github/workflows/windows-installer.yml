@@ -29,6 +29,9 @@ jobs:
       - name: Cài thư viện
         run: npm ci --no-audit --no-fund
 
+      - name: Cài Python XlsxWriter
+        run: sudo apt-get update -q && sudo apt-get install -y -q python3-xlsxwriter
+
       - name: Kiểm tra kiểu, lint, kiểm thử đơn vị
         run: |
           npm run typecheck

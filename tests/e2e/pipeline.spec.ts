@@ -132,16 +132,22 @@ test("quy trình đầy đủ từ ý tưởng đến đăng kênh", async ({ br
   await expect(leader.getByTestId("history")).toContainText("Editor yêu cầu bổ sung");
   await expect(leader.getByTestId("history")).toContainText("Yêu cầu sửa");
 
-  // 8) Báo cáo tháng có video + xuất CSV đúng cột của bảng gốc
+  // 8) Báo cáo tháng có video + xuất CSV & Excel (Python + XlsxWriter, gồm bản chia theo từng ngày)
   await leader.goto("/bao-cao?xem=bang");
   await expect(leader.getByTestId("video-row").filter({ hasText: code })).toContainText("Đã đăng");
-  const [download] = await Promise.all([leader.waitForEvent("download"), leader.getByRole("link", { name: /Xuất Excel/ }).click()]);
-  const path = await download.path();
+  const [downloadCsv] = await Promise.all([leader.waitForEvent("download"), leader.getByRole("link", { name: "Xuất CSV" }).click()]);
+  const pathCsv = await downloadCsv.path();
   const { readFileSync } = await import("node:fs");
-  const csv = readFileSync(path!, "utf8");
+  const csv = readFileSync(pathCsv!, "utf8");
   expect(csv.charCodeAt(0)).toBe(0xfeff);
   expect(csv).toContain("Mã dự án,Tên dự án / video,Content phụ trách,Nguồn thật,Video AI");
   expect(csv).toContain(`${code},${title},Hiếu,Hoàn thành,Hoàn thành,Hoàn thành,Hoàn thành`);
+  const [downloadXlsx] = await Promise.all([leader.waitForEvent("download"), leader.getByRole("link", { name: "Xuất Excel", exact: true }).click()]);
+  const xlsxBuf = readFileSync((await downloadXlsx.path())!);
+  expect(xlsxBuf.subarray(0, 2).toString("ascii")).toBe("PK");
+  const [downloadDaily] = await Promise.all([leader.waitForEvent("download"), leader.getByTestId("export-xlsx-daily").click()]);
+  const dailyBuf = readFileSync((await downloadDaily.path())!);
+  expect(dailyBuf.subarray(0, 2).toString("ascii")).toBe("PK");
 });
 
 test("Editor không thấy nút thao tác của bước không thuộc mình", async ({ browser }) => {

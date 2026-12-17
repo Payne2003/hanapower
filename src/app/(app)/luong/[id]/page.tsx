@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download, FileSpreadsheet } from "lucide-react";
 import { requireContext, can } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadLookups, nameOf, type Row } from "@/lib/entities";
@@ -46,7 +46,7 @@ export default async function PayrollPeriodPage({ params }: { params: Promise<{ 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-5">
       <Link href="/luong" className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" aria-hidden />Bảng lương</Link>
-      <PageHeader title={`Bảng lương tháng ${p.month}/${p.year}`} eyebrow={`Công chuẩn ${p.standard_days} · Bảo hiểm ${p.insurance_rate}%`} actions={<>{badge(PAYROLL, st)}{view ? <a href={`/luong/${id}/xuat`} className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-muted"><Download className="size-4" aria-hidden />Xuất Excel</a> : null}</>} />
+      <PageHeader title={`Bảng lương tháng ${p.month}/${p.year}`} eyebrow={`Công chuẩn ${p.standard_days} · Bảo hiểm ${p.insurance_rate}%`} actions={<>{badge(PAYROLL, st)}{view ? <><a href={`/luong/${id}/xuat`} className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-muted" data-testid="export-payroll-csv"><Download className="size-4" aria-hidden />Xuất CSV</a><a href={`/luong/${id}/xuat?dinhdang=xlsx`} className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-medium hover:bg-muted" data-testid="export-payroll-xlsx"><FileSpreadsheet className="size-4" aria-hidden />Xuất Excel</a></> : null}</>} />
       {view ? (
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard label="Số người" value={rows.length} tone="slate" /><StatCard label="Tổng lương theo công" value={money(sum("base_pay"))} tone="sky" />

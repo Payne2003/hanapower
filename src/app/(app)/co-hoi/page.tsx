@@ -76,6 +76,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
         actions={<>
           {caps.export ? <a href={exportBase} className={btn} data-testid="export-csv"><Download className="size-4" aria-hidden />Xuất CSV</a> : null}
           {caps.export ? <a href={`${exportBase}${exportBase.includes("?") ? "&" : "?"}dinhdang=xlsx`} className={btn} data-testid="export-xlsx"><FileSpreadsheet className="size-4" aria-hidden />Xuất Excel</a> : null}
+          {caps.export ? <a href={`${exportBase}${exportBase.includes("?") ? "&" : "?"}dinhdang=xlsx&theongay=1`} className={btn} data-testid="export-xlsx-daily"><FileSpreadsheet className="size-4" aria-hidden />Excel theo ngày</a> : null}
           <Link href="/co-hoi/bao-cao" className={btn} data-testid="open-report"><BarChart3 className="size-4" aria-hidden />Báo cáo</Link>
           {can(ctx, "opportunities.pipeline_config") || can(ctx, "opportunities.automation") ? <Link href="/co-hoi/cau-hinh" className={btn} data-testid="open-settings"><Settings2 className="size-4" aria-hidden />Cấu hình</Link> : null}
           {caps.archive ? <Link href={P({ archived: !q.archived })} className={btn} data-testid="toggle-archived"><Archive className="size-4" aria-hidden />{q.archived ? "Đang xem: Lưu trữ" : "Lưu trữ"}</Link> : null}

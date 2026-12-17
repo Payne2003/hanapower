@@ -11,23 +11,27 @@ import { PIPELINE } from "@/lib/labels";
 import { PageHeader, StatCard, Avatar } from "@/components/ui/page-header";
 import { ChevronLeft, ChevronRight, Clapperboard, Send, BadgeCheck, RotateCcw, Scissors, PenLine, CheckCircle2, AlarmClock } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { Download } from "lucide-react";
+import { Download, FileSpreadsheet } from "lucide-react";
 import type { Video } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Báo cáo tháng" };
 
-export default async function ReportPage({ searchParams }: { searchParams: Promise<{ thang?: string; xem?: string; chon?: string }> }) {
-  const { thang, xem, chon } = await searchParams;
+export default async function ReportPage({ searchParams }: { searchParams: Promise<{ thang?: string; ngay?: string; xem?: string; chon?: string }> }) {
+  const { thang, ngay, xem, chon } = await searchParams;
   const peopleP = getPeople();
   // Tránh lỗi 'unhandled rejection' nếu trang chuyển hướng trước khi dùng tới (vẫn ném lỗi khi await).
   peopleP.catch(() => undefined);
   const ctx = await requireContext();
-  const month = thang && /^\d{4}-\d{2}$/.test(thang) ? thang : ctx.today.slice(0, 7);
-  const [videos, people] = await Promise.all([getVideos(monthRange(month)), peopleP]);
+  const day = ngay && /^\d{4}-\d{2}-\d{2}$/.test(ngay) ? ngay : null;
+  const month = day ? day.slice(0, 7) : thang && /^\d{4}-\d{2}$/.test(thang) ? thang : ctx.today.slice(0, 7);
+  const range = day ? { from: day, to: day } : monthRange(month);
+  const [videos, people] = await Promise.all([getVideos(range), peopleP]);
   const names = new Map(people.map((p) => [p.id, p.full_name]));
   const kpi = monthlyKpi(videos, ctx.today);
   const label = `${month.slice(5)}/${month.slice(0, 4)}`;
-  // Mặc định Kanban như trang Video; bảng đầy đủ cột (kiểu Google Sheet) vẫn mở được bằng ?xem=bang và có trong tệp xuất CSV.
+  const dayLabel = day ? `${day.slice(8, 10)}/${day.slice(5, 7)}/${day.slice(0, 4)}` : null;
+  const exportQuery = day ? `ngay=${day}` : `thang=${month}`;
+  // Mặc định Kanban như trang Video; bảng đầy đủ cột (kiểu Google Sheet) vẫn mở được bằng ?xem=bang và có trong tệp xuất CSV/Excel.
   const kanban = xem !== "bang";
   const info: Record<string, PersonInfo> = Object.fromEntries(people.map((p) => [p.id, { name: p.full_name, avatarVersion: p.avatar_updated_at ?? null }]));
   const opt = (role: "content" | "editor") => people.filter((p) => p.is_active && p.roles.includes(role)).map((p) => ({ id: p.id, name: p.full_name }));
@@ -46,7 +50,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
       <PageHeader
-        title={`Báo cáo tháng ${label}`}
+        title={dayLabel ? `Báo cáo ngày ${dayLabel}` : `Báo cáo tháng ${label}`}
         description="Tổng hợp theo ngày báo cáo của video — thay cho các tab t11, t12… trong Google Sheet."
         actions={
           <>
@@ -55,7 +59,15 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
               <span className="grid place-items-center border-x px-3 text-sm font-medium">{label}</span>
               <Link aria-label="Tháng sau" className="grid h-10 w-10 place-items-center rounded-r-lg hover:bg-muted" href={`/bao-cao?thang=${shiftMonth(month, 1)}`}><ChevronRight className="size-4" /></Link>
             </div>
-            <a className={buttonVariants()} href={`/bao-cao/xuat?thang=${month}`} download><Download aria-hidden /> Xuất Excel (CSV)</a>
+            <form method="get" action="/bao-cao" className="inline-flex items-center gap-1.5">
+              {xem ? <input type="hidden" name="xem" value={xem} /> : null}
+              <input type="date" name="ngay" defaultValue={day ?? ""} aria-label="Lọc theo ngày" className="h-10 rounded-lg border bg-card px-2.5 text-sm" />
+              <button type="submit" className={buttonVariants({ variant: "outline" })}>Xem ngày</button>
+              {day ? <Link className={buttonVariants({ variant: "ghost" })} href={`/bao-cao?thang=${month}${xem ? `&xem=${xem}` : ""}`}>Cả tháng</Link> : null}
+            </form>
+            <a className={buttonVariants({ variant: "outline" })} href={`/bao-cao/xuat?${exportQuery}`} download><Download aria-hidden /> Xuất CSV</a>
+            <a className={buttonVariants()} href={`/bao-cao/xuat?${exportQuery}&dinhdang=xlsx`} download><FileSpreadsheet aria-hidden /> Xuất Excel</a>
+            {!day ? <a className={buttonVariants({ variant: "outline" })} href={`/bao-cao/xuat?thang=${month}&dinhdang=xlsx&theongay=1`} download data-testid="export-xlsx-daily"><FileSpreadsheet aria-hidden /> Excel theo ngày</a> : null}
           </>
         }
       />

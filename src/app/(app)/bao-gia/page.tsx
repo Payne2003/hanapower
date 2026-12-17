@@ -58,6 +58,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
         actions={<>
           {canExport ? <a href={exportBase} className={btn} data-testid="export-csv"><Download className="size-4" aria-hidden />Xuất CSV</a> : null}
           {canExport ? <a href={`${exportBase}${exportBase.includes("?") ? "&" : "?"}dinhdang=xlsx`} className={btn} data-testid="export-xlsx"><FileSpreadsheet className="size-4" aria-hidden />Xuất Excel</a> : null}
+          {canExport ? <a href={`${exportBase}${exportBase.includes("?") ? "&" : "?"}dinhdang=xlsx&theongay=1`} className={btn} data-testid="export-xlsx-daily"><FileSpreadsheet className="size-4" aria-hidden />Excel theo ngày</a> : null}
           <Link href={P({ ver: q.ver === "all" ? "latest" : "all" })} className={cn(btn, q.ver === "all" && "border-primary text-primary")} data-testid="toggle-versions"><Layers className="size-4" aria-hidden />{q.ver === "all" ? "Đang xem mọi phiên bản" : "Chỉ bản mới nhất"}</Link>
           {can(ctx, "sales.config") ? <Link href="/bao-gia/cau-hinh" className={btn} data-testid="open-settings"><Settings2 className="size-4" aria-hidden />Cấu hình</Link> : null}
         </>} />

@@ -11,6 +11,15 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/bao-gia/[id]/pdf": ["./assets/fonts/**/*", "./node_modules/pdfkit/js/data/**/*"],
     "/hop-dong/[id]/pdf": ["./assets/fonts/**/*", "./node_modules/pdfkit/js/data/**/*"],
+    "/don-hang/xuat": ["./scripts/excel_export.py"],
+    "/bao-gia/xuat": ["./scripts/excel_export.py"],
+    "/hop-dong/xuat": ["./scripts/excel_export.py"],
+    "/bao-cao-ban-hang/xuat": ["./scripts/excel_export.py"],
+    "/co-hoi/xuat": ["./scripts/excel_export.py"],
+    "/lien-he/xuat": ["./scripts/excel_export.py"],
+    "/nhap-khach-hang/[kind]/mau": ["./scripts/excel_export.py"],
+    "/luong/[id]/xuat": ["./scripts/excel_export.py"],
+    "/bao-cao/xuat": ["./scripts/excel_export.py"],
   },
   async headers() {
     return [

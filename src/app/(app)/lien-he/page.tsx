@@ -88,6 +88,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
         actions={<>
           {caps.export ? <a href={exportBase} className={btn} data-testid="export-csv"><Download className="size-4" aria-hidden />Xuất CSV</a> : null}
           {caps.export ? <a href={`${exportBase}${exportBase.includes("?") ? "&" : "?"}dinhdang=xlsx`} className={btn} data-testid="export-xlsx"><FileSpreadsheet className="size-4" aria-hidden />Xuất Excel</a> : null}
+          {caps.export ? <a href={`${exportBase}${exportBase.includes("?") ? "&" : "?"}dinhdang=xlsx&theongay=1`} className={btn} data-testid="export-xlsx-daily"><FileSpreadsheet className="size-4" aria-hidden />Excel theo ngày</a> : null}
           {canWrite ? <Link href="/nhap-khach-hang/lien-he" className={btn} data-testid="import-excel"><FileSpreadsheet className="size-4" aria-hidden />Nhập từ Excel</Link> : null}
           {can(ctx, "contacts.merge") ? <Link href="/lien-he/trung-lap" className={btn} data-testid="open-dups"><Copy className="size-4" aria-hidden />Trùng lặp{kpis.duplicate ? <span className="rounded-full bg-amber-100 px-1.5 text-xs text-amber-800">{kpis.duplicate}</span> : null}</Link> : null}
           <Link href="/lien-he/bao-cao" className={btn} data-testid="open-report"><BarChart3 className="size-4" aria-hidden />Báo cáo</Link>

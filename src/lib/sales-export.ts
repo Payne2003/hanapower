@@ -1,11 +1,17 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import ExcelJS from "exceljs";
 import { csvCell } from "@/lib/pipeline";
+import { formatDate } from "@/lib/dates";
+import {
+  buildDailyExcelWorkbook,
+  buildExcelWorkbook,
+  excelFileResponse,
+  type ExcelColumnSpec,
+  type ExcelColumnType,
+} from "@/lib/python-excel";
 import { fmtDate, fmtDateTime, type ColDef, type ListCfg } from "@/lib/sales-ui";
 
-// Xuất danh sách doanh nghiệp (CSV UTF-8 BOM / Excel): quyền crm.export kiểm tra + ghi nhật ký ở CSDL (log_sales_export); chống chèn công thức (= + - @).
-const safe = (v: string | number): string | number => (typeof v === "string" && /^[=+\-@\t\r\n]/.test(v) ? `'${v}` : v);
+// Xuất danh sách doanh nghiệp (CSV UTF-8 BOM / Excel qua Python + XlsxWriter): quyền crm.export kiểm tra + ghi nhật ký ở CSDL; chống chèn công thức (= + - @).
 export function cellValue(c: ColDef, r: Record<string, unknown>, cfg: ListCfg): string | number {
   const v = r[c.key];
   if (v === null || v === undefined || v === "") return "";
@@ -18,18 +24,66 @@ export function cellValue(c: ColDef, r: Record<string, unknown>, cfg: ListCfg): 
     default: return String(v);
   }
 }
-export async function sendExport(opts: { cfg: ListCfg; rows: Record<string, unknown>[]; cols: string[]; costOk: boolean; xlsx: boolean; note: string; log: (count: number, note: string) => Promise<boolean>; sheet: string; file: string }): Promise<NextResponse> {
+
+function defaultDayIso(r: Record<string, unknown>): string | null {
+  const raw = r.created_at ?? r.start_date ?? r.effective_date ?? r.sent_at ?? r.occurred_on ?? null;
+  if (!raw) return null;
+  const s = String(raw).trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+}
+
+export async function sendExport(opts: {
+  cfg: ListCfg;
+  rows: Record<string, unknown>[];
+  cols: string[];
+  costOk: boolean;
+  xlsx: boolean;
+  byDay?: boolean;
+  dateOf?: (r: Record<string, unknown>) => string | null;
+  note: string;
+  log: (count: number, note: string) => Promise<boolean>;
+  sheet: string;
+  file: string;
+}): Promise<NextResponse> {
   const { cfg, rows, costOk } = opts;
   const keys = [cfg.fixedCol, ...opts.cols.filter((k) => k !== cfg.fixedCol)];
   const cols = keys.map((k) => cfg.cols.find((c) => c.key === k)).filter((c): c is ColDef => Boolean(c) && (costOk || !c!.cost));
-  const header = cols.map((c) => c.label); const body = rows.map((r) => cols.map((c) => cellValue(c, r, cfg)));
-  if (!(await opts.log(body.length, `${opts.xlsx ? "xlsx" : "csv"}: ${opts.note}`))) return new NextResponse("Bạn không có quyền xuất dữ liệu", { status: 403 });
+  const header = cols.map((c) => c.label);
+  const body = rows.map((r) => cols.map((c) => cellValue(c, r, cfg)));
+  if (!(await opts.log(body.length, `${opts.xlsx ? (opts.byDay ? "xlsx theo ngày" : "xlsx") : "csv"}: ${opts.note}`))) {
+    return new NextResponse("Bạn không có quyền xuất dữ liệu", { status: 403 });
+  }
   const stamp = new Date().toISOString().slice(0, 10);
   if (opts.xlsx) {
-    const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet(opts.sheet);
-    ws.addRow(header).font = { bold: true }; for (const r of body) ws.addRow(r.map(safe)); ws.columns.forEach((c) => { c.width = 20; });
-    return new NextResponse(Buffer.from(await wb.xlsx.writeBuffer()), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${opts.file}-${stamp}.xlsx"`, "Cache-Control": "no-store" } });
+    const cleanNote = opts.note.replace(/^\?/, "").trim();
+    const columns: ExcelColumnSpec[] = cols.map((c) => ({
+      label: c.label,
+      type: (c.type ?? "text") as ExcelColumnType,
+      sum: c.type === "money",
+    }));
+    if (opts.byDay) {
+      const getDay = opts.dateOf ?? defaultDayIso;
+      const buf = await buildDailyExcelWorkbook({
+        title: `HANA MEDIA — ${opts.sheet.toUpperCase()}`,
+        subtitlePrefix: `Xuất ngày ${formatDate(stamp)}${cleanNote ? ` · ${cleanNote}` : ""}`,
+        columns,
+        items: rows.map((r, idx) => ({ dayIso: getDay(r), row: body[idx]! })),
+      });
+      return excelFileResponse(buf, `${opts.file}-theo-ngay-${stamp}.xlsx`);
+    }
+    const buf = await buildExcelWorkbook({
+      mode: "report",
+      sheet: opts.sheet,
+      title: `HANA MEDIA — ${opts.sheet.toUpperCase()}`,
+      subtitle: `Xuất ngày ${formatDate(stamp)} · ${body.length} dòng${cleanNote ? ` · ${cleanNote}` : ""}`,
+      columns,
+      rows: body,
+      showTotals: true,
+      freezeHeader: true,
+      autoFilter: true,
+    });
+    return excelFileResponse(buf, `${opts.file}-${stamp}.xlsx`);
   }
-  const csv = "﻿" + [header, ...body].map((row) => row.map((x) => (typeof x === "number" ? String(x) : csvCell(x))).join(",")).join("\r\n");
+  const csv = "\uFEFF" + [header, ...body].map((row) => row.map((x) => (typeof x === "number" ? String(x) : csvCell(x))).join(",")).join("\r\n");
   return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${opts.file}-${stamp}.csv"`, "Cache-Control": "no-store" } });
 }

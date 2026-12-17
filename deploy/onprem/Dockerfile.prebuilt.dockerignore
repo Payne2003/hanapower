@@ -2,3 +2,4 @@
 !.next/standalone
 !.next/static
 !public
+!scripts/excel_export.py

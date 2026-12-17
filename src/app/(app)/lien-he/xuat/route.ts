@@ -1,16 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
-import ExcelJS from "exceljs";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { csvCell } from "@/lib/pipeline";
 import { CHANNELS, CLASS, COLUMNS, DEFAULT_COLS, INFLUENCE, LEVELS, PRIORITY, STATUS, UUID_RE, type ColKey, type ContactRow } from "@/lib/contact-ui";
 import { contactFilterJson, parseContactQuery } from "@/lib/contacts";
 import { formatDate } from "@/lib/dates";
+import { buildDailyExcelWorkbook, buildExcelWorkbook, excelFileResponse, type ExcelColumnSpec } from "@/lib/python-excel";
 
 export const runtime = "nodejs";
 
-// Xuất liên hệ ra CSV (UTF-8 có BOM) hoặc Excel theo đúng bộ lọc / dòng đã chọn / cột đã chọn.
+// Xuất liên hệ ra CSV (UTF-8 có BOM) hoặc Excel (Python + XlsxWriter) theo đúng bộ lọc / dòng đã chọn / cột đã chọn.
 // Quyền: cần crm.export (kiểm tra ở CSDL qua log_contact_export, đồng thời ghi nhật ký) và chỉ thấy liên hệ trong phạm vi của mình.
-// Ô bắt đầu bằng = + - @ (hoặc tab / xuống dòng) được chống chèn công thức. Ngày sinh không bao giờ được xuất.
+// Ngày sinh không bao giờ được xuất.
 const val = (r: ContactRow, k: ColKey): string | number => {
   switch (k) {
     case "code": return r.code; case "name": return r.full_name; case "nickname": return r.nickname ?? ""; case "company": return r.account_name ?? ""; case "industry": return r.industry_name ?? "";
@@ -27,7 +27,15 @@ const val = (r: ContactRow, k: ColKey): string | number => {
     case "labels": return (r.labels ?? []).map((l) => l.name).join("; ");
   }
 };
-const safe = (v: string | number): string | number => (typeof v === "string" && /^[=+\-@\t\r\n]/.test(v) ? `'${v}` : v);
+
+function contactColSpec(k: ColKey, label: string): ExcelColumnSpec {
+  if (k === "phone" || k === "phone2") return { label, type: "text", numFmt: "@" };
+  if (k === "opps") return { label, type: "number", sum: true };
+  if (k === "completeness") return { label, type: "pct" };
+  if (k === "inf_score" || k === "eng_score") return { label, type: "number" };
+  if (["interaction", "care", "created", "updated"].includes(k)) return { label, type: "date" };
+  return { label, type: "text" };
+}
 
 export async function GET(req: NextRequest) {
   const supabase = await createSupabaseServerClient();
@@ -51,14 +59,29 @@ export async function GET(req: NextRequest) {
   const stamp = new Date().toISOString().slice(0, 10);
 
   if (sp.dinhdang === "xlsx") {
-    const wb = new ExcelJS.Workbook();
-    const ws = wb.addWorksheet("Liên hệ");
-    ws.addRow(cols.map((c) => c.label)).font = { bold: true };
-    for (const r of rows) ws.addRow(cols.map((c) => safe(val(r, c.key))));
-    ws.columns.forEach((c) => { c.width = 20; });
-    const buf = Buffer.from(await wb.xlsx.writeBuffer());
-    return new NextResponse(buf, { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="lien-he-${stamp}.xlsx"`, "Cache-Control": "no-store" } });
+    const excelCols = cols.map((c) => contactColSpec(c.key, c.label));
+    if (sp.theongay === "1") {
+      const buf = await buildDailyExcelWorkbook({
+        title: "HANA MEDIA — DANH SÁCH LIÊN HỆ",
+        subtitlePrefix: `Xuất ngày ${formatDate(stamp)}`,
+        columns: excelCols,
+        items: rows.map((r) => ({ dayIso: r.created_at.slice(0, 10), row: cols.map((c) => val(r, c.key)) })),
+      });
+      return excelFileResponse(buf, `lien-he-theo-ngay-${stamp}.xlsx`);
+    }
+    const buf = await buildExcelWorkbook({
+      mode: "report",
+      sheet: "Liên hệ",
+      title: "HANA MEDIA — DANH SÁCH LIÊN HỆ",
+      subtitle: `Xuất ngày ${formatDate(stamp)} · ${rows.length} dòng`,
+      columns: excelCols,
+      rows: rows.map((r) => cols.map((c) => val(r, c.key))),
+      showTotals: true,
+      freezeHeader: true,
+      autoFilter: true,
+    });
+    return excelFileResponse(buf, `lien-he-${stamp}.xlsx`);
   }
-  const csv = "﻿" + [cols.map((c) => c.label), ...rows.map((r) => cols.map((c) => val(r, c.key)))].map((row) => row.map((x) => (typeof x === "number" ? String(x) : csvCell(x))).join(",")).join("\r\n");
+  const csv = "\uFEFF" + [cols.map((c) => c.label), ...rows.map((r) => cols.map((c) => val(r, c.key)))].map((row) => row.map((x) => (typeof x === "number" ? String(x) : csvCell(x))).join(",")).join("\r\n");
   return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="lien-he-${stamp}.csv"`, "Cache-Control": "no-store" } });
 }

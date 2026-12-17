@@ -66,6 +66,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         actions={<>
           {canExport ? <a href={exportBase} className={btn} data-testid="export-csv"><Download className="size-4" aria-hidden />Xuất CSV</a> : null}
           {canExport ? <a href={`${exportBase}${exportBase.includes("?") ? "&" : "?"}dinhdang=xlsx`} className={btn} data-testid="export-xlsx"><FileSpreadsheet className="size-4" aria-hidden />Xuất Excel</a> : null}
+          {canExport ? <a href={`${exportBase}${exportBase.includes("?") ? "&" : "?"}dinhdang=xlsx&theongay=1`} className={btn} data-testid="export-xlsx-daily"><FileSpreadsheet className="size-4" aria-hidden />Excel theo ngày</a> : null}
           <Link href="/don-hang/san-xuat" className={btn} data-testid="open-production"><Factory className="size-4" aria-hidden />Bảng sản xuất</Link>
           <Link href="/don-hang/ban-giao" className={btn} data-testid="open-delivery"><Truck className="size-4" aria-hidden />Trung tâm bàn giao</Link>
           <Link href="/don-hang/tai-cong-viec" className={btn} data-testid="open-workload"><Users className="size-4" aria-hidden />Tải công việc</Link>

@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
   const q = parseListQuery(sp, cfg, me.user_id ?? "");
   const ids = (sp.ids ?? "").split(",").filter((x) => UUID_RE.test(x)).slice(0, 2000);
   const list = await getContractList(q, cfg, { ids: ids.length ? ids : undefined, all: true });
-  return sendExport({ cfg, rows: list.rows, cols: q.cols, costOk: Boolean(me.permissions?.includes("contracts.view_cost")), xlsx: sp.dinhdang === "xlsx", sheet: "Hợp đồng", file: "hop-dong",
+  return sendExport({ cfg, rows: list.rows, cols: q.cols, costOk: Boolean(me.permissions?.includes("contracts.view_cost")), xlsx: sp.dinhdang === "xlsx", byDay: sp.theongay === "1", sheet: "Hợp đồng", file: "hop-dong",
     note: ids.length ? `${ids.length} dòng đã chọn` : req.nextUrl.search.slice(0, 230),
     log: async (count, note) => !(await supabase.rpc("log_sales_export", { p_module: "contract", p_count: count, p_note: note })).error });
 }

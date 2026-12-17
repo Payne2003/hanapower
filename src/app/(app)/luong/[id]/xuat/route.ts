@@ -1,9 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { csvCell } from "@/lib/pipeline";
+import { buildExcelWorkbook, excelFileResponse, type ExcelColumnSpec } from "@/lib/python-excel";
 
-// Bảng lương theo kỳ → CSV UTF-8 có BOM. Chỉ người có quyền xem lương; kế toán dùng để chi trả.
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export const runtime = "nodejs";
+
+// Bảng lương theo kỳ → CSV UTF-8 có BOM hoặc Excel (Python + XlsxWriter). Chỉ người có quyền xem lương; kế toán dùng để chi trả.
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new NextResponse("Mã không hợp lệ", { status: 400 });
   const supabase = await createSupabaseServerClient();
@@ -26,6 +29,42 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     const u = pn.get(l.user_id as string), b = bank.get(l.user_id as string);
     return [i + 1, u?.full_name ?? "", u?.email ?? "", l.base_salary, l.worked_days, p.standard_days, l.base_pay, l.allowances, l.bonuses, l.insurance, l.tax, l.deductions, l.net_pay, b?.bank_name ?? "", b?.account_no ?? "", b?.account_name ?? "", l.note ?? ""];
   });
-  const csv = "﻿" + [header, ...rows].map((r) => r.map((x) => (typeof x === "number" ? String(x) : csvCell(x))).join(",")).join("\r\n");
-  return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="bang-luong-${p.year}-${String(p.month).padStart(2, "0")}.csv"`, "Cache-Control": "no-store" } });
+  const monthStr = `${p.year}-${String(p.month).padStart(2, "0")}`;
+
+  if (req.nextUrl.searchParams.get("dinhdang") === "xlsx") {
+    const columns: ExcelColumnSpec[] = [
+      { label: "STT", type: "number" },
+      { label: "Họ tên", type: "text" },
+      { label: "Email", type: "text" },
+      { label: "Lương cơ bản", type: "money", sum: true },
+      { label: "Công thực tế", type: "number" },
+      { label: "Công chuẩn", type: "number" },
+      { label: "Lương theo công", type: "money", sum: true },
+      { label: "Phụ cấp", type: "money", sum: true },
+      { label: "Thưởng", type: "money", sum: true },
+      { label: "Bảo hiểm", type: "money", sum: true },
+      { label: "Thuế TNCN", type: "money", sum: true },
+      { label: "Khấu trừ khác", type: "money", sum: true },
+      { label: "Thực nhận", type: "money", sum: true },
+      { label: "Ngân hàng", type: "text" },
+      { label: "Số tài khoản", type: "text", numFmt: "@" },
+      { label: "Chủ tài khoản", type: "text" },
+      { label: "Ghi chú", type: "text" },
+    ];
+    const buf = await buildExcelWorkbook({
+      mode: "report",
+      sheet: `Lương ${String(p.month).padStart(2, "0")}-${p.year}`,
+      title: `HANA MEDIA — BẢNG LƯƠNG THÁNG ${String(p.month).padStart(2, "0")}/${p.year}`,
+      subtitle: `Công chuẩn ${p.standard_days} ngày · Bảo hiểm ${p.insurance_rate}% · ${rows.length} nhân sự`,
+      columns,
+      rows,
+      showTotals: true,
+      freezeHeader: true,
+      autoFilter: true,
+    });
+    return excelFileResponse(buf, `bang-luong-${monthStr}.xlsx`);
+  }
+
+  const csv = "\uFEFF" + [header, ...rows].map((r) => r.map((x) => (typeof x === "number" ? String(x) : csvCell(x))).join(",")).join("\r\n");
+  return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="bang-luong-${monthStr}.csv"`, "Cache-Control": "no-store" } });
 }
