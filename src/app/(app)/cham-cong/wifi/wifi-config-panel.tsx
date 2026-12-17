@@ -28,6 +28,7 @@ import {
   guessDeviceKind,
   isRandomizedMac,
   isValidGps,
+  normalizeMac,
 } from "@/lib/wifi-attendance";
 import {
   approveOfficeRouterAction,
@@ -136,6 +137,7 @@ export function WifiConfigPanel({
   const [assignState, assignAction, assignPending] = useActionState(assignWifiDeviceAction, null);
   const [freshToken, setFreshToken] = useState<string | null>(null);
   const [routerNameDraft, setRouterNameDraft] = useState<Record<string, string>>({});
+  const [manualMacInput, setManualMacInput] = useState("");
   const [tokenError, setTokenError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [quickAssignUser, setQuickAssignUser] = useState<Record<string, string>>({});
@@ -952,8 +954,32 @@ export function WifiConfigPanel({
                   ))}
                 </Select>
               </Field>
-              <Field label="Địa chỉ MAC điện thoại" htmlFor="manual_mac">
-                <Input id="manual_mac" name="mac_address" placeholder="AA:BB:CC:DD:EE:FF" required />
+              <Field
+                label="Địa chỉ MAC điện thoại"
+                htmlFor="manual_mac"
+                hint={
+                  manualMacInput.trim()
+                    ? (() => {
+                        const norm = normalizeMac(manualMacInput);
+                        if (!norm) return "Chưa đủ 12 ký tự hex (vd AA:BB:CC:DD:EE:FF).";
+                        return isRandomizedMac(norm)
+                          ? `Chuẩn hóa: ${norm} · ⚠️ MAC ngẫu nhiên (nhắc tắt Địa chỉ Wi-Fi riêng tư)`
+                          : `Chuẩn hóa: ${norm}`;
+                      })()
+                    : "Tự sửa lỗi gõ Unikey (đ→dd, â→aa, ê→ee)."
+                }
+              >
+                <Input
+                  id="manual_mac"
+                  name="mac_address"
+                  value={manualMacInput}
+                  onChange={(e) => setManualMacInput(e.target.value)}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder="AA:BB:CC:DD:EE:FF"
+                  required
+                />
               </Field>
               <Field label="Tên gợi nhớ" htmlFor="manual_label">
                 <Input id="manual_label" name="device_label" placeholder="Ví dụ: iPhone 15 - Minh" />

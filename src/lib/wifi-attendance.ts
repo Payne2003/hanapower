@@ -20,14 +20,36 @@ export type ScannedArpDevice = {
   hostname?: string;
 };
 
+const TELEX_HEX_MAP: Record<string, string> = {
+  đ: "dd",
+  Đ: "DD",
+  â: "aa",
+  Â: "AA",
+  ê: "ee",
+  Ê: "EE",
+  à: "af",
+  À: "AF",
+  è: "ef",
+  È: "EF",
+  ầ: "aaf",
+  Ầ: "AAF",
+  ề: "eef",
+  Ề: "EEF",
+};
+
+function undoVietnameseTelexHex(raw: string): string {
+  return raw.replace(/[đĐâÂêÊàÀèÈầẦềỀ]/g, (ch) => TELEX_HEX_MAP[ch] ?? ch);
+}
+
 /**
  * Chuẩn hóa địa chỉ MAC về dạng `AA:BB:CC:DD:EE:FF`.
- * Hỗ trợ dấu `:`, `-`, `.` (Cisco), 12 ký tự hex liền nhau, và cả dạng macOS `arp -a` bỏ số 0 đầu (`a:b:cc:...`).
+ * Hỗ trợ dấu `:`, `-`, `.` (Cisco), 12 ký tự hex liền nhau, dạng macOS `arp -a` bỏ số 0 đầu (`a:b:cc:...`),
+ * và tự khôi phục ký tự bị Unikey/EVKey Telex gõ nhầm (`dd → đ`, `aa → â`, `ee → ê`, `af → à`, `ef → è`).
  * Loại bỏ địa chỉ không hợp lệ, `00:00:00:00:00:00`, broadcast `FF:FF:FF:FF:FF:FF` và địa chỉ multicast.
  */
 export function normalizeMac(raw: string | null | undefined): string | null {
   if (!raw) return null;
-  const trimmed = raw.trim();
+  const trimmed = undoVietnameseTelexHex(raw.trim());
   if (!trimmed) return null;
 
   let parts: string[];
@@ -39,7 +61,13 @@ export function normalizeMac(raw: string | null | undefined): string | null {
   } else if (/^[0-9a-fA-F]{1,2}([:-][0-9a-fA-F]{1,2}){5}$/.test(trimmed)) {
     parts = trimmed.split(/[:-]/).map((p) => p.padStart(2, "0"));
   } else {
-    return null;
+    // Trường hợp Telex ăn mất một vài dấu `:` (vd `52đ28:ceđ0f` -> `52dd28:cedd0f`): bỏ dấu ngăn cách nếu đủ đúng 12 ký tự hex.
+    const compact = trimmed.replace(/[:.\-\s]/g, "");
+    if (/^[0-9a-fA-F]{12}$/.test(compact)) {
+      parts = compact.match(/.{2}/g) ?? [];
+    } else {
+      return null;
+    }
   }
 
   if (parts.length !== 6) return null;

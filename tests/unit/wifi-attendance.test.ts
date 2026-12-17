@@ -16,11 +16,14 @@ import {
 } from "@/lib/wifi-attendance";
 
 describe("normalizeMac & isRandomizedMac", () => {
-  it("chuẩn hóa đa dạng định dạng MAC về AA:BB:CC:DD:EE:FF", () => {
+  it("chuẩn hóa đa dạng định dạng MAC về AA:BB:CC:DD:EE:FF (kể cả khi bật Unikey Telex)", () => {
     expect(normalizeMac("aa-bb-cc-dd-ee-ff")).toBe("AA:BB:CC:DD:EE:FF");
     expect(normalizeMac("aabb.ccdd.eeff")).toBe("AA:BB:CC:DD:EE:FF");
     expect(normalizeMac("aabbccddeeff")).toBe("AA:BB:CC:DD:EE:FF");
     expect(normalizeMac("a:b:cc:d:ee:f")).toBe("0A:0B:CC:0D:EE:0F");
+    expect(normalizeMac("52đ28:ceđ0f")).toBe("52:DD:28:CE:DD:0F");
+    expect(normalizeMac("â:bb:cc:đ:ê:ff")).toBe("AA:BB:CC:DD:EE:FF");
+    expect(normalizeMac("12:à:è:34:56:78")).toBe("12:AF:EF:34:56:78");
   });
 
   it("loại bỏ MAC không hợp lệ, broadcast, zero và multicast", () => {
