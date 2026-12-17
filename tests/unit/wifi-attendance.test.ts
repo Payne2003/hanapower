@@ -169,6 +169,9 @@ describe("parseArpDevices & buildWindowsBatScript", () => {
 
   it("tạo 1 bộ cài Windows (.bat) bấm 1 lần tự khởi động cùng Windows, chạy ngầm và đọc Gateway MAC + GPS", () => {
     const bat = buildWindowsBatScript("https://hanapower.vercel.app/", "hpw_secret123", 60);
+    const parts = bat.split("###PS_START###");
+    expect(parts).toHaveLength(2);
+    expect(parts[1]!.trimStart().startsWith("$ErrorActionPreference = 'Stop'")).toBe(true);
     expect(bat).toContain("https://hanapower.vercel.app/api/attendance/wifi-sync");
     expect(bat).toContain("hpw_secret123");
     expect(bat).toContain("GeoCoordinateWatcher");
